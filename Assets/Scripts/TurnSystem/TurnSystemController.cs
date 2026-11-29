@@ -239,12 +239,13 @@ namespace Escape4Now.TurnSystem
 
             if (currentTurnOwner == TurnOwner.Enemy)
             {
+                ResetMonsterTurnDamageForPlayers();
+
                 int next = enemyResumePosition;
                 if (next >= playerCount) { next = 0; turnNumber++; }
                 StartPlayerTurn(next, true);
                 return;
             }
-
             EnsureTurnOrder();
             int nextOrderPosition = System.Array.IndexOf(turnOrder, currentPlayerIndex) + 1;
 
@@ -351,8 +352,22 @@ namespace Escape4Now.TurnSystem
         //Selects the optional enemy turn and updates its label.
         private void StartEnemyTurn()
         {
+            ResetMonsterTurnDamageForPlayers();
             currentTurnOwner = TurnOwner.Enemy;
             RefreshCurrentTurnName();
+        }
+
+        // Resets every survivor's damage counter in Survival Mode.
+        private void ResetMonsterTurnDamageForPlayers()
+        {
+            if (!(gameMode is Escape4Now.GameModes.SurvivalModeController))
+                return;
+
+            foreach (PlayerCharacter player in players)
+            {
+                if (player != null)
+                    player.ResetMonsterTurnDamage();
+            }
         }
 
         //Returns zero when no player list is assigned.

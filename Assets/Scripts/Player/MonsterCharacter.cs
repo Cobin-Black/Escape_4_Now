@@ -334,10 +334,40 @@ namespace Escape4Now.Player
         // Checks whether a tile is inside the square affected by Roar and Stomp.
         private bool IsInsideAbilityArea(Vector2Int cell)
         {
-            return cell.x >= gridPosition.x - 2
+            bool insideArea = cell.x >= gridPosition.x - 2
                 && cell.x <= gridPosition.x + 3
                 && cell.y >= gridPosition.y - 2
                 && cell.y <= gridPosition.y + 3;
+
+            return insideArea && HasClearAbilityPath(cell);
+        }
+
+        // Checks whether the ability has a clear path from the Monster.
+        private bool HasClearAbilityPath(Vector2Int cell)
+        {
+            Vector2Int start = new Vector2Int(
+                Mathf.Clamp(cell.x, gridPosition.x, gridPosition.x + 1),
+                Mathf.Clamp(cell.y, gridPosition.y, gridPosition.y + 1)
+            );
+
+            int steps = Mathf.Max(
+                Mathf.Abs(cell.x - start.x),
+                Mathf.Abs(cell.y - start.y)
+            );
+
+            for (int i = 1; i <= steps; i++)
+            {
+                Vector2 position = Vector2.Lerp(
+                    start, cell, (float)i / steps
+                );
+
+                Vector2Int tile = Vector2Int.RoundToInt(position);
+
+                if (!map.IsWalkable(tile))
+                    return false;
+            }
+
+            return true;
         }
 
         // Measures the Manhattan distance from a tile to the nearest tile in the Monster's footprint.

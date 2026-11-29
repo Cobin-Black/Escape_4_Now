@@ -59,12 +59,13 @@ namespace Escape4Now.Player
         private readonly PlayerEventState eventState = new PlayerEventState();
         private InputAction moveAction;
         private InputAction rollDiceAction;
-
         //Keeps event effects separate for each player.
         public PlayerEventState EventState => eventState;
         private bool isUsingItem;
         private bool isInMenu;
         private bool roarSlowActive;
+        private int monsterTurnDamage;
+
         public PlayerInventory Inventory => inventory;
         public bool HasReachedExit => hasReachedExit;
         public bool HasRolled => hasRolled;
@@ -908,7 +909,23 @@ namespace Escape4Now.Player
             if (health <= 0)
                 return;
 
+            bool isMonsterTurn = gameMode is SurvivalModeController
+                && turnSystem != null
+                && turnSystem.CurrentTurnOwner == TurnOwner.Enemy;
+
+            // Prevent further damage after losing two hearts.
+            if (isMonsterTurn && monsterTurnDamage >= 2)
+            {
+                Debug.Log(name + " is temporarily invincible.");
+                return;
+            }
+
             health--;
+
+            // Track damage received during the Monster's turn.
+            if (isMonsterTurn)
+                monsterTurnDamage++;
+
             Debug.Log(name + " has " + health + " hearts remaining.");
 
             if (health == 0)
@@ -920,6 +937,12 @@ namespace Escape4Now.Player
                 // Deactivate the character while retaining its health for match results.
                 gameObject.SetActive(false);
             }
+        }
+
+        // Resets the player's damage counter for the next Monster turn.
+        public void ResetMonsterTurnDamage()
+        {
+            monsterTurnDamage = 0;
         }
 
         // Applies the Monster's Roar effect to the player's next dice roll.
