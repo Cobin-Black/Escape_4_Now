@@ -35,7 +35,10 @@ namespace Escape4Now.Arena
         public override string MatchInfo => string.Format(roundFormat, Round);
         public ArenaParticipant Holder { get; private set; }
         public float RemainingSeconds { get; private set; }
-        public float RoundSeconds => roundSeconds;
+        public float RoundSeconds => ModeOptions.Pick(35f, roundSeconds, 15f);
+
+
+
         public int Round { get; private set; }
         public bool BetweenRounds => delay > 0;
 
@@ -80,7 +83,7 @@ namespace Escape4Now.Arena
             }
 
             Round++;
-            RemainingSeconds = roundSeconds;
+            RemainingSeconds = RoundSeconds;
             cooldown = passCooldown;
             delay = 0;
             ShuffleHolder();

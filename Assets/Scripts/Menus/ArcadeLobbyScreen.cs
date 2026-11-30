@@ -35,6 +35,9 @@ namespace Escape4Now.Menus
 
         private LocalMultiplayerSession session;
         private bool hidOldLobby;
+
+        private bool optionsOpen;
+
         private readonly string[] nameBuffers = new string[4];
         private GUIStyle modeName, smallWrap, tiny, tinyBold, chipBig, h2, bandLabel, field, monoField, startStyle, arrowStyle, logoShade, logoNow, hintStyle;
 
@@ -239,6 +242,45 @@ namespace Escape4Now.Menus
 
             GUI.matrix = baseMatrix;
         }
+
+       private void DrawOptions(Rect r)
+{
+    Block(r, PanelNavy, Color.white, 4f, CardNavy, 8f);
+    Label(new Rect(r.x + 28f, r.y + 24f, 700f, 44f), "OPTIONS", h2, Color.white);
+    float x = r.x + 28f;
+    float w = r.width - 56f;
+    float y = r.y + 100f;
+
+    int level = ModeOptions.GetDifficulty();
+    int picked = OptionChoice(new Rect(x, y, w, 52f), "DIFFICULTY", "Easier or harder matches. Normal keeps the standard rules.", new[] { "EASY", "NORMAL", "HARD" }, level);
+    if (picked != level) ModeOptions.SetDifficulty(picked);
+
+    Label(new Rect(x, y + 90f, w, 160f),
+        "EASY / HARD CHANGES\nHot Potato: round timer 35s / 15s\nFree For All: points to win 50 / 150, respawn 5s / 15s\nRace and Survival: coming next",
+        Text(MonoFont, 14, TextAnchor.UpperLeft, true), SoftBlue);
+}
+
+private int OptionChoice(Rect row, string label, string note, string[] names, int selected)
+{
+    Label(new Rect(row.x, row.y, 420f, 26f), label, Text(Bungee, 18), Color.white);
+    Label(new Rect(row.x, row.y + 28f, 560f, 20f), note, Text(MonoFont, 12), SoftBlue);
+    float bw = 120f;
+    int picked = selected;
+    for (int n = 0; n < names.Length; n++)
+    {
+        Rect b = new Rect(row.xMax - (names.Length - n) * (bw + 10f) + 10f, row.y + 4f, bw, 44f);
+        bool on = n == selected;
+        Block(b, on ? accent : DeepNavy, on ? Ink : EdgeBlue, 3f, Color.clear, 0f);
+        Label(b, names[n], Text(Bungee, 16, TextAnchor.MiddleCenter), on ? Ink : OffText);
+        if (Hit(b)) picked = n;
+    }
+    return picked;
+}
+
+
+
+
+
 
         private void DrawHeader(float ox)
         {
@@ -818,10 +860,20 @@ namespace Escape4Now.Menus
             Label(drawn, label, startStyle, Ink);
             if (Hit(start)) StartMatch();
 
+           
+            Rect opt = new Rect(start.x - 18f - 190f, r.y + 8f, 190f, 56f);
+            Rect optDrawn = opt;
+            if (Hover(opt)) { optDrawn.x -= 3f; optDrawn.y -= 3f; }
+            Block(optDrawn, PanelNavy, Color.white, 3f, Ink, 5f);
+            Label(optDrawn, optionsOpen ? "BACK" : "OPTIONS", Text(Bungee, 20, TextAnchor.MiddleCenter), Color.white);
+            if (Hit(opt)) optionsOpen = !optionsOpen;
+
+
+
             string hint = !string.IsNullOrWhiteSpace(session.Status) ? session.Status
                 : IsSurvival ? "Only one player can be the Monster. Leave everyone as SURVIVOR and the computer plays it."
                 : "Use < and > on each card to pick a skin. Press Enter to start.";
-            Label(new Rect(r.x, r.y, start.x - r.x - 24f, r.height), hint, hintStyle, !string.IsNullOrWhiteSpace(session.Status) ? Red : Navy);
+            Label( new Rect(r.x, r.y, opt.x - r.x - 24f, r.height), hint, hintStyle, !string.IsNullOrWhiteSpace(session.Status) ? Red : Navy);
         }
 
         private string Summary()
