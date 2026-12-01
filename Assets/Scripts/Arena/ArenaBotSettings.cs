@@ -25,6 +25,20 @@ namespace Escape4Now.Arena
         [Min(.1f)] public float rulerAttemptSeconds = 1f;
         [Min(.1f)] public float spitballAttemptSeconds = 1.5f;
 
+        [Header("Fairness")]
+        [Min(1), Tooltip("During Lights Out, thinking takes this many times longer.")]
+        public float blackoutDecisionScale = 1.5f;
+        [Min(1), Tooltip("During Lights Out, bots only notice players within this many tiles. Farther players are remembered where they were last seen.")]
+        public float blackoutSightTiles = 4f;
+        [Tooltip("Reaction time after an opponent lines up before a bot swings or fires, in seconds.")]
+        public Vector2 aimReactionSeconds = new Vector2(.15f, .35f);
+        [Range(0, 1), Tooltip("Chance per decision to swing or fire a little early when an opponent is almost lined up. These can miss.")]
+        public float earlySwingChance = .15f;
+        [Min(1), Tooltip("How far past the real range and angle an early swing can happen.")]
+        public float looseAimScale = 1.35f;
+        [Tooltip("Time to notice the hill moving or a new item appearing, in seconds.")]
+        public Vector2 noticeSeconds = new Vector2(.3f, .6f);
+
         // Sanitize Inspector ranges before choosing a delay.
         public static float Delay(Vector2 range) => UnityEngine.Random.Range(
             Mathf.Max(.05f, Mathf.Min(range.x, range.y)), Mathf.Max(.05f, Mathf.Max(range.x, range.y)));

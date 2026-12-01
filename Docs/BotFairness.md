@@ -9,6 +9,9 @@ guests display the host's movement, task progress, and monster warnings.
   Reading, searching, individual puzzle actions, and code entry all take time. Puzzle deadlines still apply.
 - King of the Hill and Hot Potato: select the mode controller and expand **Bot Decisions**.
   Adjust start delay, thinking intervals, holder reaction, pass attempts, target memory, and stuck recovery.
+  Under **Fairness**: during Lights Out bots think slower and only notice nearby players (farther ones are
+  remembered where last seen); they wait a short reaction time before swinging or firing and sometimes go
+  early and miss; and they notice a moved hill or a new item after a short delay.
   Bot speed, collision, event effects, item uses, and pass validation still come from the shared player systems.
 - Monster: select `MonsterCharacter` and expand **AI Detection and Reaction**.
   Adjust sight distance, Blackout sight distance, remembered turns, decision time, warning time, and warning color.
@@ -34,11 +37,3 @@ Run Unity checks in a separate project copy so they cannot interrupt an open sce
 
 Simulated host/guest checks do not prove real internet behavior. Before release, use matching builds on two computers
 to check bot-filled matches, monster warnings, puzzle completion, reconnects and rematches over Relay.
-
-## Suggested commit messages
-
-1. Pace Race bot searches and Survival puzzle actions
-2. Improve arena bot reactions, targeting, and pathfinding
-3. Add fair monster detection, searching, and attack warnings
-
-Keep the pre-existing locker prefab edits out of a bot-only commit.

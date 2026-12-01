@@ -35,6 +35,16 @@ namespace Escape4Now.Arena
         private Vector2 progressPosition;
         private bool suspended = true;
         private ArenaParticipant rememberedTarget;
+        // Lights Out: where each opponent was last seen. Bots only notice nearby players in the dark.
+        private readonly Dictionary<ArenaParticipant, Vector2> lastSeen = new Dictionary<ArenaParticipant, Vector2>();
+        // Aim: when an opponent lined up, and how long this bot takes to react before swinging or firing.
+        private float rulerLinedSince = -1, rulerAimDelay, spitballLinedSince = -1, spitballAimDelay;
+        // Hill moves and new items are noticed after a short delay, like a person spotting them.
+        private Vector2 knownHillCenter, pendingHillCenter;
+        private bool knowsHill;
+        private float hillNoticeAt;
+        private readonly Dictionary<FreeForAllItem, float> itemNoticeAt = new Dictionary<FreeForAllItem, float>();
+        private bool Dark => player.Match.Events != null && player.Match.Events.BlackoutActive;
 
         // Use the mode controller's Inspector settings for both local and online-host bots.
         public void Configure(ArenaBotSettings value) => settings = value ?? new ArenaBotSettings();
@@ -45,6 +55,26 @@ namespace Escape4Now.Arena
             if (input != null) { input.SetBotMovement(Vector2.zero); input.SetBotTag(false); input.SetBotUseItem(false); }
             suspended = true;
             rememberedTarget = null;
+            lastSeen.Clear();
+            itemNoticeAt.Clear();
+            rulerLinedSince = spitballLinedSince = -1;
+            knowsHill = false;
+        }
+
+        // In the dark a bot only notices players close to it, the same as a person squinting at a dim screen.
+        private bool CanSee(ArenaParticipant other)
+        {
+            if (other == null) return false;
+            bool visible = !Dark || Vector2.Distance(player.Position, other.Position) <= settings.blackoutSightTiles;
+            if (visible) lastSeen[other] = other.Position;
+            return visible;
+        }
+
+        // Where the bot thinks a player is: their real position when visible, otherwise where it last saw them.
+        private bool TryGetKnownPosition(ArenaParticipant other, out Vector2 position)
+        {
+            if (CanSee(other)) { position = other.Position; return true; }
+            return lastSeen.TryGetValue(other, out position);
         }
 
         private void RebuildNavigation()
@@ -126,7 +156,8 @@ namespace Escape4Now.Arena
             {
                 RebuildNavigation();
                 Think();
-                decisionTimer = ArenaBotSettings.Delay(settings.decisionSeconds);
+                // Thinking is slower while the lights are out.
+                decisionTimer = ArenaBotSettings.Delay(settings.decisionSeconds) * (Dark ? Mathf.Max(1, settings.blackoutDecisionScale) : 1);
             }
             RecoverIfStuck(dt);
             FollowPath();
@@ -177,7 +208,16 @@ namespace Escape4Now.Arena
 
             if (player.Match is KingOfTheHillController hill && hill.ActiveHill != null)
             {
-                Vector2 center = hill.ActiveHill.Center;
+                // A moved hill is noticed after a short delay; until then the bot keeps heading for the old spot.
+                Vector2 actualCenter = hill.ActiveHill.Center;
+                if (!knowsHill) { knownHillCenter = pendingHillCenter = actualCenter; knowsHill = true; }
+                else if (actualCenter != pendingHillCenter)
+                {
+                    pendingHillCenter = actualCenter;
+                    hillNoticeAt = Time.time + ArenaBotSettings.Delay(settings.noticeSeconds);
+                }
+                if (knownHillCenter != pendingHillCenter && Time.time >= hillNoticeAt) knownHillCenter = pendingHillCenter;
+                Vector2 center = knownHillCenter;
 
                 // Chase nearby opponents when holding a Ruler.
                 bool chasingOpponent = TryChaseWithRuler();
@@ -391,6 +431,13 @@ namespace Escape4Now.Arena
 
             if (hill.ItemSpawner == null)
                 return false;
+            // Forget items that were picked up or replaced.
+            if (itemNoticeAt.Count > 32)
+            {
+                var gone = new List<FreeForAllItem>();
+                foreach (var seen in itemNoticeAt.Keys) if (seen == null) gone.Add(seen);
+                foreach (var item in gone) itemNoticeAt.Remove(item);
+            }
 
             Vector2Int start = Vector2Int.RoundToInt(player.Position);
             bool found = false;
@@ -406,6 +453,15 @@ namespace Escape4Now.Arena
                     item.GetComponent<FreeForAllItemPickup>();
 
                 if (pickup != null && pickup.Collected)
+                    continue;
+
+                // A newly spawned item is noticed after a short delay.
+                if (!itemNoticeAt.TryGetValue(item, out float noticeAt))
+                {
+                    noticeAt = Time.time + ArenaBotSettings.Delay(settings.noticeSeconds);
+                    itemNoticeAt[item] = noticeAt;
+                }
+                if (Time.time < noticeAt)
                     continue;
 
                 Vector2 position = entry.Value;
@@ -446,102 +502,95 @@ namespace Escape4Now.Arena
             }
         }
 
-        // Attack a nearby opponent with the Ruler.
+        // Swing the Ruler at an opponent in front of the bot. Like a person, the bot reacts a moment after someone
+        // lines up, and now and then swings a little early when they are almost in reach, which can miss.
         private void TryUseRuler()
         {
             PlayerInventory inventory = GetComponent<PlayerInventory>();
+            RulerItem ruler = null;
+            if (inventory != null)
+                foreach (Item item in inventory.Items)
+                    if (item is RulerItem found) { ruler = found; break; }
+            if (ruler == null) { rulerLinedSince = -1; return; }
 
-            if (inventory == null)
-                return;
-
-            foreach (Item item in inventory.Items)
+            bool lined = false, almost = false;
+            float looseRange = ruler.AttackRange * settings.looseAimScale;
+            float looseAngle = Mathf.Min(180f, ruler.SwingAngle * .5f * settings.looseAimScale);
+            foreach (ArenaParticipant opponent in player.Match.Players)
             {
-                if (item is not RulerItem ruler)
+                if (opponent == player || !opponent.Alive || !CanSee(opponent))
                     continue;
-
-                foreach (ArenaParticipant opponent in player.Match.Players)
-                {
-                    if (opponent == player || !opponent.Alive)
-                        continue;
-
-                    Vector2 difference = opponent.Position - player.Position;
-
-                    // Only attack nearby opponents.
-                    if (difference.magnitude > ruler.AttackRange || difference.magnitude < 0.01f)
-                        continue;
-
-                    // Only attack opponents in front of the bot.
-                    if (Vector2.Angle(AttackDirection, difference) > ruler.SwingAngle * .5f)
-                        continue;
-
-                    ruler.Use(inventory);
-                    rulerCooldown = Mathf.Max(.1f, settings.rulerAttemptSeconds);
-                    return;
-                }
+                Vector2 difference = opponent.Position - player.Position;
+                if (difference.magnitude < 0.01f)
+                    continue;
+                float angle = Vector2.Angle(AttackDirection, difference);
+                if (difference.magnitude <= ruler.AttackRange && angle <= ruler.SwingAngle * .5f) { lined = true; break; }
+                if (difference.magnitude <= looseRange && angle <= looseAngle) almost = true;
             }
+
+            if (!ReadyToAttack(lined, almost, ref rulerLinedSince, ref rulerAimDelay))
+                return;
+            ruler.Use(inventory);
+            rulerCooldown = Mathf.Max(.1f, settings.rulerAttemptSeconds);
         }
 
-        // Fire a Spitball when an opponent is directly ahead.
+        // Fire a Spitball at an opponent straight ahead, with the same reaction time and occasional early shot.
         private void TryUseSpitball()
         {
             PlayerInventory inventory = GetComponent<PlayerInventory>();
+            SpitballItem spitball = null;
+            if (inventory != null)
+                foreach (Item item in inventory.Items)
+                    if (item is SpitballItem found) { spitball = found; break; }
+            if (spitball == null || spitball.ProjectilePrefab == null) { spitballLinedSince = -1; return; }
 
-            if (inventory == null)
-                return;
-
-            foreach (Item item in inventory.Items)
+            Vector2 direction = AttackDirection;
+            float hitRadius = player.Match.Map.Settings.playerRadius + 0.25f;
+            bool lined = false, almost = false;
+            foreach (ArenaParticipant opponent in player.Match.Players)
             {
-                if (item is not SpitballItem spitball)
+                if (opponent == player || !opponent.Alive || !CanSee(opponent))
                     continue;
 
-                Vector2 direction = AttackDirection;
+                Vector2 difference = opponent.Position - player.Position;
+                float distance = difference.magnitude;
+                if (distance < 0.01f || distance > spitball.ProjectilePrefab.MaxRange)
+                    continue;
 
-                foreach (ArenaParticipant opponent in player.Match.Players)
-                {
-                    if (opponent == player || !opponent.Alive)
-                        continue;
+                float forwardDistance = Vector2.Dot(difference, direction);
+                float sidewaysDistance = Mathf.Abs(difference.x * direction.y - difference.y * direction.x);
+                if (forwardDistance <= 0f || sidewaysDistance > hitRadius * settings.looseAimScale)
+                    continue;
 
-                    Vector2 difference = opponent.Position - player.Position;
-                    float distance = difference.magnitude;
+                // Check for obstacles between the bot and opponent.
+                bool blocked = false;
+                for (float d = 0.1f; d < distance; d += 0.1f)
+                    if (!player.Match.Map.Layout.Fits(player.Position + direction * d, 0.25f)) { blocked = true; break; }
+                if (blocked)
+                    continue;
 
-                    // Check the Spitball's range.
-                    if (spitball.ProjectilePrefab == null || distance < 0.01f || distance > spitball.ProjectilePrefab.MaxRange)
-                        continue;
-
-                    // Only fire when facing the opponent.
-                    float forwardDistance = Vector2.Dot(difference, direction);
-                    float sidewaysDistance =
-                        Mathf.Abs(difference.x * direction.y -
-                                  difference.y * direction.x);
-
-                    float hitRadius =
-                        player.Match.Map.Settings.playerRadius + 0.25f;
-
-                    if (forwardDistance <= 0f || sidewaysDistance > hitRadius)
-                        continue;
-
-                    // Check for obstacles between the bot and opponent.
-                    bool blocked = false;
-
-                    for (float d = 0.1f; d < distance; d += 0.1f)
-                    {
-                        Vector2 point = player.Position + direction * d;
-
-                        if (!player.Match.Map.Layout.Fits(point, 0.25f))
-                        {
-                            blocked = true;
-                            break;
-                        }
-                    }
-
-                    if (blocked)
-                        continue;
-
-                    spitball.Use(inventory);
-                    spitballCooldown = Mathf.Max(.1f, settings.spitballAttemptSeconds);
-                    return;
-                }
+                if (sidewaysDistance <= hitRadius) { lined = true; break; }
+                almost = true;
             }
+
+            if (!ReadyToAttack(lined, almost, ref spitballLinedSince, ref spitballAimDelay))
+                return;
+            spitball.Use(inventory);
+            spitballCooldown = Mathf.Max(.1f, settings.spitballAttemptSeconds);
+        }
+
+        // Lined up: wait out a short reaction time first. Almost lined up: sometimes go early anyway.
+        private bool ReadyToAttack(bool lined, bool almost, ref float linedSince, ref float delay)
+        {
+            if (lined)
+            {
+                if (linedSince < 0) { linedSince = Time.time; delay = ArenaBotSettings.Delay(settings.aimReactionSeconds); }
+                if (Time.time - linedSince < delay) return false;
+                linedSince = -1;
+                return true;
+            }
+            linedSince = -1;
+            return almost && Random.value < settings.earlySwingChance;
         }
 
         // Move toward a nearby opponent when holding a Ruler.
@@ -571,7 +620,7 @@ namespace Escape4Now.Arena
 
             foreach (ArenaParticipant opponent in player.Match.Players)
             {
-                if (opponent == player || !opponent.Alive)
+                if (opponent == player || !opponent.Alive || !CanSee(opponent))
                     continue;
 
                 float distance = Vector2.Distance(player.Position, opponent.Position);
@@ -624,7 +673,7 @@ namespace Escape4Now.Arena
 
             foreach (ArenaParticipant opponent in player.Match.Players)
             {
-                if (opponent == player || !opponent.Alive)
+                if (opponent == player || !opponent.Alive || !CanSee(opponent))
                     continue;
 
                 float distance =
@@ -764,14 +813,19 @@ namespace Escape4Now.Arena
         {
             // Keep a reachable target briefly rather than changing opponents every frame.
             if (memoryTimer > 0 && rememberedTarget != null && rememberedTarget.Alive && !rememberedTarget.Shield
-                && rememberedTarget != player && navigation.DistanceTo(Vector2Int.RoundToInt(rememberedTarget.Position)) != int.MaxValue)
-            { SetTarget(rememberedTarget.Position); return; }
+                && rememberedTarget != player && TryGetKnownPosition(rememberedTarget, out Vector2 remembered)
+                && navigation.DistanceTo(Vector2Int.RoundToInt(remembered)) != int.MaxValue)
+            { SetTarget(remembered); return; }
             var choices = new List<ArenaParticipant>();
+            var known = new Dictionary<ArenaParticipant, Vector2>();
             int nearest = int.MaxValue;
             foreach (var opponent in hotPotato.Players)
             {
                 if (opponent == player || !opponent.Alive || opponent.Shield) continue;
-                int distance = navigation.DistanceTo(Vector2Int.RoundToInt(opponent.Position));
+                // In the dark, chase where a far player was last seen instead of where they really are.
+                if (!TryGetKnownPosition(opponent, out Vector2 seen)) continue;
+                known[opponent] = seen;
+                int distance = navigation.DistanceTo(Vector2Int.RoundToInt(seen));
                 if (distance == int.MaxValue) continue;
                 if (distance < nearest) { nearest = distance; choices.Clear(); }
                 if (distance == nearest) choices.Add(opponent);
@@ -779,7 +833,7 @@ namespace Escape4Now.Arena
             if (choices.Count == 0) { ClearTarget(); return; }
             rememberedTarget = choices[Random.Range(0, choices.Count)];
             memoryTimer = settings.targetMemorySeconds;
-            SetTarget(rememberedTarget.Position);
+            SetTarget(known[rememberedTarget]);
         }
 
         // Press Tag while holding the potato.
@@ -809,12 +863,17 @@ namespace Escape4Now.Arena
                 ClearTarget();
                 return;
             }
+            // In the dark, run from where the holder was last seen. With no sighting yet, keep the current plan.
+            if (!TryGetKnownPosition(holder, out Vector2 holderPosition))
+                return;
 
             ArenaLayout layout = player.Match.Map.Layout;
             Vector2Int start = Vector2Int.RoundToInt(player.Position);
 
             Vector2 bestPosition = player.Position;
-            float bestDistance = -1f;
+            // Scores can be negative (travel cost, dead-end penalty), so start below any score.
+            // Otherwise a cornered bot would pick nothing and stand still.
+            float bestDistance = float.NegativeInfinity;
 
             // Search for reachable tiles away from the holder.
             foreach (Vector2Int cell in navigation.Reachable)
@@ -828,9 +887,9 @@ namespace Escape4Now.Arena
                     continue;
 
                 // Favor escape space without camping in a dead end or crossing the holder.
-                float danger = Vector2.Distance(cell, holder.Position);
-                foreach (var step in path) danger = Mathf.Min(danger, Vector2.Distance(step, holder.Position));
-                float distance = Vector2.Distance(cell, holder.Position)
+                float danger = Vector2.Distance(cell, holderPosition);
+                foreach (var step in path) danger = Mathf.Min(danger, Vector2.Distance(step, holderPosition));
+                float distance = Vector2.Distance(cell, holderPosition)
                     + danger - path.Count * settings.escapeTravelCost
                     - (navigation.Exits(cell) <= 1 ? settings.deadEndPenalty : 0);
 

@@ -1110,6 +1110,9 @@ namespace Escape4Now.Player
             {
                 var path = FindPathToCells(new List<Vector2Int> { aiPerception.LastKnownCell.Value });
                 if (path.Count > 0) return path;
+                // Already as close as it can get to a survivor it still sees: stay put (the turn ends)
+                // instead of wandering off. Only forget the spot once nobody is visible there.
+                if (aiPerception.VisibleTarget != null) return path;
                 aiPerception.ForgetLocation();
             }
             if (aiPatrolCell.HasValue)
