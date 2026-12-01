@@ -38,6 +38,8 @@ namespace Escape4Now.Menus
 
         private bool optionsOpen;
 
+        private Escape4Now.TurnSystem.GameTimer timer;
+
         private readonly string[] nameBuffers = new string[4];
         private GUIStyle modeName, smallWrap, tiny, tinyBold, chipBig, h2, bandLabel, field, monoField, startStyle, arrowStyle, logoShade, logoNow, hintStyle;
 
@@ -119,6 +121,7 @@ namespace Escape4Now.Menus
             if (k.escapeKey.wasPressedThisFrame)
             {
                 //Escape first stops a controller reassignment that is waiting for a button press.
+                if (optionsOpen && k.escapeKey.wasPressedThisFrame) { optionsOpen = false; return; }
                 if (ControllerHandling.ListeningSlot >= 0) ControllerHandling.CancelAssign();
                 else if (GUIUtility.keyboardControl != 0) GUIUtility.keyboardControl = 0;
                 else BackToMenu();
@@ -233,9 +236,14 @@ namespace Escape4Now.Menus
             bool linking = linkingSlot >= 0;
             GUI.enabled = !linking;
             DrawHeader(ox);
-            DrawModePanel(new Rect(ox + 56f, 118f, 290f, 470f));
-            DrawPlayers(new Rect(ox + 378f, 118f, 846f, 470f), t);
-            DrawControllerPanel(new Rect(ox + 1224f + ControllerGap, 118f, ControllerPanelWidth, 470f), t);
+            if (optionsOpen)
+    DrawOptions(new Rect(ox + 56f, 118f, 1168f + ControllerGap + ControllerPanelWidth, 470f));
+    else
+    {
+        DrawModePanel(new Rect(ox + 56f, 118f, 290f, 470f));
+        DrawPlayers(new Rect(ox + 378f, 118f, 846f, 470f), t);
+        DrawControllerPanel(new Rect(ox + 1224f + ControllerGap, 118f, ControllerPanelWidth, 470f), t);
+    }
             DrawBottomBar(new Rect(ox + 56f, 612f, 1168f + ControllerGap + ControllerPanelWidth, 72f));
             GUI.enabled = true;
             if (linking) DrawLinkPopup(ox);
@@ -243,22 +251,57 @@ namespace Escape4Now.Menus
             GUI.matrix = baseMatrix;
         }
 
-       private void DrawOptions(Rect r)
+    
+private void DrawOptions(Rect r)
 {
-    Block(r, PanelNavy, Color.white, 4f, CardNavy, 8f);
-    Label(new Rect(r.x + 28f, r.y + 24f, 700f, 44f), "OPTIONS", h2, Color.white);
-    float x = r.x + 28f;
-    float w = r.width - 56f;
-    float y = r.y + 100f;
+    Block(r, PanelNavy, Color.white, 3f, Ink, 6f);
+    Label(new Rect(r.x + 28f, r.y + 18f, 600f, 44f), "OPTIONS", Text(Bungee, 34, TextAnchor.MiddleLeft), Color.white);
+    Label(new Rect(r.x + 28f, r.y + 84f, 500f, 30f), "DIFFICULTY", Text(Bungee, 22, TextAnchor.MiddleLeft), Color.white);
+    Label(new Rect(r.x + 28f, r.y + 116f, 800f, 26f), "Pick how tough the match is. Normal keeps the standard rules.", Text(MonoFont, 14, TextAnchor.MiddleLeft), OffText);
 
-    int level = ModeOptions.GetDifficulty();
-    int picked = OptionChoice(new Rect(x, y, w, 52f), "DIFFICULTY", "Easier or harder matches. Normal keeps the standard rules.", new[] { "EASY", "NORMAL", "HARD" }, level);
-    if (picked != level) ModeOptions.SetDifficulty(picked);
+    if (timer == null) timer = FindFirstObjectByType<Escape4Now.TurnSystem.GameTimer>(FindObjectsInactive.Include);
+    float b = timer != null ? timer.BaseLimit : 300f;
+    string[] names = { "EASY", "NORMAL", "HARD" };
+    string[] times = { Clock(b * 1.5f), Clock(b), Clock(b * 0.6f) };
+    string[] blurbs = IsSurvival
+        ? new[] { "Extra time to solve the puzzles and reach an exit. A good pick for learning the map.", "The standard rules. Solve the puzzles, unlock the exits, and escape before time runs out.", "Much less time. Rush the puzzles and run for the exit before the clock hits zero." }
+        : new[] { "Extra time to find the hidden key and reach the exit. A good pick for learning the map.", "The standard rules. Find the key, battle for it, and carry it to the exit first.", "Much less time to search. Grab the key fast and get out before the clock hits zero." };
 
-    Label(new Rect(x, y + 90f, w, 160f),
-        "EASY / HARD CHANGES\nHot Potato: round timer 35s / 15s\nFree For All: points to win 50 / 150, respawn 5s / 15s\nRace and Survival: coming next",
-        Text(MonoFont, 14, TextAnchor.UpperLeft, true), SoftBlue);
+    int current = ModeOptions.GetDifficulty();
+    float gap = 20f;
+    float cw = (r.width - 56f - gap * 2f) / 3f;
+    for (int i = 0; i < 3; i++)
+    {
+        Rect card = new Rect(r.x + 28f + i * (cw + gap), r.y + 160f, cw, 170f);
+        Rect drawn = card;
+        if (Hover(card)) { drawn.x -= 2f; drawn.y -= 2f; }
+        bool selected = i == current;
+        Block(drawn, selected ? DeepNavy : CardNavy, selected ? accent : EdgeBlue, 4f, Color.clear, 0f);
+        Label(new Rect(drawn.x + 18f, drawn.y + 14f, drawn.width - 36f, 30f), names[i], Text(Bungee, 24, TextAnchor.MiddleLeft), selected ? accent : Color.white);
+        Label(new Rect(drawn.x + 18f, drawn.y + 50f, drawn.width - 36f, 20f), "MATCH TIMER " + times[i], Text(MonoBoldFont, 13, TextAnchor.MiddleLeft), selected ? accent : SoftBlue);
+        Label(new Rect(drawn.x + 18f, drawn.y + 80f, drawn.width - 36f, 80f), blurbs[i], Text(MonoFont, 13, TextAnchor.UpperLeft, true), Soft);
+        if (Hit(card)) ModeOptions.SetDifficulty(i);
+    }
+
+    Rect rules = new Rect(r.x + 28f, r.y + 350f, r.width - 56f, 100f);
+    Block(rules, BoxNavy, EdgeBlue, 3f, Color.clear, 0f);
+    Label(new Rect(rules.x + 18f, rules.y + 10f, 300f, 24f), "RULES", Text(Bungee, 16, TextAnchor.MiddleLeft), PaleBlue);
+    string ruleText = IsSurvival
+        ? "Solve puzzles as a team to unlock the exits. Each survivor escapes on their own. If time runs out before you escape, you lose. Don't get caught."
+        : "One key is hidden in a locker. Find it, battle for it, and carry it through the EXIT first. Beat the clock.";
+    Label(new Rect(rules.x + 18f, rules.y + 38f, rules.width - 36f, 56f), ruleText, Text(MonoFont, 13, TextAnchor.UpperLeft, true), Soft);
 }
+       
+
+
+
+private static string Clock(float seconds)
+        {
+            int t = Mathf.RoundToInt(seconds);
+            return (t / 60) + ":" + (t % 60).ToString("00");
+        }
+
+
 
 private int OptionChoice(Rect row, string label, string note, string[] names, int selected)
 {
