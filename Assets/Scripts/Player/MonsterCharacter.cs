@@ -1,4 +1,5 @@
 using System.Collections;
+using Escape4Now.Bots;
 using System.Collections.Generic;
 using Escape4Now.Map;
 using Escape4Now.TurnSystem;
@@ -22,6 +23,26 @@ namespace Escape4Now.Player
         [Header("Control")]
         [SerializeField, Tooltip("Set by the lobby: on when no player picked to be the Monster.")]
         private bool aiControlled;
+
+        [Header("AI Detection and Reaction")]
+        [SerializeField] private MonsterBotSettings aiSettings = new MonsterBotSettings();
+        private MonsterBotPerception aiPerception = new MonsterBotPerception();
+        private float aiDecisionTimer;
+        // Warning states: 0 = none, 1 = Charge, 2 = Roar, 3 = Stomp.
+        private int aiWarning;
+        private Vector2Int aiChargeDirection;
+        private Vector2Int? aiPatrolCell;
+        public int AIWarning => aiWarning;
+        public Vector2Int AIChargeDirection => aiChargeDirection;
+
+        // Guests show the host's warning without making any AI decisions.
+        public void ApplyOnlineAIWarning(int warning, Vector2Int direction)
+        {
+            aiWarning = Mathf.Clamp(warning, 0, 3);
+            aiChargeDirection = direction;
+            if (aiWarning == 1 && map != null)
+                FaceToward(map.GridToWorld(gridPosition + direction) - map.GridToWorld(gridPosition));
+        }
 
         [Header("Player Controls (Input System)")]
         [SerializeField, Tooltip("Actions asset holding the Monster action map. Empty uses the project-wide actions.")]
@@ -130,6 +151,8 @@ namespace Escape4Now.Player
         public void SetAIControlled(bool value)
         {
             aiControlled = value;
+            aiWarning = 0;
+            aiPerception = new MonsterBotPerception();
             if (!aiControlled)
                 SetupInputActions();
         }
@@ -273,6 +296,9 @@ namespace Escape4Now.Player
             float row = map.transform.InverseTransformPoint(transform.position).y / (map.TileHeight * 0.5f) - 1f;
             body.sortingOrder = 505 - Mathf.RoundToInt(row * 10f) + 1;
             Effects.SetDashSortingOrder(body.sortingOrder - 1);
+            // A visible wind-up gives local players and online guests the same warning.
+            body.color = aiWarning > 0 ? Color.Lerp(Color.white, aiSettings.warningColor,
+                .65f + .2f * Mathf.Sin(Time.time * 12f)) : Color.white;
         }
 
         private void Start()
@@ -308,6 +334,10 @@ namespace Escape4Now.Player
             turnSystem = turns;
             players = participants;
             gridPosition = spawnPosition;
+            aiPerception = new MonsterBotPerception();
+            aiWarning = 0;
+            aiPatrolCell = null;
+            aiDecisionTimer = aiSettings.decisionSeconds;
             movesUsed = 0;
             turnStarted = false;
             isMoving = false;
@@ -592,6 +622,8 @@ namespace Escape4Now.Player
             rolledMoves = 0;
             hasRolled = false;
             monsterTurn++;
+            aiWarning = 0;
+            aiDecisionTimer = aiSettings.decisionSeconds;
         }
 
         // Sets the Monster's movement allowance from its dice roll.
@@ -1048,146 +1080,101 @@ namespace Escape4Now.Player
             return path;
         }
 
-        private Vector2Int GetAIChargeDirection()
+        // Choose a direction from a visible target, then commit during the warning.
+        // Do not inspect the whole charge route to guarantee avoiding the crash penalty.
+        private Vector2Int GetAIChargeDirection(PlayerCharacter target)
         {
-            if (monsterTurn < chargeReadyTurn)
+            if (target == null || monsterTurn < chargeReadyTurn || GetDistanceToFootprint(target.GridPosition) > chargeDistance)
                 return Vector2Int.zero;
-
-            PlayerCharacter target = FindClosestPlayer();
-
-            if (target == null)
-                return Vector2Int.zero;
-
-            Vector2Int[] directions =
-            {
-                Vector2Int.up,
-                Vector2Int.down,
-                Vector2Int.left,
-                Vector2Int.right
-            };
-            Vector2Int bestDirection = Vector2Int.zero;
-            int currentDistance = GetDistanceToFootprint(target.GridPosition);
-            int bestDistance = currentDistance;
-
-            foreach (Vector2Int direction in directions)
-            {
-                Vector2Int destination = gridPosition;
-                int steps = 0;
-
-                for (int i = 0; i < chargeDistance; i++)
-                {
-                    Vector2Int next = destination + direction;
-
-                    if (!IsFootprintWalkable(next))
-                        break;
-
-                    destination = next;
-                    steps++;
-                }
-
-                // Avoid charging into an obstacle.
-                if (steps < chargeDistance)
-                    continue;
-
-                int distanceX = Mathf.Max(0,
-                    Mathf.Max(destination.x - target.GridPosition.x,
-                        target.GridPosition.x - (destination.x + 1)));
-
-                int distanceY = Mathf.Max(0,
-                    Mathf.Max(destination.y - target.GridPosition.y,
-                        target.GridPosition.y - (destination.y + 1)));
-
-                int distance = distanceX + distanceY;
-
-                if (distance < bestDistance)
-                {
-                    bestDistance = distance;
-                    bestDirection = direction;
-                }
-            }
-
-            return bestDirection;
+            Vector2Int cell = target.GridPosition, direction = Vector2Int.zero;
+            if (cell.y >= gridPosition.y && cell.y <= gridPosition.y + 1)
+                direction = cell.x < gridPosition.x ? Vector2Int.left : cell.x > gridPosition.x + 1 ? Vector2Int.right : Vector2Int.zero;
+            else if (cell.x >= gridPosition.x && cell.x <= gridPosition.x + 1)
+                direction = cell.y < gridPosition.y ? Vector2Int.down : Vector2Int.up;
+            return direction != Vector2Int.zero && IsFootprintWalkable(gridPosition + direction) ? direction : Vector2Int.zero;
         }
 
-        // Lets the AI move toward the closest player during its turn.
+        // Queue one action; its warning is shown before the shared ability runs.
+        private void PrepareAIAbility(int ability, Vector2Int direction)
+        {
+            aiWarning = ability;
+            aiChargeDirection = direction;
+            aiDecisionTimer = Mathf.Max(.1f, aiSettings.abilityWarningSeconds);
+            if (ability == 1) FaceToward(map.GridToWorld(gridPosition + direction) - map.GridToWorld(gridPosition));
+        }
+
+        // Wander when nobody has been detected, rather than tracking hidden survivor coordinates.
+        private List<Vector2Int> FindAISearchPath()
+        {
+            if (aiPerception.LastKnownCell.HasValue)
+            {
+                var path = FindPathToCells(new List<Vector2Int> { aiPerception.LastKnownCell.Value });
+                if (path.Count > 0) return path;
+                aiPerception.ForgetLocation();
+            }
+            if (aiPatrolCell.HasValue)
+            {
+                var path = FindPathToCells(new List<Vector2Int> { aiPatrolCell.Value });
+                if (path.Count > 0) return path;
+                aiPatrolCell = null;
+            }
+            // A bounded search also handles maps where the 2x2 monster has few open routes.
+            var choices = new List<Vector2Int>();
+            foreach (var direction in new[] { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right })
+                for (int step = 1; step <= aiSettings.detectionTiles; step++)
+                {
+                    var cell = gridPosition + direction * step;
+                    if (!IsFootprintWalkable(cell)) break;
+                    choices.Add(cell);
+                }
+            if (choices.Count == 0) return new List<Vector2Int>();
+            aiPatrolCell = choices[Random.Range(0, choices.Count)];
+            return FindPathToCells(new List<Vector2Int> { aiPatrolCell.Value });
+        }
+
         private void TakeAITurn()
         {
-            if (isMoving)
-                return;
+            if (isMoving) return;
+            aiDecisionTimer -= Time.deltaTime;
+            if (aiDecisionTimer > 0) return;
+            aiDecisionTimer = Mathf.Max(.1f, aiSettings.decisionSeconds);
 
-            PlayerCharacter target = FindClosestPlayer();
-
-            if (target == null)
+            if (aiWarning > 0)
             {
-                EndMonsterTurn();
+                // The warning has finished. Use the committed action through the normal ability checks.
+                int ability = aiWarning;
+                aiWarning = 0;
+                if (ability == 1) TryCharge(aiChargeDirection);
+                else if (ability == 2) TryRoar();
+                else { TryStomp(); EndMonsterTurn(); }
                 return;
             }
-
-            // Roll the dice before moving.
             if (!hasRolled)
             {
-                if (!isRolling)
-                    StartCoroutine(RollDice());
-
+                if (!isRolling) StartCoroutine(RollDice());
                 return;
             }
-
-            // Car Alarm pulls the Monster toward the noise instead of the closest Survivor.
+            aiPerception.Observe(map, gridPosition, players, monsterTurn, aiSettings);
+            PlayerCharacter target = aiPerception.VisibleTarget;
             bool lured = FollowingCarAlarm(out Vector2Int car);
-
-            // Try Charge when a Survivor is in a straight line.
-            Vector2Int chargeDirection = lured ? Vector2Int.zero : GetAIChargeDirection();
-
-            if (chargeDirection != Vector2Int.zero)
+            if (!lured && target != null)
             {
-                TryCharge(chargeDirection);
-                return;
+                Vector2Int direction = GetAIChargeDirection(target);
+                if (direction != Vector2Int.zero) { PrepareAIAbility(1, direction); return; }
+                if (monsterTurn >= roarReadyTurn && IsInsideAbilityArea(target.GridPosition))
+                { PrepareAIAbility(2, Vector2Int.zero); return; }
+                if (monsterTurn >= stompReadyTurn && IsInsideAbilityArea(target.GridPosition))
+                { PrepareAIAbility(3, Vector2Int.zero); return; }
             }
-
-            // Use Roar when a Survivor is nearby.
-            if (monsterTurn >= roarReadyTurn
-                && IsInsideAbilityArea(target.GridPosition))
-            {
-                TryRoar();
-            }
-
-            // Use Stomp when a Survivor is nearby.
-            if (monsterTurn >= stompReadyTurn
-                && IsInsideAbilityArea(target.GridPosition))
-            {
-                TryStomp();
-
-                if (!isMoving)
-                    EndMonsterTurn();
-
-                return;
-            }
-
-            if (movesUsed >= rolledMoves)
-            {
-                EndMonsterTurn();
-                return;
-            }
-
-            // Find the shortest reachable path to the alarm or to a Survivor.
-            List<Vector2Int> path = lured ? FindPathToCells(new List<Vector2Int> { car }) : FindPathToSurvivor();
-
-            // The car cannot be reached any closer: stop following this alarm and hunt instead.
-            if (lured && (path == null || path.Count == 0))
+            if (movesUsed >= rolledMoves) { EndMonsterTurn(); return; }
+            var pathToMove = lured ? FindPathToCells(new List<Vector2Int> { car }) : FindAISearchPath();
+            if (lured && pathToMove.Count == 0)
             {
                 reachedAlarm = map.Events.Environment.CarAlarm;
-                path = FindPathToSurvivor();
+                pathToMove = FindAISearchPath();
             }
-
-            if (path == null || path.Count == 0)
-            {
-                EndMonsterTurn();
-                return;
-            }
-
-            // Move one tile along the calculated path.
-            Vector2Int direction = path[0] - gridPosition;
-            TryMove(direction);
+            if (pathToMove.Count == 0) { EndMonsterTurn(); return; }
+            TryMove(pathToMove[0] - gridPosition);
         }
 
         // Finishes the Monster turn and returns control to the player turn cycle.
@@ -1197,6 +1184,7 @@ namespace Escape4Now.Player
                 return;
 
             turnStarted = false;
+            aiWarning = 0;
             turnSystem.AdvanceTurn();
         }
     }

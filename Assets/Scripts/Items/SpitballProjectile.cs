@@ -9,6 +9,8 @@ namespace Escape4Now.Items
     {
         [SerializeField] private float speed = 10f;
         [SerializeField] private float maxRange = 8f;
+        // Bot aiming can read the projectile's real range without changing its settings.
+        public float MaxRange => maxRange;
         [SerializeField] private float hitRadius = 0.25f;
         [SerializeField] private float knockback = 1.5f;
         [SerializeField] private float slowMultiplier = 0.6f;

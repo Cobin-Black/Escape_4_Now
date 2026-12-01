@@ -29,6 +29,41 @@ namespace Escape4Now.Arena
         // Time remaining before each attack can be used again.
         private float rulerCooldown;
         private float spitballCooldown;
+        private ArenaBotSettings settings = new ArenaBotSettings();
+        private readonly ArenaBotNavigation navigation = new ArenaBotNavigation();
+        private float decisionTimer, reactionTimer, passTimer, stuckTimer, memoryTimer;
+        private Vector2 progressPosition;
+        private bool suspended = true;
+        private ArenaParticipant rememberedTarget;
+
+        // Use the mode controller's Inspector settings for both local and online-host bots.
+        public void Configure(ArenaBotSettings value) => settings = value ?? new ArenaBotSettings();
+
+        // Reset all synthetic buttons when control or matches change.
+        private void OnDisable()
+        {
+            if (input != null) { input.SetBotMovement(Vector2.zero); input.SetBotTag(false); input.SetBotUseItem(false); }
+            suspended = true;
+            rememberedTarget = null;
+        }
+
+        private void RebuildNavigation()
+        {
+            // A fresh search also replaces the old route after a blocker moves or disappears.
+            navigation.Rebuild(player.Match.Map.Layout, player.Position,
+                player.Match.Map.Settings.playerRadius, AvoidEventCell);
+            pathTimer = 0;
+        }
+
+        // Avoid visibly warned hazards and falling blockers, without granting event immunity.
+        private bool AvoidEventCell(Vector2Int cell)
+        {
+            if (player.Match.Events == null) return false;
+            foreach (var state in player.Match.Events.Active)
+                if (!state.Ended && (state.Rule.kind == ArenaEventKind.HazardZone || state.Rule.IsBlock
+                    || state.Rule.kind == ArenaEventKind.CourtShuffle) && state.Cells.Contains(cell)) return true;
+            return false;
+        }
 
         private void Awake()
         {
@@ -41,20 +76,65 @@ namespace Escape4Now.Arena
 
         private void Update()
         {
-            if (player == null || input == null || !input.IsBot)
-                return;
-
-            if (player.Match == null || !player.Match.Playing ||
-                player.Match.Paused || !player.Alive)
+            if (player == null || input == null || !input.IsBot) return;
+            // A pass is one deliberate press, not a button held every frame.
+            input.SetBotTag(false);
+            if (player.Match == null || player.Match.Replica || !player.Match.Playing || !player.Alive)
             {
-                input.SetBotMovement(Vector2.zero);
+                ClearTarget();
+                suspended = true;
                 return;
             }
+            if (player.Match.Paused) { input.SetBotMovement(Vector2.zero); return; }
+            if (player.Match is HotPotatoController between && between.BetweenRounds)
+            {
+                ClearTarget();
+                suspended = true;
+                return;
+            }
+            if (suspended)
+            {
+                // Starting a match or respawning starts a new thinking delay.
+                suspended = false;
+                reactionTimer = Mathf.Max(.1f, settings.startingDelay);
+                decisionTimer = 0;
+                progressPosition = player.Position;
+                stuckTimer = 0;
+                rememberedTarget = null;
+            }
+            if (player.Match is HotPotatoController potato && lastPotatoHolder != potato.Holder)
+            {
+                // Forget the old chase and allow time to react to the new holder.
+                lastPotatoHolder = potato.Holder;
+                reactionTimer = Mathf.Max(reactionTimer, ArenaBotSettings.Delay(settings.holderReactionSeconds));
+                ClearTarget();
+                escapeTimer = decisionTimer = 0;
+                rememberedTarget = null;
+            }
+            float dt = Time.deltaTime;
+            reactionTimer -= dt;
+            if (reactionTimer > 0) { input.SetBotMovement(Vector2.zero); return; }
+            // These timers only advance during active play, so pause cannot use up a reaction delay.
+            rulerCooldown = Mathf.Max(0, rulerCooldown - dt);
+            spitballCooldown = Mathf.Max(0, spitballCooldown - dt);
+            passTimer -= dt;
+            escapeTimer -= dt;
+            roamTimer -= dt;
+            memoryTimer -= dt;
+            decisionTimer -= dt;
+            if (decisionTimer <= 0)
+            {
+                RebuildNavigation();
+                Think();
+                decisionTimer = ArenaBotSettings.Delay(settings.decisionSeconds);
+            }
+            RecoverIfStuck(dt);
+            FollowPath();
+        }
 
-            // Count down attack cooldowns.
-            rulerCooldown = Mathf.Max(0f, rulerCooldown - Time.deltaTime);
-            spitballCooldown = Mathf.Max(0f, spitballCooldown - Time.deltaTime);
-
+        // Decisions are slower than movement and staggered between bots.
+        private void Think()
+        {
             // Use an item if one is available.
             if (player.Match is KingOfTheHillController)
             {
@@ -71,16 +151,6 @@ namespace Escape4Now.Arena
             if (player.Match is HotPotatoController hotPotato)
             {
                 bool holdingPotato = IsHoldingPotato(hotPotato);
-
-                // Update the escape timer.
-                escapeTimer -= Time.deltaTime;
-
-                // Immediately update when the potato changes hands.
-                if (lastPotatoHolder != hotPotato.Holder)
-                {
-                    lastPotatoHolder = hotPotato.Holder;
-                    escapeTimer = 0f;
-                }
 
                 if (!hotPotato.BetweenRounds)
                 {
@@ -194,7 +264,6 @@ namespace Escape4Now.Arena
                     // Patrol normally when no nearby item is worth collecting.
                     if (!collectingItem)
                     {
-                        roamTimer -= Time.deltaTime;
 
                         if (roamTimer <= 0f ||
                             Vector2.Distance(player.Position, targetPosition) < 0.3f)
@@ -209,6 +278,30 @@ namespace Escape4Now.Arena
                 }
             }
 
+        }
+
+        // Replan around a contact instead of pushing into the same obstacle forever.
+        private void RecoverIfStuck(float dt)
+        {
+            if (!hasTarget || Vector2.Distance(player.Position, targetPosition) < .25f)
+            { stuckTimer = 0; progressPosition = player.Position; return; }
+            if (Vector2.Distance(progressPosition, player.Position) > .1f)
+            { stuckTimer = 0; progressPosition = player.Position; return; }
+            stuckTimer += dt;
+            if (stuckTimer < Mathf.Max(.1f, settings.stuckSeconds)) return;
+            RebuildNavigation();
+            var options = new List<Vector2Int>();
+            foreach (var cell in navigation.Reachable)
+                if (navigation.DistanceTo(cell) > 0 && navigation.DistanceTo(cell) <= 2 && navigation.Exits(cell) > 1)
+                    options.Add(cell);
+            ClearTarget();
+            if (options.Count > 0) SetTarget(options[Random.Range(0, options.Count)]);
+            decisionTimer = Mathf.Max(.1f, settings.recoverySeconds);
+            pathTimer = stuckTimer = 0;
+        }
+
+        private void FollowPath()
+        {
             if (!hasTarget)
             {
                 input.SetBotMovement(Vector2.zero);
@@ -227,7 +320,15 @@ namespace Escape4Now.Arena
                 currentPath = FindPath(start, goal);
                 pathIndex = 0;
                 lastPathTarget = targetPosition;
-                pathTimer = 1f;
+                pathTimer = Mathf.Max(.1f, settings.repathSeconds);
+            }
+
+            // Never steer directly through a wall when a path could not be found.
+            if (currentPath.Count == 0 && !navigation.FitsStep(player.Position, targetPosition))
+            {
+                ClearTarget();
+                decisionTimer = 0;
+                return;
             }
 
             // Follow the next tile in the path.
@@ -248,6 +349,12 @@ namespace Escape4Now.Arena
                 }
             }
 
+            if (!navigation.FitsStep(player.Position, destination))
+            {
+                pathTimer = 0;
+                input.SetBotMovement(Vector2.zero);
+                return;
+            }
             Vector2 direction = destination - player.Position;
 
             if (direction.magnitude < 0.2f)
@@ -271,56 +378,7 @@ namespace Escape4Now.Arena
         }
 
 
-        private List<Vector2Int> FindPath(Vector2Int start, Vector2Int goal)
-        {
-            ArenaLayout layout = player.Match.Map.Layout;
-
-            var path = new List<Vector2Int>();
-
-            if (layout == null || !layout.Walkable(start) || !layout.Walkable(goal))
-                return path;
-
-            var queue = new Queue<Vector2Int>();
-            var visited = new HashSet<Vector2Int>();
-            var previous = new Dictionary<Vector2Int, Vector2Int>();
-
-            queue.Enqueue(start);
-            visited.Add(start);
-
-            while (queue.Count > 0)
-            {
-                Vector2Int current = queue.Dequeue();
-
-                if (current == goal)
-                    break;
-
-                foreach (Vector2Int direction in ArenaLayout.Directions)
-                {
-                    Vector2Int next = current + direction;
-
-                    if (!layout.Walkable(next) || !visited.Add(next))
-                        continue;
-
-                    previous[next] = current;
-                    queue.Enqueue(next);
-                }
-            }
-
-            if (!visited.Contains(goal))
-                return path;
-
-            Vector2Int step = goal;
-
-            while (step != start)
-            {
-                path.Add(step);
-                step = previous[step];
-            }
-
-            path.Reverse();
-
-            return path;
-        }
+        private List<Vector2Int> FindPath(Vector2Int start, Vector2Int goal) => navigation.PathTo(goal);
 
         // Find the closest reachable item on the arena floor.
         private bool TryFindClosestItem(
@@ -403,21 +461,21 @@ namespace Escape4Now.Arena
 
                 foreach (ArenaParticipant opponent in player.Match.Players)
                 {
-                    if (opponent == player || !opponent.Alive || opponent.IsInvincible)
+                    if (opponent == player || !opponent.Alive)
                         continue;
 
                     Vector2 difference = opponent.Position - player.Position;
 
                     // Only attack nearby opponents.
-                    if (difference.magnitude > 1.5f || difference.magnitude < 0.01f)
+                    if (difference.magnitude > ruler.AttackRange || difference.magnitude < 0.01f)
                         continue;
 
                     // Only attack opponents in front of the bot.
-                    if (Vector2.Angle(AttackDirection, difference) > 45f)
+                    if (Vector2.Angle(AttackDirection, difference) > ruler.SwingAngle * .5f)
                         continue;
 
                     ruler.Use(inventory);
-                    rulerCooldown = 1f;
+                    rulerCooldown = Mathf.Max(.1f, settings.rulerAttemptSeconds);
                     return;
                 }
             }
@@ -440,14 +498,14 @@ namespace Escape4Now.Arena
 
                 foreach (ArenaParticipant opponent in player.Match.Players)
                 {
-                    if (opponent == player || !opponent.Alive || opponent.IsInvincible)
+                    if (opponent == player || !opponent.Alive)
                         continue;
 
                     Vector2 difference = opponent.Position - player.Position;
                     float distance = difference.magnitude;
 
                     // Check the Spitball's range.
-                    if (distance < 0.01f || distance > 8f)
+                    if (spitball.ProjectilePrefab == null || distance < 0.01f || distance > spitball.ProjectilePrefab.MaxRange)
                         continue;
 
                     // Only fire when facing the opponent.
@@ -480,7 +538,7 @@ namespace Escape4Now.Arena
                         continue;
 
                     spitball.Use(inventory);
-                    spitballCooldown = 1.5f;
+                    spitballCooldown = Mathf.Max(.1f, settings.spitballAttemptSeconds);
                     return;
                 }
             }
@@ -518,6 +576,11 @@ namespace Escape4Now.Arena
 
                 float distance = Vector2.Distance(player.Position, opponent.Position);
 
+                if (player.Match is KingOfTheHillController hill && hill.ActiveHill != null
+                    && Vector2.Distance(opponent.Position, hill.ActiveHill.Center) > hill.ActiveHill.Radius + settings.hillChaseAllowance)
+                    continue;
+                int route = navigation.DistanceTo(Vector2Int.RoundToInt(opponent.Position));
+                if (route == int.MaxValue) continue;
                 if (distance < closestDistance)
                 {
                     closest = opponent;
@@ -699,36 +762,24 @@ namespace Escape4Now.Arena
         // Chase the nearest player who can receive the potato.
         private void ChasePotatoTarget(HotPotatoController hotPotato)
         {
-            ArenaParticipant closest = null;
-            float closestDistance = float.MaxValue;
-
-            foreach (ArenaParticipant opponent in hotPotato.Players)
+            // Keep a reachable target briefly rather than changing opponents every frame.
+            if (memoryTimer > 0 && rememberedTarget != null && rememberedTarget.Alive && !rememberedTarget.Shield
+                && rememberedTarget != player && navigation.DistanceTo(Vector2Int.RoundToInt(rememberedTarget.Position)) != int.MaxValue)
+            { SetTarget(rememberedTarget.Position); return; }
+            var choices = new List<ArenaParticipant>();
+            int nearest = int.MaxValue;
+            foreach (var opponent in hotPotato.Players)
             {
-                // Ignore eliminated and shielded players.
-                if (opponent == player || !opponent.Alive || opponent.Shield)
-                    continue;
-
-                float distance = Vector2.Distance(
-                    player.Position,
-                    opponent.Position
-                );
-
-                if (distance < closestDistance)
-                {
-                    closestDistance = distance;
-                    closest = opponent;
-                }
+                if (opponent == player || !opponent.Alive || opponent.Shield) continue;
+                int distance = navigation.DistanceTo(Vector2Int.RoundToInt(opponent.Position));
+                if (distance == int.MaxValue) continue;
+                if (distance < nearest) { nearest = distance; choices.Clear(); }
+                if (distance == nearest) choices.Add(opponent);
             }
-
-            if (closest != null)
-            {
-                // Use the existing BFS movement system.
-                SetTarget(closest.Position);
-            }
-            else
-            {
-                ClearTarget();
-            }
+            if (choices.Count == 0) { ClearTarget(); return; }
+            rememberedTarget = choices[Random.Range(0, choices.Count)];
+            memoryTimer = settings.targetMemorySeconds;
+            SetTarget(rememberedTarget.Position);
         }
 
         // Press Tag while holding the potato.
@@ -741,7 +792,11 @@ namespace Escape4Now.Arena
             }
 
             // The game mode checks distance, shields, obstacles and cooldown.
-            input.SetBotTag(true);
+            if (passTimer <= 0)
+            {
+                input.SetBotTag(true);
+                passTimer = Mathf.Max(.05f, settings.passAttemptSeconds);
+            }
         }
 
         // Find a reachable position away from the potato holder.
@@ -762,7 +817,7 @@ namespace Escape4Now.Arena
             float bestDistance = -1f;
 
             // Search for reachable tiles away from the holder.
-            foreach (Vector2Int cell in layout.Cells())
+            foreach (Vector2Int cell in navigation.Reachable)
             {
                 if (!layout.Fits(cell, player.Match.Map.Settings.playerRadius))
                     continue;
@@ -772,7 +827,12 @@ namespace Escape4Now.Arena
                 if (path.Count == 0 && start != cell)
                     continue;
 
-                float distance = Vector2.Distance(cell, holder.Position);
+                // Favor escape space without camping in a dead end or crossing the holder.
+                float danger = Vector2.Distance(cell, holder.Position);
+                foreach (var step in path) danger = Mathf.Min(danger, Vector2.Distance(step, holder.Position));
+                float distance = Vector2.Distance(cell, holder.Position)
+                    + danger - path.Count * settings.escapeTravelCost
+                    - (navigation.Exits(cell) <= 1 ? settings.deadEndPenalty : 0);
 
                 // Prefer positions farther from the holder.
                 if (distance > bestDistance)

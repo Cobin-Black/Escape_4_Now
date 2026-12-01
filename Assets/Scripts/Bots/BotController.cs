@@ -15,6 +15,17 @@ namespace Escape4Now.Bots
         private PlayerCharacter player;
         private IsometricMapTemplate map;
         private Coroutine turnRoutine;
+        private TurnBotSettings timing = new TurnBotSettings();
+
+        // The session supplies the same timing settings when starting a local or online match.
+        public void Configure(TurnBotSettings settings) => timing = settings ?? new TurnBotSettings();
+
+        // Stop an unfinished turn when a rematch or control change disables this bot.
+        private void OnDisable()
+        {
+            StopAllCoroutines();
+            turnRoutine = null;
+        }
         // Key-steal battles live in the Race gamemode; null in other gamemodes.
         private Race_Gamemode battleController => Race_Gamemode.Current;
 
@@ -40,7 +51,7 @@ namespace Escape4Now.Bots
             if (turnRoutine != null || player == null || map == null)
                 return;
             // Stop this added integration path when the participant is inactive or the match no longer accepts turns.
-            if (!player.isActiveAndEnabled || !player.CanReadTurnInput
+            if (!player.IsBotControlled || !player.isActiveAndEnabled || !player.CanReadTurnInput
                 || Escape4Now.Multiplayer.LocalMultiplayerSession.MatchHasEnded)
                 return;
 
@@ -55,7 +66,8 @@ namespace Escape4Now.Bots
 
         private IEnumerator TakeTurn()
         {
-            yield return null;
+            yield return new WaitForSeconds(Mathf.Max(.05f, timing.turnThinkSeconds));
+            if (!CanContinueTurn()) { turnRoutine = null; yield break; }
 
             if (!player.HasRolled)
             {
@@ -114,6 +126,9 @@ namespace Escape4Now.Bots
 
                         if (IsNextTo(storage.GridPosition))
                         {
+                            // Searching takes time, but still uses the normal storage checks.
+                            yield return new WaitForSeconds(Mathf.Max(.05f, timing.searchSeconds));
+                            if (!CanContinueTurn()) break;
                             if (storage.SearchForBot(player))
                             {
                                 searchedObjects.Add(storage);
@@ -165,6 +180,11 @@ namespace Escape4Now.Bots
             turnRoutine = null;
         }
 
+
+        // A delayed search must not collect an item after this bot's turn or match has ended.
+        private bool CanContinueTurn() => player != null && player.IsBotControlled
+            && player.IsCurrentTurn && !player.HasReachedExit && player.Health > 0
+            && !Escape4Now.Multiplayer.LocalMultiplayerSession.MatchHasEnded;
 
         // Uses Key Stealer only when another player has a key.
         private void TryUseKeyStealer()

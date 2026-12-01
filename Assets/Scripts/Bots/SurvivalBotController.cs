@@ -19,6 +19,18 @@ namespace Escape4Now.Bots
         private SurvivalMap survivalMap;
         private SurvivalTaskController taskController;
         private MonsterCharacter monster;
+        private bool monsterVisible;
+        private TurnBotSettings timing = new TurnBotSettings();
+
+        // Read bot timing from the session rather than giving online bots separate rules.
+        public void Configure(TurnBotSettings settings) => timing = settings ?? new TurnBotSettings();
+
+        // A new match must never resume an old puzzle-solving coroutine.
+        private void OnDisable()
+        {
+            StopAllCoroutines();
+            turnRoutine = null;
+        }
 
         // Find the player's existing movement and turn systems.
         private void Awake()
@@ -58,7 +70,8 @@ namespace Escape4Now.Bots
         // Roll, move to a reachable tile, and finish the turn.
         private IEnumerator TakeTurn()
         {
-            yield return null;
+            yield return new WaitForSeconds(Mathf.Max(.05f, timing.turnThinkSeconds));
+            if (!player.IsCurrentTurn || LocalMatchEnded()) { turnRoutine = null; yield break; }
 
             // Solve a nearby puzzle before rolling the dice.
             if (taskController != null && taskController.CanInteract(player))
@@ -82,6 +95,7 @@ namespace Escape4Now.Bots
                     continue;
                 }
 
+                monsterVisible = CanNoticeMonster();
                 // Head toward an exit once enough puzzles are completed.
                 SurvivalModeController mode = player.Mode as SurvivalModeController;
 
@@ -170,241 +184,61 @@ namespace Escape4Now.Bots
         // Check whether the Monster is within three tiles of the bot.
         private bool IsMonsterNearby()
         {
-            return DistanceToMonster(player.GridPosition) <= 3;
+            return monsterVisible && DistanceToMonster(player.GridPosition) <= 3;
         }
 
-        // Open and solve supported puzzles using their existing rules.
+        // Do not plan around a hidden monster's exact live position during Blackout or behind walls.
+        private bool CanNoticeMonster()
+        {
+            if (monster == null) return false;
+            int range = survivalMap.Events != null && survivalMap.Events.BlackoutTurns > 0
+                ? Mathf.Min(3, timing.monsterAwarenessTiles) : timing.monsterAwarenessTiles;
+            if (DistanceToMonster(player.GridPosition) > range) return false;
+            var target = new Vector2Int(Mathf.Clamp(player.GridPosition.x, monster.GridPosition.x, monster.GridPosition.x + 1),
+                Mathf.Clamp(player.GridPosition.y, monster.GridPosition.y, monster.GridPosition.y + 1));
+            int steps = Mathf.Max(1, Mathf.CeilToInt(Vector2.Distance(player.GridPosition, target) * 2));
+            for (int i = 1; i <= steps; i++)
+                if (!map.IsWalkable(Vector2Int.RoundToInt(Vector2.Lerp(player.GridPosition, target, i / (float)steps)))) return false;
+            return true;
+        }
+
+        private bool LocalMatchEnded() => Escape4Now.Multiplayer.LocalMultiplayerSession.MatchHasEnded;
+
+        // Stop working as soon as the real attempt closes, fails, or belongs to someone else.
+        private bool OwnsAttempt(PuzzleSession puzzle) => isActiveAndEnabled && player.IsBotControlled
+            && player.IsCurrentTurn && player.Health > 0 && !LocalMatchEnded()
+            && puzzle != null && taskController.Puzzle == puzzle && taskController.Actor == player;
+
+        private bool CanSolve(PuzzleSession puzzle) => OwnsAttempt(puzzle) && !puzzle.Solved && !puzzle.Failed;
+
+        // Bots read the same visible clues, but take time for every physical action.
         private IEnumerator SolvePuzzle()
         {
-            if (taskController == null || !taskController.TryInteract(player))
-                yield break;
-
+            if (taskController == null || !taskController.TryInteract(player)) yield break;
             PuzzleSession puzzle = taskController.Puzzle;
-
-            // Give the bot a short delay before solving.
-            yield return new WaitForSeconds(1.5f);
-
-            if (puzzle == null || taskController.Puzzle != puzzle
-                || taskController.Actor != player)
+            yield return new WaitForSeconds(Mathf.Max(.05f, timing.puzzleReadSeconds));
+            if (!CanSolve(puzzle))
+            {
+                if (OwnsAttempt(puzzle)) taskController.ClosePuzzle();
                 yield break;
-
-            switch (puzzle.Definition.type)
-            {
-                case SurvivalPuzzleType.EnterCode:
-                    puzzle.SubmitCode(puzzle.Code);
-                    break;
-
-                case SurvivalPuzzleType.MatchWires:
-                case SurvivalPuzzleType.Batteries:
-
-                    // Match each left symbol with the same right symbol.
-                    for (int left = 0; left < puzzle.Left.Length; left++)
-                    {
-                        for (int right = 0; right < puzzle.Right.Length; right++)
-                        {
-                            if (puzzle.Left[left] == puzzle.Right[right])
-                            {
-                                puzzle.Connect(left, right);
-                                break;
-                            }
-                        }
-                    }
-                    break;
-
-                case SurvivalPuzzleType.SortSupplies:
-                case SurvivalPuzzleType.ArrangeNumbers:
-
-                    // Put each number in its correct position.
-                    for (int i = 0; i < puzzle.Values.Length; i++)
-                    {
-                        if (puzzle.Values[i] == i)
-                            continue;
-
-                        // Find the position containing the correct number.
-                        for (int j = i + 1; j < puzzle.Values.Length; j++)
-                        {
-                            if (puzzle.Values[j] == i)
-                            {
-                                puzzle.SwapNumbers(i, j);
-                                break;
-                            }
-                        }
-                    }
-                    break;
-
-                case SurvivalPuzzleType.Breaker:
-
-                    // Make every switch match its target state.
-                    for (int i = 0; i < puzzle.Switches.Length; i++)
-                    {
-                        if (puzzle.Switches[i] != puzzle.Targets[i])
-                            puzzle.FlipSwitch(i);
-                    }
-                    break;
-
-                case SurvivalPuzzleType.PowerSwitches:
-
-                    // Try different switch combinations until all lights turn on.
-                    int count = puzzle.Switches.Length;
-                    int combinations = 1 << count;
-
-                    for (int combination = 0; combination < combinations; combination++)
-                    {
-                        bool valid = true;
-
-                        // Check whether this combination turns every light on.
-                        for (int i = 0; i < count; i++)
-                        {
-                            bool current = puzzle.Switches[i];
-
-                            bool flipCurrent = (combination & (1 << i)) != 0;
-                            bool flipPrevious =
-                                (combination & (1 << ((i - 1 + count) % count))) != 0;
-
-                            if (current ^ flipCurrent ^ flipPrevious ^ true)
-                            {
-                                valid = false;
-                                break;
-                            }
-                        }
-
-                        if (!valid)
-                            continue;
-
-                        // Apply the correct combination using the puzzle's rules.
-                        for (int i = 0; i < count; i++)
-                        {
-                            if ((combination & (1 << i)) != 0)
-                                puzzle.FlipSwitch(i);
-                        }
-
-                        break;
-                    }
-                    break;
-
-                case SurvivalPuzzleType.ButtonSequence:
-
-                    // Wait until the button sequence preview finishes.
-                    while (!puzzle.SequenceReady)
-                        yield return null;
-
-                    // Press the buttons in the correct order.
-                    foreach (int button in puzzle.Sequence)
-                        puzzle.PressSequence(button);
-
-                    break;
-
-                case SurvivalPuzzleType.Circuit:
-
-                    // Find a valid circuit arrangement.
-                    SolveCircuit(puzzle);
-                    break;
             }
 
-            // Complete successful puzzles and close unsupported attempts.
-            if (puzzle.Solved)
-                taskController.FinishSolvedPuzzle();
-            else
-                taskController.ClosePuzzle();
-        }
-
-
-        // Solve the circuit by searching for a valid arrangement of rotations.
-        private void SolveCircuit(PuzzleSession puzzle)
-        {
-            int size = puzzle.Definition.circuitSize;
-            int[] rotations = new int[puzzle.Ports.Length];
-
-            // Find a valid arrangement before changing the puzzle.
-            if (!FindCircuitSolution(puzzle, rotations, 0, size))
-                return;
-
-            // Apply the solution using the existing puzzle method.
-            for (int i = 0; i < rotations.Length && !puzzle.Solved; i++)
+            foreach (var action in SurvivalBotPuzzlePlan.Actions(puzzle))
             {
-                for (int turn = 0; turn < rotations[i] && !puzzle.Solved; turn++)
-                    puzzle.RotateCircuit(i);
-            }
-        }
-
-        // Try each rotation combination and check whether the circuit connects.
-        private bool FindCircuitSolution(
-            PuzzleSession puzzle, int[] rotations, int index, int size)
-        {
-            if (index == rotations.Length)
-                return CircuitPathExists(puzzle.Ports, rotations,
-                    puzzle.StartCell, puzzle.EndCell, size);
-
-            for (int turn = 0; turn < 4; turn++)
-            {
-                rotations[index] = turn;
-
-                if (FindCircuitSolution(puzzle, rotations, index + 1, size))
-                    return true;
+                while (CanSolve(puzzle) && puzzle.Definition.type == SurvivalPuzzleType.ButtonSequence && !puzzle.SequenceReady)
+                    yield return null;
+                // Code entry takes time per digit; other puzzles wait between individual actions.
+                float delay = puzzle.Definition.type == SurvivalPuzzleType.EnterCode
+                    ? timing.codeDigitSeconds * puzzle.Code.Length : timing.puzzleActionSeconds;
+                yield return new WaitForSeconds(Mathf.Max(.05f, delay));
+                if (!CanSolve(puzzle)) break;
+                action();
             }
 
-            return false;
-        }
-
-        // Check whether a proposed circuit arrangement connects start to end.
-        private bool CircuitPathExists(
-            int[] ports, int[] rotations, int start, int end, int size)
-        {
-            int[] arranged = new int[ports.Length];
-
-            for (int i = 0; i < ports.Length; i++)
-            {
-                arranged[i] = ports[i];
-
-                for (int turn = 0; turn < rotations[i]; turn++)
-                    arranged[i] = ((arranged[i] << 1) & 15) | (arranged[i] >> 3);
-            }
-
-            if ((arranged[start] & 8) == 0 || (arranged[end] & 2) == 0)
-                return false;
-
-            Queue<int> queue = new Queue<int>();
-            HashSet<int> visited = new HashSet<int>();
-
-            queue.Enqueue(start);
-            visited.Add(start);
-
-            int[] dx = { 0, 1, 0, -1 };
-            int[] dy = { -1, 0, 1, 0 };
-            int[] bits = { 1, 2, 4, 8 };
-
-            while (queue.Count > 0)
-            {
-                int cell = queue.Dequeue();
-
-                if (cell == end)
-                    return true;
-
-                int x = cell % size;
-                int y = cell / size;
-
-                for (int direction = 0; direction < 4; direction++)
-                {
-                    int nextX = x + dx[direction];
-                    int nextY = y + dy[direction];
-
-                    if (nextX < 0 || nextY < 0 ||
-                        nextX >= size || nextY >= size)
-                        continue;
-
-                    int next = nextY * size + nextX;
-                    int opposite = (direction + 2) % 4;
-
-                    if ((arranged[cell] & bits[direction]) == 0 ||
-                        (arranged[next] & bits[opposite]) == 0)
-                        continue;
-
-                    if (visited.Add(next))
-                        queue.Enqueue(next);
-                }
-            }
-
-            return false;
+            // The online host records completion through its normal task update, just like a human attempt.
+            if (!OwnsAttempt(puzzle)) yield break;
+            if (puzzle.Solved) taskController.FinishSolvedPuzzle();
+            else taskController.ClosePuzzle();
         }
 
         // Find a path that avoids the Monster's danger area.
@@ -415,7 +249,7 @@ namespace Escape4Now.Bots
         {
             path = new List<Vector2Int>();
 
-            if (DistanceToMonster(target) <= 3)
+            if (monsterVisible && DistanceToMonster(target) <= 3)
                 return false;
 
             var costs = new Dictionary<Vector2Int, int>();
@@ -468,7 +302,7 @@ namespace Escape4Now.Bots
                         visited.Contains(next))
                         continue;
 
-                    int distance = DistanceToMonster(next);
+                    int distance = monsterVisible ? DistanceToMonster(next) : int.MaxValue;
                     int dangerPenalty = 0;
 
                     if (distance <= 1)
@@ -565,7 +399,7 @@ namespace Escape4Now.Bots
                 {
                     cost += player.Mode.MovementCost(step);
 
-                    int distance = DistanceToMonster(step);
+                    int distance = monsterVisible ? DistanceToMonster(step) : int.MaxValue;
 
                     if (distance <= 1)
                         cost += 20;
