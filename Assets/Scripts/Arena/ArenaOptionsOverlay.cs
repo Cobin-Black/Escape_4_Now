@@ -108,31 +108,61 @@ namespace Escape4Now.Arena
         }
 
         private void DrawPage(float w)
-        {
-            Kit.Fill(new Rect(0f, 0f, w, 720f), Background);
-            Rect panel = new Rect(56f, 90f, w - 112f, 540f);
-            Kit.Block(panel, ArcadeLobbyScreen.PanelNavy, Color.white, 4f, ArcadeLobbyScreen.CardNavy, 8f);
-            Kit.Label(new Rect(panel.x + 28f, panel.y + 24f, 700f, 44f), "OPTIONS", Kit.Text(Kit.Bungee, 32), Color.white);
+{
+    Kit.Fill(new Rect(0f, 0f, w, 720f), Background);
+    Rect panel = new Rect(56f, 90f, w - 112f, 540f);
+    Kit.Block(panel, ArcadeLobbyScreen.PanelNavy, Color.white, 4f, ArcadeLobbyScreen.CardNavy, 8f);
+    Kit.Label(new Rect(panel.x + 28f, panel.y + 18f, 700f, 44f), "OPTIONS", Kit.Text(Kit.Bungee, 34, TextAnchor.MiddleLeft), Color.white);
 
-            float x = panel.x + 28f;
-            float rowW = panel.width - 56f;
-            float y = panel.y + 100f;
-            int level = ModeOptions.GetDifficulty();
-            int picked = OptionChoice(new Rect(x, y, rowW, 52f), "DIFFICULTY", "Easier or harder matches. Normal keeps the standard rules.", new[] { "EASY", "NORMAL", "HARD" }, level);
-            if (picked != level) ModeOptions.SetDifficulty(picked);
+    float x = panel.x + 28f;
+    Kit.Label(new Rect(x, panel.y + 78f, 500f, 30f), "DIFFICULTY", Kit.Text(Kit.Bungee, 22, TextAnchor.MiddleLeft), Color.white);
+    Kit.Label(new Rect(x, panel.y + 110f, 800f, 26f), "Pick how tough the match is. Normal keeps the standard rules.", Kit.Text(Kit.MonoFont, 14, TextAnchor.MiddleLeft), ArcadeLobbyScreen.OffText);
 
-            string note = match is HotPotatoController ? "Hot Potato: round timer 35s on Easy, 15s on Hard."
-                : match is KingOfTheHillController ? "Free For All: points to win 50 on Easy, 150 on Hard. Respawn 5s on Easy, 15s on Hard."
-                : "";
-            Kit.Label(new Rect(x, y + 90f, rowW, 80f), note, Kit.Text(Kit.MonoFont, 14, TextAnchor.UpperLeft, true), ArcadeLobbyScreen.SoftBlue);
+    bool potato = match is HotPotatoController;
+    bool hill = match is KingOfTheHillController;
+    string[] names = { "EASY", "NORMAL", "HARD" };
+    string[] heads = potato ? new[] { "35s ROUNDS", "25s ROUNDS", "15s ROUNDS" }
+        : hill ? new[] { "50 POINTS · 5s RESPAWN", "100 POINTS · 10s RESPAWN", "150 POINTS · 15s RESPAWN" }
+        : new[] { "", "", "" };
+    string[] blurbs = potato
+        ? new[] { "More time to pass the potato on before it explodes. A good pick for learning the arena.", "The standard rules. Keep the potato moving and don't be holding it when it goes off.", "The potato explodes fast. Every pass counts and there is almost no time to think." }
+        : hill
+        ? new[] { "A short race to the score and a quick respawn. Matches end fast and mistakes cost little.", "The standard rules. Hold the hill, score points, and win at the target score.", "A long fight to the score and a slow respawn. Holding the hill matters and mistakes hurt." }
+        : new[] { "", "", "" };
 
-            Rect back = new Rect(x, panel.yMax - 84f, 190f, 56f);
-            Rect drawn = back;
-            if (Kit.Hover(back)) { drawn.x -= 2f; drawn.y -= 2f; }
-            Kit.Block(drawn, ArcadeLobbyScreen.DeepNavy, Color.white, 3f, Kit.Ink, 4f);
-            Kit.Label(drawn, "BACK", Kit.Text(Kit.Bungee, 20, TextAnchor.MiddleCenter), Color.white);
-            if (Kit.Hit(back)) SetOpen(false);
-        }
+    int level = ModeOptions.GetDifficulty();
+    float gap = 20f;
+    float cw = (panel.width - 56f - gap * 2f) / 3f;
+    for (int i = 0; i < 3; i++)
+    {
+        Rect card = new Rect(x + i * (cw + gap), panel.y + 150f, cw, 160f);
+        Rect drawn = card;
+        if (Kit.Hover(card)) { drawn.x -= 2f; drawn.y -= 2f; }
+        bool selected = i == level;
+        Kit.Block(drawn, selected ? ArcadeLobbyScreen.DeepNavy : ArcadeLobbyScreen.CardNavy, selected ? Accent : ArcadeLobbyScreen.EdgeBlue, 4f, Color.clear, 0f);
+        Kit.Label(new Rect(drawn.x + 18f, drawn.y + 14f, drawn.width - 36f, 30f), names[i], Kit.Text(Kit.Bungee, 24, TextAnchor.MiddleLeft), selected ? Accent : Color.white);
+        Kit.Label(new Rect(drawn.x + 18f, drawn.y + 50f, drawn.width - 36f, 20f), heads[i], Kit.Text(Kit.MonoBoldFont, 13, TextAnchor.MiddleLeft), selected ? Accent : ArcadeLobbyScreen.SoftBlue);
+        Kit.Label(new Rect(drawn.x + 18f, drawn.y + 80f, drawn.width - 36f, 70f), blurbs[i], Kit.Text(Kit.MonoFont, 13, TextAnchor.UpperLeft, true), Kit.Soft);
+        if (Kit.Hit(card)) ModeOptions.SetDifficulty(i);
+    }
+
+    Rect rules = new Rect(x, panel.y + 330f, panel.width - 56f, 100f);
+    Kit.Block(rules, ArcadeLobbyScreen.BoxNavy, ArcadeLobbyScreen.EdgeBlue, 3f, Color.clear, 0f);
+    Kit.Label(new Rect(rules.x + 18f, rules.y + 10f, 300f, 24f), "RULES", Kit.Text(Kit.Bungee, 16, TextAnchor.MiddleLeft), ArcadeLobbyScreen.PaleBlue);
+    string ruleText = potato
+        ? "Pass the potato before it explodes. Whoever is holding it when the timer ends is eliminated. Last player standing wins."
+        : hill
+        ? "Stay on the hill to score points. The hill moves every 30 seconds. The first player to the target score wins, and eliminated players respawn after a short delay."
+        : "";
+    Kit.Label(new Rect(rules.x + 18f, rules.y + 38f, rules.width - 36f, 56f), ruleText, Kit.Text(Kit.MonoFont, 13, TextAnchor.UpperLeft, true), Kit.Soft);
+
+    Rect back = new Rect(x, panel.yMax - 84f, 190f, 56f);
+    Rect backDrawn = back;
+    if (Kit.Hover(back)) { backDrawn.x -= 2f; backDrawn.y -= 2f; }
+    Kit.Block(backDrawn, ArcadeLobbyScreen.DeepNavy, Color.white, 3f, Kit.Ink, 4f);
+    Kit.Label(backDrawn, "BACK", Kit.Text(Kit.Bungee, 20, TextAnchor.MiddleCenter), Color.white);
+    if (Kit.Hit(back)) SetOpen(false);
+}
 
         private int OptionChoice(Rect row, string label, string note, string[] names, int selected)
         {
