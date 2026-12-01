@@ -12,12 +12,17 @@ namespace Escape4Now.TurnSystem
         [SerializeField] private Escape4Now.GameModes.GameModeController gameMode;
 
         private float timeRemaining;
-
+        
+        private float activeLimit;
 
         //Read-only access to the remaining time.
         public float TimeRemaining => timeRemaining;
+
+        public float BaseLimit => timeLimit;
         //How long the match has been running, not counting pauses.
-        public float Elapsed => timeLimit - timeRemaining;
+        public float Elapsed => activeLimit - timeRemaining;
+        
+
         public bool HasExpired => hasStarted && timeRemaining <= 0f;
         public bool ExpirationIsWin => gameMode != null && gameMode.TimerExpirationIsWin;
         private bool timerRunning;
@@ -26,8 +31,9 @@ namespace Escape4Now.TurnSystem
         //Starts the timer at the selected time limit.
         private void Start()
         {
+             activeLimit = Escape4Now.GameModes.ModeOptions.Pick(timeLimit * 1.5f, timeLimit, timeLimit * 0.6f);
             if (Escape4Now.Multiplayer.LanMultiplayerSession.IsClient) return;
-            timeRemaining = timeLimit;
+            timeRemaining = activeLimit;
             timerRunning = true;
             hasStarted = true;
         }

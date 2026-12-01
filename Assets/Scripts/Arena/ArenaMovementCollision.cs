@@ -5,6 +5,7 @@ namespace Escape4Now.Arena
     // Keep the existing footprint checks, then slide along the actual contacted wall/player surface.
     public static class ArenaMovementCollision
     {
+        
         public static Vector2 Step(ArenaParticipant actor, Vector2 start, Vector2 delta, int contacts, int searches, float skin)
         {
             var match = actor.Match;

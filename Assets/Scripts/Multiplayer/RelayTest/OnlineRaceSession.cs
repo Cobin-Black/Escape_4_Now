@@ -57,6 +57,14 @@ namespace Escape4Now.Multiplayer.RelayTesting
             survival.MonsterSlot = (survival.MonsterSlot + 2) % (Capacity + 1) - 1;
             nextLobby = 0;
         }
+        // Let the host hand the monster to one seat from its locker card, or back to the AI with -1.
+        public void SetMonsterRole(int slot)
+        {
+            if (!IsHost || Playing || !(modeMatch is OnlineSurvivalMatch survival)) return;
+            if (slot < -1 || slot >= Capacity || survival.MonsterSlot == slot) return;
+            survival.MonsterSlot = slot;
+            nextLobby = 0;
+        }
         private Skin_Handler Skins => modeMatch != null ? modeMatch.ProfileSkins : local.Skins;
         public bool CanEditProfile => LocalSlot >= 0 && (IsHost || LocalSlot > 0) && Skins != null;
         public int ProfileSkinCount => CanEditProfile ? Skins.Count : 0;
@@ -73,6 +81,22 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 EditProfile(profilePending ? pendingName : SlotName(LocalSlot), candidate);
                 return;
             }
+        }
+        // Every player sees the full skin row on the locker cards, so this does not depend on editing rights.
+        public int SkinCount => Skins != null ? Skins.Count : 0;
+        // The connected seat holding a skin, or -1 when nobody in the room has it.
+        public int SkinHolder(int skin)
+        {
+            int owner = Skins != null ? Skins.GetOwner(skin) : -1;
+            return owner >= 0 && IsSlotOccupied(owner) ? owner : -1;
+        }
+        // Take one skin straight from the skin row, if no other player holds it.
+        public void SelectProfileSkin(int skin)
+        {
+            if (!CanEditProfile || skin < 0 || skin >= Skins.Count) return;
+            if (Skins.GetSkin(skin)?.IsValid != true || SkinHeldByOtherPlayer(skin, LocalSlot)) return;
+            if (skin == (profilePending ? pendingSkin : ProfileSkinIndex(LocalSlot))) return;
+            EditProfile(profilePending ? pendingName : SlotName(LocalSlot), skin);
         }
         // Only a connected player's skin blocks another player. Open seats keep a placeholder skin for bots.
         private bool SkinHeldByOtherPlayer(int skin, int slot)
