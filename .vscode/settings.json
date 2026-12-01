@@ -67,5 +67,6 @@
         "*.sln": "*.csproj",
         "*.slnx": "*.csproj"
     },
-    "dotnet.defaultSolution": "Untitled.slnx"
+    "Untitled.slnx=======dotnet.defaultSolution": "Escape_4_Now_Lobbies_Skins_v4 2.slnx>>>>>>>Stashedchanges",
+    "dotnet.defaultSolution": "Escape_4_Now_Lobbies_Skins_v4 2.slnx"
 }
