@@ -311,8 +311,10 @@ namespace Escape4Now.Multiplayer
         {
             ListenForAssignment();
 
-            // Only apply restrictions when a match is running.
-            if (!LocalMultiplayerSession.MatchIsRunning)
+            // Only apply restrictions when a match is running. While the pause menu is open, every device
+            // (keyboard, mouse and any controller) can use it: the UI map holds Point/Click, so a restriction
+            // left on would lock the menu to the current turn's controller. It is reapplied on resume.
+            if (!LocalMultiplayerSession.MatchIsRunning || LocalMultiplayerSession.GameplayPaused)
             {
                 if (restrictedMaps.Count > 0)
                     ClearRestriction();
