@@ -56529,6 +56529,10 @@ MonoBehaviour:
   roarCooldown: 3
   stompRange: 1
   stompCooldown: 2
+  followCarAlarms: 1
+  frontSprite: {fileID: -6540769161004657957, guid: 593bc9f7969037c43a6359e0019b3bd8, type: 3}
+  backSprite: {fileID: 5158379417166885783, guid: 593bc9f7969037c43a6359e0019b3bd8, type: 3}
+  spriteScale: 1.5
 --- !u!4 &1045937688
 Transform:
   m_ObjectHideFlags: 0

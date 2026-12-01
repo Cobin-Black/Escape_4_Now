@@ -49,6 +49,23 @@ namespace Escape4Now.Player
         [SerializeField, Tooltip("Car Alarm: the computer-controlled Monster heads for the sounding car until it reaches it or the alarm stops.")]
         private bool followCarAlarms = true;
 
+        [Header("Appearance")]
+        [SerializeField, Tooltip("Monster drawing facing the camera (down and to the left).")]
+        private Sprite frontSprite;
+        [SerializeField, Tooltip("Monster drawing facing away from the camera (up and to the right).")]
+        private Sprite backSprite;
+        [SerializeField, Min(0.1f), Tooltip("Uniform scale of the Monster drawing.")]
+        private float spriteScale = 1.5f;
+
+        // Roar and Stomp reach this many tiles past each side of the 2x2 footprint.
+        private const int AbilityAreaPadding = 2;
+
+        private SpriteRenderer body;
+        private bool facingBack;
+        private bool facingRight;
+        private MonsterAbilityEffects effects;
+        private bool hasOnlinePose;
+
         // The alarm the Monster already reached, so it goes back to hunting instead of staying at the car.
         private SurvivalEnvironmentalArea reachedAlarm;
         private int movesUsed;
@@ -185,7 +202,78 @@ namespace Escape4Now.Player
 
         private static bool Pressed(InputAction action) => action != null && action.WasPressedThisFrame();
 
+        // The Monster can be initialized while still inactive (before Awake), so both are created on first use.
+        private MonsterAbilityEffects Effects
+        {
+            get
+            {
+                if (effects == null)
+                    effects = GetComponent<MonsterAbilityEffects>();
+                if (effects == null)
+                    effects = gameObject.AddComponent<MonsterAbilityEffects>();
+                return effects;
+            }
+        }
 
+        private void Awake()
+        {
+            SetupBody();
+        }
+
+        // Swaps the placeholder footprint diamond for the Monster drawing, starting forward (down and to the left).
+        private void SetupBody()
+        {
+            if (body != null || frontSprite == null || backSprite == null)
+                return;
+
+            var drawing = new GameObject("Monster Body");
+            drawing.transform.SetParent(transform, false);
+            drawing.transform.localScale = new Vector3(spriteScale, spriteScale, 1f);
+            body = drawing.AddComponent<SpriteRenderer>();
+
+            MeshRenderer placeholder = GetComponent<MeshRenderer>();
+            if (placeholder != null)
+                placeholder.enabled = false;
+
+            facingBack = false;
+            facingRight = false;
+            RefreshFacing();
+        }
+
+        // Turns the drawing toward the on-screen direction the Monster just moved.
+        // Down-left: front. Down-right: front flipped. Up-right: back. Up-left: back flipped.
+        private void FaceToward(Vector3 screenDirection)
+        {
+            if (body == null)
+                return;
+
+            const float threshold = 0.0001f;
+            if (Mathf.Abs(screenDirection.y) > threshold) facingBack = screenDirection.y > 0f;
+            if (Mathf.Abs(screenDirection.x) > threshold) facingRight = screenDirection.x > 0f;
+            RefreshFacing();
+        }
+
+        private void RefreshFacing()
+        {
+            Sprite sprite = facingBack ? backSprite : frontSprite;
+            body.sprite = sprite;
+            body.flipX = facingBack ? !facingRight : facingRight;
+
+            // Stand the drawing's feet on the middle of the 2x2 footprint.
+            body.transform.localPosition = new Vector3(0f, -sprite.bounds.min.y * spriteScale, 0f);
+        }
+
+        // Draws the Monster in front of or behind players the same way players sort against each other.
+        private void LateUpdate()
+        {
+            if (body == null || map == null)
+                return;
+
+            // The transform sits at the footprint's center; its front tile is one row closer to the camera.
+            float row = map.transform.InverseTransformPoint(transform.position).y / (map.TileHeight * 0.5f) - 1f;
+            body.sortingOrder = 505 - Mathf.RoundToInt(row * 10f) + 1;
+            Effects.SetDashSortingOrder(body.sortingOrder - 1);
+        }
 
         private void Start()
         {
@@ -225,6 +313,14 @@ namespace Escape4Now.Player
             isMoving = false;
 
             transform.position = GetFootprintWorldPosition(gridPosition);
+            Effects.StopDash(true);
+            SetupBody();
+            if (body != null)
+            {
+                facingBack = false;
+                facingRight = false;
+                RefreshFacing();
+            }
             Debug.Log("Monster initialized. Grid: " + gridPosition
     + ", World: " + transform.position);
         }
@@ -233,6 +329,15 @@ namespace Escape4Now.Player
         public void ApplyOnlinePose(Vector2Int cell, Vector3 position, int roll, int moves, bool rolled, bool rolling,
             int chargeCooldown, int roarCooldown, int stompCooldown)
         {
+            // A cooldown that just went up means the host used that ability, so play its visual here too.
+            bool usedCharge = hasOnlinePose && chargeCooldown > ChargeCooldownRemaining;
+            bool usedRoar = hasOnlinePose && roarCooldown > RoarCooldownRemaining;
+            bool usedStomp = hasOnlinePose && stompCooldown > StompCooldownRemaining;
+
+            if (hasOnlinePose)
+                FaceToward(position - transform.position);
+            hasOnlinePose = true;
+
             gridPosition = cell;
             transform.position = position;
             rolledMoves = roll;
@@ -242,6 +347,13 @@ namespace Escape4Now.Player
             chargeReadyTurn = monsterTurn + chargeCooldown;
             roarReadyTurn = monsterTurn + roarCooldown;
             stompReadyTurn = monsterTurn + stompCooldown;
+
+            if (usedCharge)
+                Effects.DashFor(this.chargeDistance * moveDuration + 0.1f);
+            if (usedRoar)
+                PlayRoarEffect();
+            if (usedStomp)
+                PlayStompEffect();
         }
 
         public bool OnlinePlayerControlled { get; set; }
@@ -334,12 +446,42 @@ namespace Escape4Now.Player
         // Checks whether a tile is inside the square affected by Roar and Stomp.
         private bool IsInsideAbilityArea(Vector2Int cell)
         {
-            bool insideArea = cell.x >= gridPosition.x - 2
-                && cell.x <= gridPosition.x + 3
-                && cell.y >= gridPosition.y - 2
-                && cell.y <= gridPosition.y + 3;
+            bool insideArea = cell.x >= gridPosition.x - AbilityAreaPadding
+                && cell.x <= gridPosition.x + 1 + AbilityAreaPadding
+                && cell.y >= gridPosition.y - AbilityAreaPadding
+                && cell.y <= gridPosition.y + 1 + AbilityAreaPadding;
 
             return insideArea && HasClearAbilityPath(cell);
+        }
+
+        // Grid point at the middle of the Monster's 2x2 footprint.
+        private Vector2 FootprintCenter => new Vector2(gridPosition.x + 0.5f, gridPosition.y + 0.5f);
+
+        // Red burst that grows from the Monster's body out to the edge of the Roar area and no further.
+        private void PlayRoarEffect()
+        {
+            if (map != null)
+                Effects.PlayRoar(map, FootprintCenter, 1f, AbilityAreaPadding + 1f);
+        }
+
+        // Lights up every tile Stomp reaches for the moment of the cast.
+        private void PlayStompEffect()
+        {
+            if (map == null)
+                return;
+
+            var cells = new List<Vector2Int>();
+            for (int x = gridPosition.x - AbilityAreaPadding; x <= gridPosition.x + 1 + AbilityAreaPadding; x++)
+            {
+                for (int y = gridPosition.y - AbilityAreaPadding; y <= gridPosition.y + 1 + AbilityAreaPadding; y++)
+                {
+                    var cell = new Vector2Int(x, y);
+                    if (map.IsWalkable(cell) && IsInsideAbilityArea(cell))
+                        cells.Add(cell);
+                }
+            }
+
+            Effects.PlayStomp(map, FootprintCenter, cells);
         }
 
         // Checks whether the ability has a clear path from the Monster.
@@ -564,6 +706,7 @@ namespace Escape4Now.Player
             }
 
             isCharging = true;
+            Effects.StartDash();
             StartMovement(path);
         }
 
@@ -589,6 +732,7 @@ namespace Escape4Now.Player
                 }
             }
             roarReadyTurn = monsterTurn + roarCooldown + 1;
+            PlayRoarEffect();
         }
 
         // Damages every living player inside the Monster's two-tile Stomp area.
@@ -621,6 +765,7 @@ namespace Escape4Now.Player
             }
 
             stompReadyTurn = monsterTurn + stompCooldown + 1;
+            PlayStompEffect();
         }
 
         // Starts moving through the selected path one tile at a time.
@@ -643,6 +788,7 @@ namespace Escape4Now.Player
 
                 Vector3 start = transform.position;
                 Vector3 end = GetFootprintWorldPosition(destination);
+                FaceToward(end - start);
                 float elapsed = 0f;
 
                 while (elapsed < moveDuration)
@@ -673,6 +819,7 @@ namespace Escape4Now.Player
 
             isMoving = false;
             movementRoutine = null;
+            Effects.StopDash(false);
 
             // A Charge crash ends the current turn and schedules a skipped turn.
             if (isCharging && chargeCrashed)
