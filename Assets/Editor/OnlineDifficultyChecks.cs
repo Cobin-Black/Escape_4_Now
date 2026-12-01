@@ -37,6 +37,9 @@ public static class OnlineDifficultyChecks
     {
         SessionState.SetBool("OnlineDifficulty.HadPreference", PlayerPrefs.HasKey(ModeOptions.Difficulty));
         SessionState.SetInt("OnlineDifficulty.SavedPreference", ModeOptions.LocalDifficulty);
+        // This check changes the display options too, so remember this computer's choices and put them back.
+        foreach (string key in DisplayKeys)
+            SessionState.SetInt("OnlineDifficulty.Display." + key, PlayerPrefs.HasKey(key) ? PlayerPrefs.GetInt(key) : -1);
         EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity");
         SessionState.SetBool(Running, true);
         NativeUiChecks.SetSize(1280, 720);
@@ -60,7 +63,7 @@ public static class OnlineDifficultyChecks
             catch (Exception e) { Debug.LogException(e); Finish(1); yield break; }
             if (next is IEnumerator nested) stack.Push(nested); else yield return next;
         }
-        Debug.Log("ONLINE DIFFICULTY PASSED: four mode option pages, host authority, guest settings, Ready reset, snapshot rules, rematch carry and local preference isolation.");
+        Debug.Log("ONLINE DIFFICULTY PASSED: four mode option pages, host authority, guest settings, Ready reset, snapshot rules, rematch carry, local preference isolation and each player's own display options.");
         Finish(0);
     }
     private static void Finish(int code)
@@ -68,6 +71,12 @@ public static class OnlineDifficultyChecks
         if (SessionState.GetBool("OnlineDifficulty.HadPreference", false))
             ModeOptions.SetDifficulty(SessionState.GetInt("OnlineDifficulty.SavedPreference", 1));
         else { PlayerPrefs.DeleteKey(ModeOptions.Difficulty); PlayerPrefs.Save(); }
+        foreach (string key in DisplayKeys)
+        {
+            int saved = SessionState.GetInt("OnlineDifficulty.Display." + key, -1);
+            if (saved < 0) PlayerPrefs.DeleteKey(key); else PlayerPrefs.SetInt(key, saved);
+        }
+        PlayerPrefs.Save();
         SessionState.SetBool(Running, false); EditorApplication.update -= Watchdog; Time.timeScale = 1; EditorApplication.Exit(code);
     }
     private static IEnumerator Check()
@@ -114,8 +123,12 @@ public static class OnlineDifficultyChecks
                 yield return null;
             }
 
+            // The host's own display choices: everything on except task names (which default to on).
+            SetDisplay(true, true, true, false);
             // Play uses the same local controller values selected by the online host.
             Require(transport.StartHostedMatch(true), "Bot-filled online match starts");
+            yield return null;
+            RequireDisplay(true, true, true, false, "Host");
             var arena = Object.FindFirstObjectByType<ArenaMatch>();
             if (arena is HotPotatoController potato) Require(potato.RoundSeconds == 15 && potato.RemainingSeconds <= 15, "Hard potato rounds use 15 seconds");
             else if (arena is KingOfTheHillController hill) Require(hill.ScoreToWin == 150, "Hard hill target uses 150 points");
@@ -134,6 +147,8 @@ public static class OnlineDifficultyChecks
 
             // Recreate the guest side with deliberately different saved local settings.
             ModeOptions.SetDifficulty(0);
+            // Display options are each player's own, so the guest's differ from the host's.
+            SetDisplay(true, false, true, false);
             yield return SceneManager.LoadSceneAsync(scene);
             yield return null; yield return null;
             session = Object.FindFirstObjectByType<OnlineRaceSession>();
@@ -172,6 +187,8 @@ public static class OnlineDifficultyChecks
             }
             else Require(Object.FindFirstObjectByType<OnlineModeMatch>().Apply(4, state), "Mode snapshot starts guest match");
             Require(ModeOptions.GetDifficulty() == 2, "Snapshot restores host rules even before another lobby update");
+            yield return null;
+            RequireDisplay(true, false, true, false, "Guest");
             // Match snapshots do not save the host's choice into this guest's PlayerPrefs.
             Require(ModeOptions.LocalDifficulty == 0, "Guest's local Easy preference is preserved");
             // A dropped room returns the guest to its own choice, not the old host's.
@@ -184,6 +201,40 @@ public static class OnlineDifficultyChecks
         }
         ModeOptions.SetDifficulty(1);
     }
+    private static readonly string[] DisplayKeys =
+        { ModeOptions.ShowEventTiles, ModeOptions.ShowItemObstacles, ModeOptions.ShowKeyLocation, ModeOptions.ShowTaskNames };
+
+    private static void SetDisplay(bool events, bool items, bool key, bool tasks)
+    {
+        ModeOptions.SetBool(ModeOptions.ShowEventTiles, events);
+        ModeOptions.SetBool(ModeOptions.ShowItemObstacles, items);
+        ModeOptions.SetBool(ModeOptions.ShowKeyLocation, key);
+        ModeOptions.SetBool(ModeOptions.ShowTaskNames, tasks);
+    }
+
+    // The running match shows exactly what this computer picked on its Options page.
+    private static void RequireDisplay(bool events, bool items, bool key, bool tasks, string who)
+    {
+        var arena = Object.FindFirstObjectByType<ArenaMatch>();
+        if (arena != null)
+        {
+            Require(arena.Events.EventLocationsVisible == events, who + " arena event tiles follow the Options page");
+            return;
+        }
+        var local = Object.FindFirstObjectByType<LocalMultiplayerSession>();
+        if (local.Mode is SurvivalModeController survival)
+        {
+            Require(survival.Events.EventLocationsVisible == events, who + " Survival event tiles follow the Options page");
+            Require(survival.Tasks.TaskNamesVisible == tasks, who + " Survival task names follow the Options page");
+            return;
+        }
+        Require(local.ShowEventTiles == events, who + " Race event tiles follow the Options page");
+        var mapEvents = Object.FindFirstObjectByType<Escape4Now.Map.MapEventController>();
+        Require(mapEvents == null || mapEvents.EventLocationsVisible == events, who + " Race event markers follow the Options page");
+        Require(LocalMultiplayerSession.ShowItemObstacles == items, who + " Race item obstacles follow the Options page");
+        Require(LocalMultiplayerSession.ShowKeyLocation == key, who + " Race key location follows the Options page");
+    }
+
     private static object Field(object owner, string name) => owner.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(owner);
     private static object Call(object owner, string name, params object[] args) => owner.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(owner, args);
     private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException("FAIL: " + message); }

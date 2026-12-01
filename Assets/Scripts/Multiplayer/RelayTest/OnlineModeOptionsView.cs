@@ -70,7 +70,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             Label(panel, "Difficulty Heading", "DIFFICULTY", 20, true, 26, 76, 500, 30);
             note = Label(panel, "Authority Note", "", 13, false, 26, 110, 1100, 36);
 
-            var cards = Rect(panel, "Difficulty Cards", new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -350), new Vector2(-26, -150));
+            var cards = Rect(panel, "Difficulty Cards", new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -318), new Vector2(-26, -150));
             var layout = cards.gameObject.AddComponent<HorizontalLayoutGroup>();
             layout.spacing = 18;
             layout.childControlWidth = layout.childControlHeight = true;
@@ -85,7 +85,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 inside.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.DeepNavy;
                 Label(inside, "Name", difficultyNames[i], 24, true, 16, 14, 280, 34);
                 Label(inside, "Rule Value", RuleValue(i), 13, true, 16, 60, 350, 36);
-                Label(inside, "Description", Description(i), 13, false, 16, 106, 350, 78);
+                Label(inside, "Description", Description(i), 13, false, 16, 100, 350, 56);
                 choices[i] = card.gameObject.AddComponent<Button>();
                 choices[i].targetGraphic = inside.GetComponent<Image>();
                 var colors = choices[i].colors;
@@ -93,21 +93,27 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 choices[i].colors = colors;
                 choices[i].onClick.AddListener(() => session.SetMatchDifficulty(level));
             }
-            Label(panel, "Rules", Rules(), 13, false, 26, 366, 700, 58);
-            // Display options sit beside the rules. They used to be in the pause menu.
-            Label(panel, "Display Heading", "DISPLAY", 16, true, 760, 360, 300, 22);
-            DisplayRow(panel, "Show Event Tiles", ModeOptions.ShowEventTiles, 760, 386);
+            // RULES on the left and this computer's DISPLAY options on the right, the same boxes as the
+            // local Options pages. The display options used to be in the pause menu.
+            var rules = Box(panel, "Rules Box", new Vector2(0, 1), new Vector2(.6f, 1), new Vector2(26, -432), new Vector2(-10, -334));
+            Label(rules, "Rules Heading", "RULES", 16, true, 18, 8, 300, 22).color = ArcadeLobbyScreen.PaleBlue;
+            var ruleText = Label(rules, "Rules", Rules(), 13, false, 18, 34, 100, 58);
+            ruleText.rectTransform.anchorMax = new Vector2(1, 1);
+            ruleText.rectTransform.offsetMax = new Vector2(-18, -34);
+            var display = Box(panel, "Display Box", new Vector2(.6f, 1), new Vector2(1, 1), new Vector2(10, -432), new Vector2(-26, -334));
+            Label(display, "Display Heading", "DISPLAY", 16, true, 18, 8, 300, 22).color = ArcadeLobbyScreen.PaleBlue;
+            DisplayRow(display, "Show Event Tiles", ModeOptions.ShowEventTiles, 18, 30);
             if (FindFirstObjectByType<ArenaMatch>(FindObjectsInactive.Include) == null)
             {
                 if (session.HasMonsterRole)
-                    DisplayRow(panel, "Show Task Names", ModeOptions.ShowTaskNames, 760, 410);
+                    DisplayRow(display, "Show Task Names", ModeOptions.ShowTaskNames, 18, 49);
                 else
                 {
-                    DisplayRow(panel, "Show Item Obstacles", ModeOptions.ShowItemObstacles, 760, 410);
-                    DisplayRow(panel, "Show Key Location", ModeOptions.ShowKeyLocation, 760, 434);
+                    DisplayRow(display, "Show Item Obstacles", ModeOptions.ShowItemObstacles, 18, 49);
+                    DisplayRow(display, "Show Key Location", ModeOptions.ShowKeyLocation, 18, 68);
                 }
             }
-            var back = Rect(panel, "Back", new Vector2(0, 1), new Vector2(0, 1), new Vector2(26, -494), new Vector2(216, -446));
+            var back = Rect(panel, "Back", new Vector2(0, 1), new Vector2(0, 1), new Vector2(26, -494), new Vector2(216, -448));
             back.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.DeepNavy;
             close = back.gameObject.AddComponent<Button>();
             close.targetGraphic = back.GetComponent<Image>();
@@ -117,10 +123,20 @@ namespace Escape4Now.Multiplayer.RelayTesting
             modal.SetActive(false);
         }
 
+        // A dark box with a blue edge, like the RULES box on the local Options pages.
+        private static RectTransform Box(RectTransform parent, string name, Vector2 min, Vector2 max, Vector2 insetMin, Vector2 insetMax)
+        {
+            var edge = Rect(parent, name, min, max, insetMin, insetMax);
+            edge.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.EdgeBlue;
+            var fill = Rect(edge, "Fill", Vector2.zero, Vector2.one, Vector2.one * 3, Vector2.one * -3);
+            fill.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.BoxNavy;
+            return fill;
+        }
+
         // A clickable row with a box that fills in when the option is on. Saved on this computer.
         private void DisplayRow(RectTransform panel, string text, string key, float x, float y)
         {
-            var row = Rect(panel, text, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, -y - 22), new Vector2(x + 400, -y));
+            var row = Rect(panel, text, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, -y - 19), new Vector2(x + 400, -y));
             var hit = row.gameObject.AddComponent<Image>();
             hit.color = Color.clear;
             var button = row.gameObject.AddComponent<Button>();
@@ -130,7 +146,10 @@ namespace Escape4Now.Multiplayer.RelayTesting
             var outline = box.gameObject.AddComponent<Outline>();
             outline.effectColor = ArcadeLobbyScreen.EdgeBlue;
             outline.effectDistance = new Vector2(2, -2);
-            var label = Label(row, "Label", text, 13, false, 26, 1, 370, 20);
+            var label = Label(row, "Label", text, 13, false, 26, 0, 370, 19);
+            // Unity hides text that is even slightly taller than its box, so never clip the option name.
+            label.verticalOverflow = VerticalWrapMode.Overflow;
+            label.alignment = TextAnchor.MiddleLeft;
             button.onClick.AddListener(() => ModeOptions.SetBool(key, !ModeOptions.GetDisplay(key)));
             displayRows.Add((key, box, label));
         }

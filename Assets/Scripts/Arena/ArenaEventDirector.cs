@@ -15,8 +15,8 @@ namespace Escape4Now.Arena
         [Header("Map Assistance / Indicators Only")]
         [SerializeField]
         private bool eventLocationsVisible;
-        // The Options page choice wins; with nothing saved yet, the Inspector value above is used.
-        public bool EventLocationsVisible => Escape4Now.GameModes.ModeOptions.GetBool(Escape4Now.GameModes.ModeOptions.ShowEventTiles, eventLocationsVisible);
+        // Follows the Options page choice (off until a player turns it on), so it always matches the page.
+        public bool EventLocationsVisible => Escape4Now.GameModes.ModeOptions.GetDisplay(Escape4Now.GameModes.ModeOptions.ShowEventTiles);
 
         public void SetEventLocationsVisible(bool visible)
         {

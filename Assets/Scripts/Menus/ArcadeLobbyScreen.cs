@@ -289,14 +289,14 @@ private void DrawOptions(Rect r)
     Rect display = new Rect(rules.xMax + 20f, rules.y, r.width - 56f - rulesWidth - 20f, 100f);
     Block(display, BoxNavy, EdgeBlue, 3f, Color.clear, 0f);
     Label(new Rect(display.x + 18f, display.y + 8f, 300f, 22f), "DISPLAY", Text(Bungee, 16, TextAnchor.MiddleLeft), PaleBlue);
-    float rowY = display.y + 34f;
+    float rowY = display.y + 32f;
     DisplayToggle(new Rect(display.x + 18f, rowY, display.width - 36f, 20f), "Show Event Tiles", ModeOptions.ShowEventTiles);
     if (IsSurvival)
-        DisplayToggle(new Rect(display.x + 18f, rowY + 21f, display.width - 36f, 20f), "Show Task Names", ModeOptions.ShowTaskNames);
+        DisplayToggle(new Rect(display.x + 18f, rowY + 20f, display.width - 36f, 20f), "Show Task Names", ModeOptions.ShowTaskNames);
     else
     {
-        DisplayToggle(new Rect(display.x + 18f, rowY + 21f, display.width - 36f, 20f), "Show Item Obstacles", ModeOptions.ShowItemObstacles);
-        DisplayToggle(new Rect(display.x + 18f, rowY + 42f, display.width - 36f, 20f), "Show Key Location", ModeOptions.ShowKeyLocation);
+        DisplayToggle(new Rect(display.x + 18f, rowY + 20f, display.width - 36f, 20f), "Show Item Obstacles", ModeOptions.ShowItemObstacles);
+        DisplayToggle(new Rect(display.x + 18f, rowY + 40f, display.width - 36f, 20f), "Show Key Location", ModeOptions.ShowKeyLocation);
     }
     Block(rules, BoxNavy, EdgeBlue, 3f, Color.clear, 0f);
     Label(new Rect(rules.x + 18f, rules.y + 10f, 300f, 24f), "RULES", Text(Bungee, 16, TextAnchor.MiddleLeft), PaleBlue);

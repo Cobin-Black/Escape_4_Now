@@ -152,15 +152,15 @@ namespace Escape4Now.Arena
     Rect display = new Rect(rules.xMax + 20f, rules.y, panel.width - 56f - rulesWidth - 20f, 100f);
     Kit.Block(display, ArcadeLobbyScreen.BoxNavy, ArcadeLobbyScreen.EdgeBlue, 3f, Color.clear, 0f);
     Kit.Label(new Rect(display.x + 18f, display.y + 8f, 300f, 22f), "DISPLAY", Kit.Text(Kit.Bungee, 16, TextAnchor.MiddleLeft), ArcadeLobbyScreen.PaleBlue);
-    DisplayToggle(new Rect(display.x + 18f, display.y + 34f, display.width - 36f, 20f), "Show Event Tiles", ModeOptions.ShowEventTiles);
+    DisplayToggle(new Rect(display.x + 18f, display.y + 32f, display.width - 36f, 20f), "Show Event Tiles", ModeOptions.ShowEventTiles);
     Kit.Block(rules, ArcadeLobbyScreen.BoxNavy, ArcadeLobbyScreen.EdgeBlue, 3f, Color.clear, 0f);
-    Kit.Label(new Rect(rules.x + 18f, rules.y + 10f, 300f, 24f), "RULES", Kit.Text(Kit.Bungee, 16, TextAnchor.MiddleLeft), ArcadeLobbyScreen.PaleBlue);
+    Kit.Label(new Rect(rules.x + 18f, rules.y + 8f, 300f, 22f), "RULES", Kit.Text(Kit.Bungee, 16, TextAnchor.MiddleLeft), ArcadeLobbyScreen.PaleBlue);
     string ruleText = potato
         ? "Pass the potato before it explodes. Whoever is holding it when the timer ends is eliminated. Last player standing wins."
         : hill
         ? "Stay on the hill to score points. The hill moves every 30 seconds. The first player to the target score wins, and eliminated players respawn after a short delay."
         : "";
-    Kit.Label(new Rect(rules.x + 18f, rules.y + 38f, rules.width - 36f, 56f), ruleText, Kit.Text(Kit.MonoFont, 13, TextAnchor.UpperLeft, true), Kit.Soft);
+    Kit.Label(new Rect(rules.x + 18f, rules.y + 32f, rules.width - 36f, 64f), ruleText, Kit.Text(Kit.MonoFont, 13, TextAnchor.UpperLeft, true), Kit.Soft);
 
     Rect back = new Rect(x, panel.yMax - 84f, 190f, 56f);
     Rect backDrawn = back;

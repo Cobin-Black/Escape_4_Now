@@ -24,7 +24,18 @@ Leaving online play restores the computer's saved local preference.
 
 Gameplay connection version is **27**. Host and guests must use matching updated builds.
 
+## Display options
+
+Each Options page (local and online) also has a **DISPLAY** box: Show Event Tiles in every mode,
+Show Item Obstacles and Show Key Location in Race, and Show Task Names in Survival. These used to be
+in the pause menu. They are saved on each computer and only change what that screen shows, so in an
+online room every player, host or guest, picks their own. They apply when the match starts.
+
+## Checks
+
 Run `OnlineDifficultyChecks.Run` to check all four pages, host and guest permissions, Ready resets,
-snapshot settings, and local preference isolation. `OnlineLobbyChecks.ModeScreens` also checks difficulty
+snapshot settings, local preference isolation, and each player's own display options.
+Run `ModeOptionsChecks.Run` to check every difficulty and display option in the four local modes,
+including that King of the Hill ends at the score shown on the page. `OnlineLobbyChecks.ModeScreens` also checks difficulty
 preservation through the existing same-room rematch flow. These checks simulate connections; a teammate
 test over Relay is still useful before release.
