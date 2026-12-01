@@ -117,7 +117,12 @@ namespace Escape4Now.Arena
                         skinOptions.Add(match.Skins.GetSkin(skin).skinName);
                 skins[i].ClearOptions();
                 skins[i].AddOptions(skinOptions);
-                skins[i].onValueChanged.AddListener(value => RefreshPortrait(slot));
+                skins[i].onValueChanged.AddListener(value =>
+                {
+                    // A skin another player already has can't be picked; move on to the next free one.
+                    if (SkinOwner(SkinOf(slot), slot) >= 0) StepSkin(slot, 1);
+                    else RefreshPortrait(slot);
+                });
                 if (openSlots != null && i < openSlots.Length && openSlots[i] != null)
                     openSlots[i].onClick.AddListener(() => SetCount(slot + 1));
                 if (previousSkins != null && i < previousSkins.Length)
@@ -137,6 +142,7 @@ namespace Escape4Now.Arena
                 RefreshPortrait(i);
             }
 
+            KeepSkinsUnique();
             start.onClick.AddListener(StartMatch);
             if (back != null) back.onClick.AddListener(() => goBack());
             // Bots never link an account.
@@ -153,6 +159,8 @@ namespace Escape4Now.Arena
         private void SetCount(int count)
         {
             playerCount = Mathf.Clamp(count, 2, rows.Length);
+            // A player who just joined may start on a skin someone already has.
+            KeepSkinsUnique();
             Refresh();
         }
 
@@ -168,11 +176,60 @@ namespace Escape4Now.Arena
             Refresh();
         }
 
+        // ---------- One skin per player, like the Race and Survival lobby ----------
+
+        // The skin this player will wear. "Default" means the skin with the player's own number.
+        private int SkinOf(int slot)
+        {
+            int chosen = skins[slot].value - 1;
+            return chosen >= 0 ? chosen : slot;
+        }
+
+        // Another player in this match who already has the skin, or -1 when it is free.
+        private int SkinOwner(int skin, int except)
+        {
+            for (int i = 0; i < playerCount && i < skins.Length; i++)
+                if (i != except && SkinOf(i) == skin) return i;
+            return -1;
+        }
+
+        private bool SkinUsable(int skin) => match.Skins != null && match.Skins.GetSkin(skin)?.IsValid == true;
+
+        // The < and > arrows skip every skin another player is wearing.
         private void StepSkin(int slot, int direction)
         {
-            var selector = skins[slot];
-            int count = selector.options.Count;
-            if (count > 1) selector.value = (selector.value + direction + count) % count;
+            if (match.Skins == null) return;
+            int count = match.Skins.Count;
+            int current = SkinOf(slot);
+            for (int step = 1; step <= count; step++)
+            {
+                int candidate = ((current + direction * step) % count + count) % count;
+                if (!SkinUsable(candidate) || SkinOwner(candidate, slot) >= 0) continue;
+                if (skins[slot].value == candidate + 1) RefreshPortrait(slot);
+                else skins[slot].value = candidate + 1;
+                return;
+            }
+        }
+
+        // Gives anyone sharing a skin with an earlier player the first skin nobody has.
+        private void KeepSkinsUnique()
+        {
+            if (match.Skins == null) return;
+            for (int i = 0; i < playerCount && i < skins.Length; i++)
+            {
+                int mine = SkinOf(i);
+                bool shared = false;
+                for (int j = 0; j < i; j++) shared |= SkinOf(j) == mine;
+                if (!shared && SkinUsable(mine)) continue;
+                for (int candidate = 0; candidate < match.Skins.Count; candidate++)
+                {
+                    bool taken = false;
+                    for (int j = 0; j < i; j++) taken |= SkinOf(j) == candidate;
+                    if (taken || !SkinUsable(candidate)) continue;
+                    skins[i].value = candidate + 1;
+                    break;
+                }
+            }
         }
 
         // ---------- Controller / Vibrate panel ----------
@@ -299,9 +356,34 @@ namespace Escape4Now.Arena
             EventSystem.current?.SetSelectedGameObject(visible ? changeButtons[0].gameObject : controllerButton.gameObject);
         }
 
+        // Where each skin portrait rests, so the bob always returns to the same spot.
+        private Vector2[] portraitRest;
+
+        // The same skin bob the Race and Survival lobby draws (ArcadeLobbyScreen.DrawSkinPreview):
+        // 1.8 seconds per bob, up to 5 pixels high, each player 0.3 seconds behind the one before.
+        private void BobPortraits()
+        {
+            if (portraits == null) return;
+            if (portraitRest == null || portraitRest.Length != portraits.Length)
+            {
+                portraitRest = new Vector2[portraits.Length];
+                for (int i = 0; i < portraits.Length; i++)
+                    if (portraits[i] != null) portraitRest[i] = portraits[i].rectTransform.anchoredPosition;
+            }
+            float t = Time.unscaledTime;
+            for (int i = 0; i < portraits.Length; i++)
+            {
+                if (portraits[i] == null) continue;
+                float bob = Mathf.Sin((t + i * 0.3f) * Mathf.PI * 2f / 1.8f) * 2.5f - 2.5f;
+                // The Race lobby measures down the screen; the Canvas measures up, so the sign flips.
+                portraits[i].rectTransform.anchoredPosition = portraitRest[i] + new Vector2(0, -bob);
+            }
+        }
+
         // Refresh controller feedback and let Cancel close assignment or the controller panel.
         private void Update()
         {
+            BobPortraits();
             if (padFooter == null)
                 return;
             for (int i = 0; i < padButtons.Length; i++)
@@ -527,6 +609,7 @@ namespace Escape4Now.Arena
 
         public void StartMatch()
         {
+            KeepSkinsUnique();
             var labels = new string[playerCount];
             var looks = new int[playerCount];
             var bots = new bool[playerCount];
@@ -534,7 +617,7 @@ namespace Escape4Now.Arena
             {
                 bots[i] = IsBot(i);
                 labels[i] = names[i].text;
-                looks[i] = skins[i].value - 1;
+                looks[i] = SkinOf(i);
             }
             // Bots get a random name from Bot Names, never one a player is using.
             labels = Escape4Now.Player.BotNameList.Assign(bots, labels);

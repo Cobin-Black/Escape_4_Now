@@ -31,8 +31,11 @@ namespace Escape4Now.Arena
 
         // Temporarily retain the existing enum value until we update GameModeType.
         public override GameModeType Type => GameModeType.FreeForAll;
+        
+        public int ScoreToWin => ModeOptions.Pick(50, scoreToWin, 150);
+
         public override string Objective => objective;
-        public int ScoreToWin => scoreToWin;
+
         public Vector2? HillCenter => activeHill != null ? activeHill.Center : null;
         public FreeForAllItemSpawner Items => itemSpawner;
         // Used by ArenaBotController to find the hill and the items lying on the floor.
@@ -93,7 +96,7 @@ namespace Escape4Now.Arena
         // Start the respawn countdown when a player is eliminated.
         protected override void ParticipantEliminated(ArenaParticipant player)
         {
-            respawnTimers[player] = respawnDuration;
+            respawnTimers[player] = ModeOptions.Pick(5f, respawnDuration, 15f);
             scoringTimers[player] = 0f;
 
             var inventory = player.GetComponent<PlayerInventory>();

@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using Escape4Now.Accounts;
+using Escape4Now.Menus;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -95,6 +96,10 @@ namespace Escape4Now.Multiplayer.RelayTesting
         [SerializeField] private string skinTakenMessage = "That skin is already taken. Choose another skin.";
         private InputAction cancelAction;
         private bool previousRoom;
+        // The red THE MONSTER box from the offline Survival lobby. It replaces the plain AI MONSTER button.
+        private RectTransform monsterBox;
+        private Image monsterGlow;
+        private Text monsterPlayer;
         private int selectedCapacity = 2;
 
         // Enable the configured lobby cancellation input when this view becomes active.
@@ -139,6 +144,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             }
             signIn.onClick.AddListener(session.OpenSignIn);
             if (monsterRole != null) monsterRole.onClick.AddListener(session.CycleMonsterRole);
+            if (monsterRole != null && session.HasMonsterRole) BuildMonsterBox();
             if (fillBots != null) fillBots.onClick.AddListener(session.ToggleFillWithBots);
             export.onClick.AddListener(Export);
             openDiagnostics.onClick.AddListener(() => ShowDiagnostics(true));
@@ -162,6 +168,77 @@ namespace Escape4Now.Multiplayer.RelayTesting
         {
             try { reportPath.text = "Saved: " + session.Relay.Export(networkLabel.text); }
             catch (Exception error) { reportPath.text = "Could not save: " + RelayTestReport.Safe(error.Message); }
+        }
+
+        // Builds the offline-style monster box where the AI MONSTER button was, just above FILL BOTS.
+        private void BuildMonsterBox()
+        {
+            var old = (RectTransform)monsterRole.transform;
+            monsterRole.gameObject.SetActive(false);
+            const float height = 66;
+            float width = old.sizeDelta.x;
+            monsterBox = NewRect(old.parent, "The Monster", 0, 0, width, height);
+            monsterBox.anchorMin = old.anchorMin;
+            monsterBox.anchorMax = old.anchorMax;
+            monsterBox.pivot = old.pivot;
+            // Keep the bottom edge where the old button sat, so the gap to FILL BOTS stays the same.
+            monsterBox.anchoredPosition = old.anchoredPosition + new Vector2(0, height - old.sizeDelta.y);
+
+            monsterGlow = NewBox(monsterBox, "Glow", -4, -4, width + 8, height + 8, Color.clear);
+            var border = NewBox(monsterBox, "Border", 0, 0, width, height, ArcadeMenuKit.Red);
+            NewBox(monsterBox, "Fill", 3, 3, width - 6, height - 6, ArcadeMenuKit.Hex("#1c0b0f"));
+            var icon = NewBox(monsterBox, "Monster Icon", 12, 13, 40, 40, ArcadeMenuKit.Red).rectTransform;
+            // Simple monster face: dome head, jagged teeth and red eyes, drawn with blocks.
+            NewBox(icon, "Head Top", 10, 8, 20, 6, ArcadeMenuKit.Ink);
+            NewBox(icon, "Head", 7, 12, 26, 16, ArcadeMenuKit.Ink);
+            for (int i = 0; i < 4; i++) NewBox(icon, "Tooth", 7 + i * 7, 28, 4, 5, ArcadeMenuKit.Ink);
+            NewBox(icon, "Left Eye", 12, 16, 4, 4, ArcadeMenuKit.Red);
+            NewBox(icon, "Right Eye", 24, 16, 4, 4, ArcadeMenuKit.Red);
+            NewText(monsterBox, "Heading", "THE MONSTER", ArcadeMenuKit.MonoFont, 11, 64, 14, width - 70, 16, ArcadeMenuKit.Hex("#ff8a93"));
+            monsterPlayer = NewText(monsterBox, "Played By", "", ArcadeMenuKit.Bungee, 12, 64, 30, width - 70, 22, Color.white);
+            monsterPlayer.resizeTextForBestFit = true;
+            monsterPlayer.resizeTextMinSize = 9;
+            monsterPlayer.resizeTextMaxSize = 12;
+
+            var button = monsterBox.gameObject.AddComponent<Button>();
+            border.raycastTarget = true;
+            button.targetGraphic = border;
+            var colors = button.colors;
+            colors.highlightedColor = new Color(1.2f, 1.2f, 1.2f);
+            colors.disabledColor = Color.white;
+            button.colors = colors;
+            button.onClick.AddListener(session.CycleMonsterRole);
+        }
+
+        private static RectTransform NewRect(Transform parent, string name, float x, float y, float w, float h)
+        {
+            var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+            rect.SetParent(parent, false);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
+            rect.anchoredPosition = new Vector2(x, -y);
+            rect.sizeDelta = new Vector2(w, h);
+            return rect;
+        }
+
+        private static Image NewBox(Transform parent, string name, float x, float y, float w, float h, Color color)
+        {
+            var image = NewRect(parent, name, x, y, w, h).gameObject.AddComponent<Image>();
+            image.color = color;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        private static Text NewText(Transform parent, string name, string value, Font font, int size, float x, float y, float w, float h, Color color)
+        {
+            var text = NewRect(parent, name, x, y, w, h).gameObject.AddComponent<Text>();
+            text.font = font;
+            text.fontSize = size;
+            text.text = value;
+            text.color = color;
+            text.alignment = TextAnchor.MiddleLeft;
+            text.raycastTarget = false;
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            return text;
         }
 
         // Explains a refused name or skin to this player only, until they make another change.
@@ -191,7 +268,16 @@ namespace Escape4Now.Multiplayer.RelayTesting
             actions.SetActive(inRoom);
             bool editProfile = inRoom && session.CanEditProfile;
             raceProfile.SetActive(editProfile && rows[0].locker == null);
-            if (monsterRole != null)
+            if (monsterBox != null)
+            {
+                // Everyone sees who plays the monster, like offline. The host can click it to change it.
+                monsterBox.gameObject.SetActive(inRoom);
+                monsterPlayer.text = session.MonsterSlot >= 0 ? "PLAYED BY P" + (session.MonsterSlot + 1) : "CONTROLLED BY THE AI";
+                float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * Mathf.PI);
+                monsterGlow.color = new Color(ArcadeMenuKit.Red.r, ArcadeMenuKit.Red.g, ArcadeMenuKit.Red.b, .25f * pulse);
+                monsterBox.GetComponent<Button>().interactable = session.IsHost && !session.Playing;
+            }
+            else if (monsterRole != null)
             {
                 monsterRole.gameObject.SetActive(inRoom && session.HasMonsterRole && session.IsHost);
                 monsterRole.GetComponentInChildren<Text>().text = session.MonsterSlot < 0
@@ -240,7 +326,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 bool isReady = connected && session.IsSlotReady(slot);
                 int skinIndex = session.ProfileSkinIndex(slot);
                 row.locker?.Present(connected, available, session.FillWithBots, connected && slot == session.LocalSlot && editProfile,
-                    skinIndex >= 0 ? "SKIN " + (skinIndex + 1) + " / " + session.ProfileSkinCount : "", session.SlotColor(slot));
+                    skinIndex >= 0 ? "SKIN " + (skinIndex + 1) + " / " + session.SkinCount : "", session.SlotColor(slot));
+                row.locker?.Refresh(slot, connected);
                 row.name.text = connected ? session.SlotName(slot).ToUpperInvariant() : session.FillWithBots ? "BOT SLOT" : "OPEN SLOT";
                 row.role.text = !connected ? "" : slot == session.MonsterSlot ? "MONSTER" : slot == 0 ? (slot == session.LocalSlot ? localHostRole : hostRole)
                     : slot == session.LocalSlot ? localRole : guestRole;
