@@ -18,6 +18,7 @@ public static class ArenaChecks
     private const string Running = "ArenaChecks.Running";
     private static double deadline;
     private static Keyboard keyboard;
+    private static readonly object RulesOwner = new object();
     // Resume the registered checks after Unity enters Play Mode.
     static ArenaChecks()
     {
@@ -30,6 +31,9 @@ public static class ArenaChecks
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
             keyboard = InputSystem.AddDevice<Keyboard>();
+            // Check the Inspector rules at Normal difficulty, whatever this computer has saved,
+            // without changing the saved choice.
+            Escape4Now.GameModes.ModeOptions.SetRoomDifficulty(RulesOwner, 1);
             var runner = new GameObject("Arena validation runner").AddComponent<ArenaCheckRunner>();
             Object.DontDestroyOnLoad(runner.gameObject);
             runner.StartCoroutine(Guard(Check()));

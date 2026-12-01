@@ -468,7 +468,7 @@ namespace Escape4Now.Multiplayer
 
             gameMode.BeginMatch(participants);
 
-            if (survival != null) showEventTiles = survival.Events.EventLocationsVisible;
+            ApplyDisplayOptions();
 
             turns.ConfigureEnemyTurn(
                 matchMonster != null,
@@ -596,6 +596,20 @@ namespace Escape4Now.Multiplayer
 
         public void SetItemObstaclesVisible(bool value) { showItemObstacles = value; }
         public void SetKeyLocationVisible(bool value) { showKeyLocation = value; }
+
+        // Use the display choices saved on the Options page. With nothing saved yet, each one keeps the
+        // scene's own default, so the match looks the same as before until a player changes something.
+        public void ApplyDisplayOptions()
+        {
+            var survival = gameMode as SurvivalModeController;
+            bool eventDefault = survival != null ? survival.Events.EventLocationsVisible
+                : map != null && map.GetComponent<MapEventController>() is MapEventController events ? events.EventLocationsVisible : showEventTiles;
+            SetEventTilesVisible(ModeOptions.GetBool(ModeOptions.ShowEventTiles, eventDefault));
+            SetItemObstaclesVisible(ModeOptions.GetBool(ModeOptions.ShowItemObstacles, showItemObstacles));
+            SetKeyLocationVisible(ModeOptions.GetBool(ModeOptions.ShowKeyLocation, showKeyLocation));
+            if (survival != null)
+                survival.Tasks.SetTaskNamesVisible(ModeOptions.GetBool(ModeOptions.ShowTaskNames, survival.Tasks.TaskNamesVisible));
+        }
 
         //Keeps a finished match stopped if the pause menu is opened after the result.
         private bool HasMatchFinished()

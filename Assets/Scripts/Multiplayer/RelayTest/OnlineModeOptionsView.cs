@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using Escape4Now.Arena;
+using Escape4Now.GameModes;
 using Escape4Now.Menus;
 using Escape4Now.TurnSystem;
 using UnityEngine;
@@ -22,6 +24,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
         private readonly Button[] choices = new Button[3];
         private readonly Image[] borders = new Image[3];
         private bool savedInteractable, savedRaycasts;
+        // This computer's display options. Unlike difficulty, every player picks their own, host or guest.
+        private readonly List<(string key, Image box, Text label)> displayRows = new List<(string, Image, Text)>();
         public bool IsOpen => modal != null && modal.activeSelf;
         public Button OptionsButton => options;
 
@@ -89,7 +93,20 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 choices[i].colors = colors;
                 choices[i].onClick.AddListener(() => session.SetMatchDifficulty(level));
             }
-            Label(panel, "Rules", Rules(), 13, false, 26, 366, 1180, 58);
+            Label(panel, "Rules", Rules(), 13, false, 26, 366, 700, 58);
+            // Display options sit beside the rules. They used to be in the pause menu.
+            Label(panel, "Display Heading", "DISPLAY", 16, true, 760, 360, 300, 22);
+            DisplayRow(panel, "Show Event Tiles", ModeOptions.ShowEventTiles, 760, 386);
+            if (FindFirstObjectByType<ArenaMatch>(FindObjectsInactive.Include) == null)
+            {
+                if (session.HasMonsterRole)
+                    DisplayRow(panel, "Show Task Names", ModeOptions.ShowTaskNames, 760, 410);
+                else
+                {
+                    DisplayRow(panel, "Show Item Obstacles", ModeOptions.ShowItemObstacles, 760, 410);
+                    DisplayRow(panel, "Show Key Location", ModeOptions.ShowKeyLocation, 760, 434);
+                }
+            }
             var back = Rect(panel, "Back", new Vector2(0, 1), new Vector2(0, 1), new Vector2(26, -494), new Vector2(216, -446));
             back.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.DeepNavy;
             close = back.gameObject.AddComponent<Button>();
@@ -98,6 +115,24 @@ namespace Escape4Now.Multiplayer.RelayTesting
             var caption = Label(back, "Label", "BACK", 18, true, 0, 0, 190, 48);
             caption.alignment = TextAnchor.MiddleCenter;
             modal.SetActive(false);
+        }
+
+        // A clickable row with a box that fills in when the option is on. Saved on this computer.
+        private void DisplayRow(RectTransform panel, string text, string key, float x, float y)
+        {
+            var row = Rect(panel, text, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, -y - 22), new Vector2(x + 400, -y));
+            var hit = row.gameObject.AddComponent<Image>();
+            hit.color = Color.clear;
+            var button = row.gameObject.AddComponent<Button>();
+            button.targetGraphic = hit;
+            var box = Rect(row, "Box", new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(0, -8), new Vector2(16, 8)).gameObject.AddComponent<Image>();
+            box.raycastTarget = false;
+            var outline = box.gameObject.AddComponent<Outline>();
+            outline.effectColor = ArcadeLobbyScreen.EdgeBlue;
+            outline.effectDistance = new Vector2(2, -2);
+            var label = Label(row, "Label", text, 13, false, 26, 1, 370, 20);
+            button.onClick.AddListener(() => ModeOptions.SetBool(key, !ModeOptions.GetDisplay(key)));
+            displayRows.Add((key, box, label));
         }
 
         public void Open()
@@ -130,6 +165,12 @@ namespace Escape4Now.Multiplayer.RelayTesting
             if (!IsOpen) return;
             note.text = !session.OptionsAvailable ? "Waiting for the host's settings..."
                 : session.CanEditMatchOptions ? hostNote : guestNote;
+            foreach (var row in displayRows)
+            {
+                bool on = ModeOptions.GetDisplay(row.key);
+                row.box.color = on ? ArcadeMenuKit.Teal : ArcadeLobbyScreen.DeepNavy;
+                row.label.color = on ? Color.white : ArcadeLobbyScreen.OffText;
+            }
             for (int i = 0; i < 3; i++)
             {
                 choices[i].interactable = session.CanEditMatchOptions;

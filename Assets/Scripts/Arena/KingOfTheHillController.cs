@@ -219,7 +219,8 @@ namespace Escape4Now.Arena
 
                     Debug.Log(participant.name + " Score: " + scores[participant]);
 
-                    if (scores[participant] >= scoreToWin)
+                    // Use the difficulty's target (the same number the HUD shows), not the raw Inspector value.
+                    if (scores[participant] >= ScoreToWin)
                     {
                         EndMatch(participant.name + " wins King of the Hill!", participant);
                         return;

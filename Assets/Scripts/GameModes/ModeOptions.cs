@@ -11,6 +11,16 @@ namespace Escape4Now.GameModes
         public const string RaceSolo = "E4N_Race_Solo";
         public const string RaceExitKey = "E4N_Race_ExitNeedsKey";
         public const string Difficulty = "E4N_Difficulty";
+        // Display help chosen on the Options page. Each computer keeps its own, even in online rooms,
+        // because they only change what this screen shows, not the rules.
+        public const string ShowEventTiles = "E4N_Show_EventTiles";
+        public const string ShowItemObstacles = "E4N_Show_ItemObstacles";
+        public const string ShowKeyLocation = "E4N_Show_KeyLocation";
+        public const string ShowTaskNames = "E4N_Show_TaskNames";
+
+        // A display choice as the Options page shows it. Unsaved choices use the scenes' defaults:
+        // Survival task names on, everything else off.
+        public static bool GetDisplay(string key) => GetBool(key, key == ShowTaskNames);
 
         public static bool GetBool(string key, bool inspectorValue)
             => PlayerPrefs.HasKey(key) ? PlayerPrefs.GetInt(key) == 1 : inspectorValue;

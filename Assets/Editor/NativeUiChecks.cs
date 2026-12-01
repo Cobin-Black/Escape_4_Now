@@ -198,6 +198,9 @@ public static class NativeUiChecks
             if (type == null || type.Assembly != typeof(MatchUIContext).Assembly) continue;
             //Main's standalone menu screens have their own UI implementation; this checks gameplay views.
             if (type.Namespace == "Escape4Now.Menus") continue;
+            // The arena setup screen's OPTIONS page is drawn the same way as those menu screens. It only
+            // shows before a match, never during gameplay.
+            if (type == typeof(Escape4Now.Arena.ArenaOptionsOverlay)) continue;
             Require(type.GetMethod("OnGUI", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly) == null,
                 type.Name + " has no immediate-mode gameplay UI");
         }
@@ -565,24 +568,23 @@ public static class NativeUiChecks
     // Verify Survival's task and event visibility controls change assistance without changing gameplay.
     private static IEnumerator CheckSurvivalVisibility(MatchUIContext context, SurvivalModeController mode)
     {
+        // Display choices moved to the lobby's OPTIONS page, so the pause menu no longer shows them.
         var view = new SerializedObject(context.GetComponentInChildren<PauseMenuUI>(true));
-        var events = (Toggle)view.FindProperty("events").objectReferenceValue;
-        var tasks = (Toggle)view.FindProperty("tasks").objectReferenceValue;
-        Require(events.gameObject.activeInHierarchy && tasks != null && tasks.gameObject.activeInHierarchy,
-            "Survival Pause exposes native event and task toggles");
-        Require(!((Toggle)view.FindProperty("items").objectReferenceValue).gameObject.activeInHierarchy &&
-            !((Toggle)view.FindProperty("key").objectReferenceValue).gameObject.activeInHierarchy,
-            "Survival omits Race-only reveal options");
+        var displayOptions = (GameObject)view.FindProperty("displayOptions").objectReferenceValue;
+        Require(displayOptions == null || !displayOptions.activeInHierarchy, "Survival Pause no longer shows display options");
+        var session = context.Session;
         bool originalEvents = mode.Events.EventLocationsVisible;
         int eventCount = mode.Events.Tiles.Count;
-        yield return Click(events);
-        Require(mode.Events.EventLocationsVisible != originalEvents, "Input System pointer toggles event markers");
+        session.SetEventTilesVisible(!originalEvents);
+        yield return null;
+        Require(mode.Events.EventLocationsVisible != originalEvents, "The event tile option toggles event markers");
         var markers = (System.Collections.Generic.List<SurvivalWorldMarker>)typeof(SurvivalEventController)
             .GetField("markers", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(mode.Events);
         foreach (var marker in markers)
             foreach (var renderer in marker.GetComponentsInChildren<Renderer>())
                 Require(renderer.enabled == mode.Events.EventLocationsVisible, "Event marker visibility follows toggle");
-        yield return Click(events);
+        session.SetEventTilesVisible(originalEvents);
+        yield return null;
         Require(mode.Events.Tiles.Count == eventCount, "Hiding events preserves placed gameplay events");
         bool originalTasks = mode.Tasks.TaskNamesVisible;
         var stations = (System.Collections.Generic.List<SurvivalWorldMarker>)typeof(Escape4Now.Puzzles.SurvivalTaskController)
@@ -597,8 +599,9 @@ public static class NativeUiChecks
             Require(background != null && background.enabled && background.size.x > 0 && background.size.y > 0,
                 "Task names have fitted contrast backgrounds");
         }
-        yield return Click(tasks);
-        Require(mode.Tasks.TaskNamesVisible != originalTasks, "Input System pointer toggles task names");
+        mode.Tasks.SetTaskNamesVisible(!originalTasks);
+        yield return null;
+        Require(mode.Tasks.TaskNamesVisible != originalTasks, "The task name option toggles task names");
         foreach (var caption in captions)
             if (caption.text != mode.Rules.exitLabel)
             {
@@ -609,28 +612,34 @@ public static class NativeUiChecks
             }
         foreach (var collider in mode.Tasks.GetComponentsInChildren<Collider2D>())
             Require(collider.enabled, "Reveal toggles retain station interaction colliders");
-        yield return Click(tasks);
+        mode.Tasks.SetTaskNamesVisible(originalTasks);
+        yield return null;
         Require(mode.Tasks.TaskNamesVisible == originalTasks && mode.Events.EventLocationsVisible == originalEvents,
             "Visibility toggles restore independently while paused");
-        Debug.Log("SURVIVAL VISIBILITY CHECKS PASSED: native event/task toggles, named stations, preserved gameplay and shared Pause.");
+        Debug.Log("SURVIVAL VISIBILITY CHECKS PASSED: event/task display options, named stations, preserved gameplay, Pause without display options.");
     }
 
     // Verify storage interaction hints remain readable and follow the configured controls.
     private static IEnumerator CheckStorageHints(MatchUIContext context)
     {
+        // The saved OPTIONS page choice may be on for this computer, so start from a known state.
+        var session = context.Session;
+        session.SetItemObstaclesVisible(false);
+        session.SetKeyLocationVisible(false);
         Require(!LocalMultiplayerSession.ShowItemObstacles && !LocalMultiplayerSession.ShowKeyLocation,
-            "Item/key reveal markers are off by default");
+            "Item/key reveal markers can be turned off");
         var pause = context.transform.Find("Pause View/Pause").GetComponent<Button>();
         var resume = context.transform.Find("Pause View/Pause Backdrop/Pause Menu/Resume Game").GetComponent<Button>();
         var view = new SerializedObject(context.transform.Find("Pause View").GetComponent<PauseMenuUI>());
-        var items = (Toggle)view.FindProperty("items").objectReferenceValue;
-        var key = (Toggle)view.FindProperty("key").objectReferenceValue;
+        var displayOptions = (GameObject)view.FindProperty("displayOptions").objectReferenceValue;
         yield return Click(pause);
-        yield return Click(items);
-        yield return Click(key);
+        Require(displayOptions == null || !displayOptions.activeInHierarchy, "Race Pause no longer shows display options");
         yield return Click(resume);
+        session.SetItemObstaclesVisible(true);
+        session.SetKeyLocationVisible(true);
+        yield return null;
         Require(LocalMultiplayerSession.ShowItemObstacles && LocalMultiplayerSession.ShowKeyLocation,
-            "Existing native pause toggles enable the optional reveal hints");
+            "The item and key options enable the optional reveal hints");
 
         int expected = 0;
         foreach (var obstacle in Object.FindObjectsByType<ObstacleStorage>(FindObjectsSortMode.None))
@@ -670,10 +679,9 @@ public static class NativeUiChecks
             SetSize(1280, 720);
             for (int frame = 0; frame < 15; frame++) yield return null;
         }
-        yield return Click(pause);
-        yield return Click(items);
-        yield return Click(key);
-        yield return Click(resume);
+        session.SetItemObstaclesVisible(false);
+        session.SetKeyLocationVisible(false);
+        yield return null;
         foreach (var marker in context.GetComponentsInChildren<WorldMarkerUI>(true))
             if (marker.name.StartsWith("StorageAssist")) Require(!marker.gameObject.activeSelf, "Switching reveal options off clears every storage hint");
     }

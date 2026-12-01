@@ -15,9 +15,14 @@ namespace Escape4Now.Arena
         [Header("Map Assistance / Indicators Only")]
         [SerializeField]
         private bool eventLocationsVisible;
-        public bool EventLocationsVisible => eventLocationsVisible;
+        // The Options page choice wins; with nothing saved yet, the Inspector value above is used.
+        public bool EventLocationsVisible => Escape4Now.GameModes.ModeOptions.GetBool(Escape4Now.GameModes.ModeOptions.ShowEventTiles, eventLocationsVisible);
 
-        public void SetEventLocationsVisible(bool visible) => eventLocationsVisible = visible;
+        public void SetEventLocationsVisible(bool visible)
+        {
+            eventLocationsVisible = visible;
+            Escape4Now.GameModes.ModeOptions.SetBool(Escape4Now.GameModes.ModeOptions.ShowEventTiles, visible);
+        }
         private readonly List<ArenaEventEntry> selected = new List<ArenaEventEntry>();
         private readonly List<ArenaEventState> active = new List<ArenaEventState>();
         private readonly Dictionary<ArenaEventEntry, int> uses = new Dictionary<ArenaEventEntry, int>();

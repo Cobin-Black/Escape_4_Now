@@ -283,7 +283,21 @@ private void DrawOptions(Rect r)
         if (Hit(card)) ModeOptions.SetDifficulty(i);
     }
 
-    Rect rules = new Rect(r.x + 28f, r.y + 350f, r.width - 56f, 100f);
+    // Rules on the left, this computer's display options on the right (they used to be in the pause menu).
+    float rulesWidth = (r.width - 56f) * .6f;
+    Rect rules = new Rect(r.x + 28f, r.y + 350f, rulesWidth, 100f);
+    Rect display = new Rect(rules.xMax + 20f, rules.y, r.width - 56f - rulesWidth - 20f, 100f);
+    Block(display, BoxNavy, EdgeBlue, 3f, Color.clear, 0f);
+    Label(new Rect(display.x + 18f, display.y + 8f, 300f, 22f), "DISPLAY", Text(Bungee, 16, TextAnchor.MiddleLeft), PaleBlue);
+    float rowY = display.y + 34f;
+    DisplayToggle(new Rect(display.x + 18f, rowY, display.width - 36f, 20f), "Show Event Tiles", ModeOptions.ShowEventTiles);
+    if (IsSurvival)
+        DisplayToggle(new Rect(display.x + 18f, rowY + 21f, display.width - 36f, 20f), "Show Task Names", ModeOptions.ShowTaskNames);
+    else
+    {
+        DisplayToggle(new Rect(display.x + 18f, rowY + 21f, display.width - 36f, 20f), "Show Item Obstacles", ModeOptions.ShowItemObstacles);
+        DisplayToggle(new Rect(display.x + 18f, rowY + 42f, display.width - 36f, 20f), "Show Key Location", ModeOptions.ShowKeyLocation);
+    }
     Block(rules, BoxNavy, EdgeBlue, 3f, Color.clear, 0f);
     Label(new Rect(rules.x + 18f, rules.y + 10f, 300f, 24f), "RULES", Text(Bungee, 16, TextAnchor.MiddleLeft), PaleBlue);
     string ruleText = IsSurvival
@@ -294,6 +308,18 @@ private void DrawOptions(Rect r)
        
 
 
+
+// One display option: a box that fills in when it's on, and its name. Saved on this computer and used
+// when the match starts.
+private void DisplayToggle(Rect row, string label, string key)
+{
+    bool on = ModeOptions.GetDisplay(key);
+    bool hover = Hover(row);
+    Rect box = new Rect(row.x, row.center.y - 8f, 16f, 16f);
+    Block(box, on ? accent : DeepNavy, hover ? Color.white : on ? accent : EdgeBlue, 2f, Color.clear, 0f);
+    Label(new Rect(row.x + 26f, row.y, row.width - 26f, row.height), label, Text(MonoFont, 13, TextAnchor.MiddleLeft), on ? Color.white : OffText);
+    if (Hit(row)) ModeOptions.SetBool(key, !on);
+}
 
 private static string Clock(float seconds)
         {
