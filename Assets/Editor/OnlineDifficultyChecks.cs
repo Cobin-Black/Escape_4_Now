@@ -1,0 +1,191 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Escape4Now.Arena;
+using Escape4Now.GameModes;
+using Escape4Now.Multiplayer;
+using Escape4Now.Multiplayer.RelayTesting;
+using Escape4Now.TurnSystem;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+// Uses saved scenes and real gameplay controllers. No Unity service account or internet room is needed.
+[InitializeOnLoad]
+public static class OnlineDifficultyChecks
+{
+    private const string Running = "OnlineDifficultyChecks.Running";
+    private static double deadline;
+    static OnlineDifficultyChecks()
+    {
+        EditorApplication.playModeStateChanged += state =>
+        {
+            if (state != PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool(Running, false)) return;
+            deadline = EditorApplication.timeSinceStartup + 180;
+            EditorApplication.update += Watchdog;
+            var runner = new GameObject("Online difficulty checks").AddComponent<OnlineDifficultyCheckRunner>();
+            Object.DontDestroyOnLoad(runner.gameObject);
+            runner.StartCoroutine(Guard(Check()));
+        };
+    }
+    public static void Run()
+    {
+        SessionState.SetBool("OnlineDifficulty.HadPreference", PlayerPrefs.HasKey(ModeOptions.Difficulty));
+        SessionState.SetInt("OnlineDifficulty.SavedPreference", ModeOptions.LocalDifficulty);
+        EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity");
+        SessionState.SetBool(Running, true);
+        NativeUiChecks.SetSize(1280, 720);
+        EditorApplication.isPlaying = true;
+    }
+    private static void Watchdog()
+    {
+        if (EditorApplication.timeSinceStartup > deadline) { Debug.LogError("Online difficulty checks timed out"); Finish(1); }
+    }
+    private static IEnumerator Guard(IEnumerator check)
+    {
+        var stack = new Stack<IEnumerator>(); stack.Push(check);
+        while (stack.Count > 0)
+        {
+            object next;
+            try
+            {
+                if (!stack.Peek().MoveNext()) { stack.Pop(); continue; }
+                next = stack.Peek().Current;
+            }
+            catch (Exception e) { Debug.LogException(e); Finish(1); yield break; }
+            if (next is IEnumerator nested) stack.Push(nested); else yield return next;
+        }
+        Debug.Log("ONLINE DIFFICULTY PASSED: four mode option pages, host authority, guest settings, Ready reset, snapshot rules, rematch carry and local preference isolation.");
+        Finish(0);
+    }
+    private static void Finish(int code)
+    {
+        if (SessionState.GetBool("OnlineDifficulty.HadPreference", false))
+            ModeOptions.SetDifficulty(SessionState.GetInt("OnlineDifficulty.SavedPreference", 1));
+        else { PlayerPrefs.DeleteKey(ModeOptions.Difficulty); PlayerPrefs.Save(); }
+        SessionState.SetBool(Running, false); EditorApplication.update -= Watchdog; Time.timeScale = 1; EditorApplication.Exit(code);
+    }
+    private static IEnumerator Check()
+    {
+        foreach (string scene in new[] { "OnlineRace", "OnlineSurvival", "OnlineFreeForAll", "OnlineHotPotato" })
+        {
+            ModeOptions.SetDifficulty(1);
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null; yield return null;
+            var session = Object.FindFirstObjectByType<OnlineRaceSession>();
+            var view = Object.FindFirstObjectByType<OnlineModeOptionsView>();
+            var transport = Object.FindFirstObjectByType<LanMultiplayerSession>();
+            Require(view != null && view.OptionsButton.gameObject.activeInHierarchy, scene + " has an Options button");
+            view.Open(); yield return null;
+            Require(view.IsOpen && view.GetComponentsInChildren<Button>(true).Length > 0, "Options page opens");
+            // The cards are siblings in the lobby layout, rather than children of this component.
+            var cards = view.OptionsButton.transform.parent.Find("Match Options Overlay/Options Frame/Panel/Difficulty Cards");
+            Require(cards != null && cards.GetComponentsInChildren<Button>().Length == 3, "Easy/Normal/Hard cards exist");
+            typeof(RelayRoomConnection).GetProperty("Hosting").SetValue(session.Relay, true);
+            Require(transport.StartRelayedHost(2, "OPTIONS"), "Host gameplay lobby starts");
+            var ready = (HashSet<int>)Field(session, "ready"); ready.Add(0); ready.Add(1);
+            session.SetMatchDifficulty(2);
+            Require(session.MatchDifficulty == 2 && ready.Count == 0, "Difficulty change clears all Ready slots");
+            Require(ModeOptions.LocalDifficulty == 1, "Online settings do not overwrite local preferences");
+            object lobby = Call(session, "CaptureLobby");
+            string lobbyJson = JsonUtility.ToJson(lobby);
+            Require(lobbyJson.Contains("\"difficulty\":2") && lobbyJson.Contains("\"hasOptions\":true"), "Host publishes its rules");
+            if (scene == "OnlineRace")
+            {
+                System.IO.Directory.CreateDirectory("Logs/OnlineOptionsPreviews");
+                yield return null;
+                ScreenCapture.CaptureScreenshot("Logs/OnlineOptionsPreviews/online-race-options.png");
+                yield return null;
+            }
+            view.Close();
+            Require(!view.IsOpen, "Options page returns to lobby");
+            yield return null;
+            var label = view.OptionsButton.GetComponentInChildren<Text>();
+            Require(!label.resizeTextForBestFit && label.horizontalOverflow == HorizontalWrapMode.Overflow,
+                "Options caption stays on one line inside its button");
+            if (scene == "OnlineRace")
+            {
+                ScreenCapture.CaptureScreenshot("Logs/OnlineOptionsPreviews/online-race-lobby.png");
+                yield return null;
+            }
+
+            // Play uses the same local controller values selected by the online host.
+            Require(transport.StartHostedMatch(true), "Bot-filled online match starts");
+            var arena = Object.FindFirstObjectByType<ArenaMatch>();
+            if (arena is HotPotatoController potato) Require(potato.RoundSeconds == 15 && potato.RemainingSeconds <= 15, "Hard potato rounds use 15 seconds");
+            else if (arena is KingOfTheHillController hill) Require(hill.ScoreToWin == 150, "Hard hill target uses 150 points");
+            else
+            {
+                var timer = Object.FindFirstObjectByType<GameTimer>();
+                yield return null;
+                Require(timer.TimeRemaining <= timer.BaseLimit * .6f && timer.TimeRemaining > timer.BaseLimit * .6f - 3, "Hard Race/Survival timer is applied");
+            }
+            var mode = Object.FindFirstObjectByType<OnlineModeMatch>();
+            bool race = mode == null;
+            string state = mode != null ? mode.Capture() : JsonUtility.ToJson(Field(transport, "world").GetType().GetMethod("Capture").Invoke(Field(transport, "world"), null));
+            Require(state.Contains("\"difficulty\":2") && state.Contains("\"hasOptions\":true"), "First match snapshot includes settings");
+            Require(!session.CanEditMatchOptions, "Difficulty cannot change during a match");
+            session.SetMatchDifficulty(0); Require(session.MatchDifficulty == 2, "Mid-match change is refused");
+
+            // Recreate the guest side with deliberately different saved local settings.
+            ModeOptions.SetDifficulty(0);
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null; yield return null;
+            session = Object.FindFirstObjectByType<OnlineRaceSession>();
+            view = Object.FindFirstObjectByType<OnlineModeOptionsView>();
+            Object.FindFirstObjectByType<OnlineRaceLobbyView>().enabled = false;
+            var guestTransport = Object.FindFirstObjectByType<LanMultiplayerSession>();
+            var wire = new OnlineArenaLatencyChecks.Connection();
+            Require(guestTransport.JoinRelayedHost(wire, "OPTIONS"), "Guest attaches to host transport");
+            wire.Receive(new LanMessage { kind = "lobby", player = 1, count = 2, value = 4 });
+            yield return null;
+            typeof(RelayRoomConnection).GetProperty("Active").SetValue(session.Relay, true);
+            session.Relay.enabled = false;
+            // Prevent normal room polling from needing a real network connection in this check.
+            session.enabled = false;
+            var messageType = session.GetType().GetNestedType("LobbyMessage", BindingFlags.NonPublic);
+            Call(session, "ApplyLobbyState", JsonUtility.FromJson(lobbyJson, messageType));
+            Require(session.MatchDifficulty == 2 && !session.CanEditMatchOptions, "Guest receives the host's Hard selection");
+            session.SetMatchDifficulty(0); Require(session.MatchDifficulty == 2, "Guest cannot change room rules");
+            view.Open(); yield return null;
+            cards = view.OptionsButton.transform.parent.Find("Match Options Overlay/Options Frame/Panel/Difficulty Cards");
+            Require(cards.GetComponentsInChildren<Button>().All(b => !b.interactable), "Guest can read but cannot edit difficulty cards");
+            view.Close();
+            // Older lobby updates must not undo a newer selection.
+            var stale = JsonUtility.FromJson(lobbyJson, messageType);
+            messageType.GetField("optionsRevision").SetValue(stale, 0);
+            messageType.GetField("difficulty").SetValue(stale, 0);
+            Call(session, "ApplyLobbyState", stale);
+            Require(session.MatchDifficulty == 2, "Old settings update is ignored");
+            ModeOptions.ApplyRoomDifficulty(0);
+            if (race)
+            {
+                // Race validates and applies the snapshot through the same shared board view.
+                var snapshot = JsonUtility.FromJson<LanSnapshot>(state);
+                var world = Field(guestTransport, "world");
+                Require((bool)world.GetType().GetMethod("Apply").Invoke(world, new object[] { snapshot }), "Race snapshot starts guest board");
+            }
+            else Require(Object.FindFirstObjectByType<OnlineModeMatch>().Apply(4, state), "Mode snapshot starts guest match");
+            Require(ModeOptions.GetDifficulty() == 2, "Snapshot restores host rules even before another lobby update");
+            // Match snapshots do not save the host's choice into this guest's PlayerPrefs.
+            Require(ModeOptions.LocalDifficulty == 0, "Guest's local Easy preference is preserved");
+            // A dropped room returns the guest to its own choice, not the old host's.
+            Call(session, "ResetLobby");
+            Require(session.MatchDifficulty == 0, "A dropped room restores the guest's own difficulty");
+            typeof(RelayRoomConnection).GetProperty("Active").SetValue(session.Relay, false);
+            ModeOptions.ClearRoomDifficulty(session);
+            Require(ModeOptions.GetDifficulty() == 0, "Leaving online restores local difficulty");
+            Debug.Log("ONLINE DIFFICULTY MODE PASSED: " + scene);
+        }
+        ModeOptions.SetDifficulty(1);
+    }
+    private static object Field(object owner, string name) => owner.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(owner);
+    private static object Call(object owner, string name, params object[] args) => owner.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(owner, args);
+    private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException("FAIL: " + message); }
+}
+public sealed class OnlineDifficultyCheckRunner : MonoBehaviour { }

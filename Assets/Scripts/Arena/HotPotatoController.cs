@@ -35,7 +35,8 @@ namespace Escape4Now.Arena
         public override string MatchInfo => string.Format(roundFormat, Round);
         public ArenaParticipant Holder { get; private set; }
         public float RemainingSeconds { get; private set; }
-        public float RoundSeconds => ModeOptions.Pick(35f, roundSeconds, 15f);
+        public float RoundSecondsFor(int level) => ModeOptions.PickForDifficulty(level, 35f, roundSeconds, 15f);
+        public float RoundSeconds => RoundSecondsFor(ModeOptions.GetDifficulty());
 
 
 

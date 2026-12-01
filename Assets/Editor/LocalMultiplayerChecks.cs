@@ -129,7 +129,8 @@ public static class LocalMultiplayerChecks
                 Require(found, "Optional room test seed exists");
             }
         Require(!session.TryStartLocalMatch(5), "More than four players are rejected");
-        Require(!session.TryStartLocalMatch(1), "At least two players are needed");
+        // Race can allow Solo, so validate against the mode's configured minimum instead of assuming two.
+        Require(!session.TryStartLocalMatch(session.Mode.MinimumPlayers - 1), "Below-minimum player counts are rejected");
         Require(session.TryStartLocalMatch(count), "Selected player count can start");
         Require(!LocalMultiplayerSession.MatchHasEnded, "An unstarted timer does not show a loss screen");
         Require(!session.TryStartLocalMatch(4), "A running match cannot duplicate players");
@@ -673,6 +674,10 @@ public static class LocalMultiplayerChecks
             Require(battle.TryNetworkBattle(players[0], players[1]), "Players sharing a tile may battle for the key");
             Require(players[0].IsInMenu() && !string.IsNullOrEmpty(battle.NetworkMessage), "Battle result pauses the challenger");
             Require(!battle.FinishNetworkBattle(players[1]), "Another player cannot close the battle");
+            // The current battle shows its dice animation before allowing the result to close.
+            if (battle.KeyBattle.IsRollingDice)
+                Require(!battle.FinishNetworkBattle(players[0]), "The challenger waits for the dice reveal");
+            while (battle.KeyBattle.IsRollingDice) yield return null;
             Require(battle.FinishNetworkBattle(players[0]), "The challenger can close the result");
             if (win)
             {

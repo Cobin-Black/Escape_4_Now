@@ -32,7 +32,9 @@ namespace Escape4Now.Arena
         // Temporarily retain the existing enum value until we update GameModeType.
         public override GameModeType Type => GameModeType.FreeForAll;
         
-        public int ScoreToWin => ModeOptions.Pick(50, scoreToWin, 150);
+        public int ScoreToWinFor(int level) => ModeOptions.PickForDifficulty(level, 50, scoreToWin, 150);
+        public float RespawnSecondsFor(int level) => ModeOptions.PickForDifficulty(level, 5f, respawnDuration, 15f);
+        public int ScoreToWin => ScoreToWinFor(ModeOptions.GetDifficulty());
 
         public override string Objective => objective;
 
@@ -96,7 +98,7 @@ namespace Escape4Now.Arena
         // Start the respawn countdown when a player is eliminated.
         protected override void ParticipantEliminated(ArenaParticipant player)
         {
-            respawnTimers[player] = ModeOptions.Pick(5f, respawnDuration, 15f);
+            respawnTimers[player] = RespawnSecondsFor(ModeOptions.GetDifficulty());
             scoringTimers[player] = 0f;
 
             var inventory = player.GetComponent<PlayerInventory>();

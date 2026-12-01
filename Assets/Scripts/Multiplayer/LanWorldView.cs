@@ -46,7 +46,8 @@ namespace Escape4Now.Multiplayer
 
         public LanSnapshot Capture()
         {
-            var state = new LanSnapshot { seed = map.LayoutSeed, exitX = map.ExitPosition.x,
+            var state = new LanSnapshot { hasOptions = true, difficulty = Escape4Now.GameModes.ModeOptions.GetDifficulty(),
+                seed = map.LayoutSeed, exitX = map.ExitPosition.x,
                 exitY = map.ExitPosition.y, turn = turns.CurrentPlayerIndex, round = turns.TurnNumber,
                 turnOrder = turns.CopyTurnOrder(),
                 blackout = events.BlackoutTurns, message = events.CurrentMessage,
@@ -171,7 +172,8 @@ namespace Escape4Now.Multiplayer
         // Apply the host's result; clients do not rerun item placement or event randomness.
         public bool Apply(LanSnapshot state)
         {
-            if (!IsValid(state)) return false;
+            if (!IsValid(state) || state.hasOptions && (state.difficulty < 0 || state.difficulty > 2)) return false;
+            if (state.hasOptions) Escape4Now.GameModes.ModeOptions.ApplyRoomDifficulty(state.difficulty);
             if (!hasLayout)
             {
                 session.Skins?.ClearAll();

@@ -24,6 +24,8 @@ namespace Escape4Now.Multiplayer
     public sealed class LanSnapshot
     {
         public int seed, exitX, exitY, turn, round, blackout;
+        public bool hasOptions;
+        public int difficulty;
         public bool paused;
         public SchoolMapGenerationSettings mapSettings;
         public SchoolFurnitureSettings furnitureSettings;

@@ -609,6 +609,7 @@ public static class OnlineLobbyChecks
             Call(host, "Listen");
             fillBots.SetValue(host, true);
             preferredSkin.SetValue(host, 2);
+            host.SetMatchDifficulty(2);
             var network = relay.Network;
             host.ReturnToRoom();
             float limit = Time.realtimeSinceStartup + 10;
@@ -616,6 +617,7 @@ public static class OnlineLobbyChecks
             yield return null;
             yield return null;
             var again = Object.FindFirstObjectByType<OnlineRaceSession>();
+            Require(again != null && again.MatchDifficulty == 2, scene + " keeps the host's difficulty for the rematch");
             Require(again != null && again.Relay.Active && again.Relay.RoomCode == "SAME42" && again.Relay.Network == network
                 && network.IsListening && again.Relay.Capacity == 3, scene + " returns to the same room code and connection");
             Require(again.Relay.AcceptingConnections, scene + " the room can take a new player for the rematch");
