@@ -306,13 +306,28 @@ public static class ArenaChecks
             var holder = mode.Holder;
             Require(holder != null && holder.Alive, "Initial potato holder");
             var target = mode.Players.Find(p => p != holder);
+            Vector2Int passSpot = default;
             foreach (var cell in mode.Map.Layout.Cells())
                 if (mode.Map.Layout.ClearSquare(cell, 1))
                 {
+                    passSpot = cell;
                     holder.Place(cell);
                     target.Place((Vector2)cell + Vector2.right * .8f);
                     break;
                 }
+            // A pass goes to the nearest player in reach, so move everyone else well away. Otherwise a third
+            // player who happened to spawn nearby takes the potato instead and the check fails by chance.
+            foreach (var other in mode.Players)
+            {
+                if (other == holder || other == target) continue;
+                foreach (var cell in mode.Map.Layout.Cells())
+                    if (Vector2.Distance(cell, passSpot) > 4 && mode.Map.Layout.ClearSquare(cell, 1)
+                        && mode.Players.TrueForAll(p => p == other || Vector2.Distance(p.Position, cell) > 2))
+                    {
+                        other.Place(cell);
+                        break;
+                    }
+            }
 
             yield return new WaitForSeconds(.15f);
             Require(mode.Holder == holder, "Contact should not transfer potato");
