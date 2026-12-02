@@ -152,6 +152,13 @@ public static class NativeUiChecks
             "HUD displays the current mode's own objective");
     }
 
+    // Room the event effects list takes on the HUD, like "Blackout: 3 turns left". 0 when it is hidden.
+    private static float EffectsHeight(Component hud)
+    {
+        var section = hud.transform.Find("HUD/Event Effects") as RectTransform;
+        return section != null && section.gameObject.activeSelf ? section.rect.height : 0f;
+    }
+
     private static float ModeHudHeight(MatchUIContext context)
     {
         if (context.Session == null || !(context.Session.Mode is SurvivalModeController)) return 0;
@@ -803,7 +810,8 @@ public static class NativeUiChecks
                 var objective = (Text)hudSettings.FindProperty("objective").objectReferenceValue;
                 bool hasObjective = objective.gameObject.activeInHierarchy;
                 Require(Mathf.Approximately(hudBounds.height / ((RectTransform)hud.transform.Find("HUD")).lossyScale.y,
-                    hudSettings.FindProperty(hasObjective ? "heightWithObjective" : "heightWithoutObjectiveWithNotice").floatValue + ModeHudHeight(context)),
+                    hudSettings.FindProperty(hasObjective ? "heightWithObjective" : "heightWithoutObjectiveWithNotice").floatValue + ModeHudHeight(context)
+                    + EffectsHeight(hud)),
                     "Event feedback leaves room for the mode-specific HUD section");
                 if (hasObjective)
                 {

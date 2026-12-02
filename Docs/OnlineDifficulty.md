@@ -27,7 +27,7 @@ Lobby updates and match snapshots include the selected difficulty. Ready request
 so a delayed Ready request cannot approve an older choice. Same-room rematches keep the host's selection.
 Leaving online play restores the computer's saved local preference.
 
-Gameplay connection version is **29**. Host and guests must use matching updated builds.
+Gameplay connection version is **30**. Host and guests must use matching updated builds.
 
 ## Display options
 

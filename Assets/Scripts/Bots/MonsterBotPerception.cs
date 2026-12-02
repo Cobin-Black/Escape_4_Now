@@ -11,7 +11,9 @@ namespace Escape4Now.Bots
     [Serializable]
     public sealed class MonsterBotSettings
     {
-        [Min(1), Tooltip("How far the AI monster can see survivors, in tiles.")] public int detectionTiles = 10;
+        [Tooltip("A player controlling the monster can see the whole map, so the AI can too and always hunts the closest survivor. Turn off to only use Detection Tiles. Blackout still limits sight.")]
+        public bool seeWholeMap = true;
+        [Min(1), Tooltip("How far the AI monster can see survivors, in tiles, when See Whole Map is off.")] public int detectionTiles = 10;
         [Min(1), Tooltip("How far the AI monster can see during a Blackout, in tiles.")] public int blackoutDetectionTiles = 3;
         [Min(0), Tooltip("How many monster turns it keeps searching where it last saw a survivor.")] public int memoryTurns = 2;
         [Min(0), Tooltip("Keep chasing the same survivor unless another one is at least this many tiles closer.")]
@@ -40,8 +42,10 @@ namespace Escape4Now.Bots
             VisibleTarget = null;
             // Rebuild sight each decision so a survivor behind cover is no longer an attack target.
             Visible.Clear();
-            int range = map.Events != null && map.Events.BlackoutTurns > 0
-                ? Mathf.Min(settings.detectionTiles, settings.blackoutDetectionTiles) : settings.detectionTiles;
+            // In a Blackout everyone sees less, the monster too. Otherwise it sees the whole map like a player would.
+            bool blackout = map.Events != null && map.Events.BlackoutTurns > 0;
+            bool wholeMap = settings.seeWholeMap && !blackout;
+            int range = blackout ? Mathf.Min(settings.detectionTiles, settings.blackoutDetectionTiles) : settings.detectionTiles;
             int nearest = int.MaxValue, ties = 0, chasingDistance = -1;
             PlayerCharacter closest = null;
             foreach (var player in players)
@@ -50,7 +54,7 @@ namespace Escape4Now.Bots
                 var origin = new Vector2Int(Mathf.Clamp(player.GridPosition.x, anchor.x, anchor.x + 1),
                     Mathf.Clamp(player.GridPosition.y, anchor.y, anchor.y + 1));
                 int distance = Mathf.Abs(origin.x - player.GridPosition.x) + Mathf.Abs(origin.y - player.GridPosition.y);
-                if (distance > range || !ClearSight(map, origin, player.GridPosition)) continue;
+                if (!wholeMap && (distance > range || !ClearSight(map, origin, player.GridPosition))) continue;
                 Visible.Add(player);
                 if (player == chasing) chasingDistance = distance;
                 if (distance < nearest) { nearest = distance; ties = 0; }

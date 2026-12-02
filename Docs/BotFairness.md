@@ -12,6 +12,7 @@ Guests just see the host's movement, task progress and monster warnings.
   Number, switch and circuit tasks can't be failed by a move, so the bot gives up on those instead. Just like
   a player, its turn ends and the task stays open. Online, the host does the roll, so it's the same for everyone.
   The mistakes are in `SurvivalBotPuzzleMistakes` and the solving steps are in `SurvivalBotPuzzlePlan`.
+  Bots don't open the puzzle window. They solve the task in the background and the screen stays on the map.
 - King of the Hill and Hot Potato: select the mode controller and expand **Bot Decisions**.
   Adjust start delay, thinking intervals, holder reaction, pass attempts, target memory, and stuck recovery.
   Under **Fairness**: during Lights Out bots think slower and only notice nearby players. Players farther away
@@ -19,8 +20,10 @@ Guests just see the host's movement, task progress and monster warnings.
   early and miss. They also take a moment to notice when the hill moves or a new item shows up.
   Bot speed, collision, event effects, item uses, and pass validation still come from the shared player systems.
 - Monster: select `MonsterCharacter` and expand **AI Detection and Reaction**.
-  Adjust sight distance, Blackout sight distance, remembered turns, decision time, warning time, and warning color.
-  When the monster loses a survivor it searches where they were last seen. It never tracks hidden players.
+  **See Whole Map** is on by default. A player controlling the monster can see the whole map, so the AI can too,
+  and it always goes after the closest survivor. During a Blackout it only sees as far as Blackout Detection Tiles.
+  Turn See Whole Map off to use Detection Tiles and line of sight instead. Then, when it loses a survivor,
+  it searches where they were last seen.
   These settings do not change human monster controls or ability rules.
 
 Race and Survival bots get the same reveals as players from the Options page: a shown key is searched first,

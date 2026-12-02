@@ -30,6 +30,11 @@ In Race each event has its own icon:
 | Star | Good Luck Day |
 
 Survival keeps which event it is secret, so its plates show only `+` (good), `!` (bad) or `?` (surprise).
+The HUD has an **EFFECTS** list for the player whose turn it is. It shows what their events do and when, like
+"Lucky Roll: next turn, keep higher die", "Freeze: skip your next turn" or "Second Chance: blocks next bad event",
+plus effects on everyone with the turns left (Blackout, and in Survival Rain, Mud, Sprinklers, Fallen Branch and
+Car Alarm). Online guests see the same list. The text is on **Event Effects HUD UI** in the `MatchInterface` prefab.
+
 Moving the map pointer over a tile lifts it and shows a label above it: the event's name in Race, or
 "Good event", "Bad event" or "Surprise event" in Survival. The pointer is the **Map Pointer / Point** action in
 Gameplay Input Bindings, and menus in front of the map block it. The **Show Event Tiles** option hides the plates

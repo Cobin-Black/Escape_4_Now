@@ -25,7 +25,30 @@ namespace Escape4Now.Map
         public SurvivalWorldFeedback WorldFeedback => worldFeedback;
         public bool RainActive => replicaRain || temporary.Exists(effect => effect.type == SurvivalEventType.RainStorm);
         private bool replicaRain;
+        private int replicaRainTurns;
         private GameObject replicaRainVisual;
+        // Turns of rain left, for the HUD. Guests get it from the host.
+        public int RainTurns
+        {
+            get
+            {
+                if (replicaRain) return replicaRainTurns;
+                var rain = temporary.Find(effect => effect.type == SurvivalEventType.RainStorm);
+                return rain != null ? rain.turns : 0;
+            }
+        }
+
+        // The Inspector rule for an event type, so the HUD can show its real amount.
+        public SurvivalEventRule RuleFor(SurvivalEventType type)
+            => settings != null && settings.events != null ? Array.Find(settings.events, rule => rule != null && rule.type == type) : null;
+
+        // Guests: copy the host's rain and how many turns it has left.
+        public void ApplyOnlineRain(bool raining, int turns)
+        {
+            replicaRainTurns = turns;
+            ApplyOnlineRain(raining);
+        }
+
         // Create or remove rain presentation when the host changes the weather.
         public void ApplyOnlineRain(bool raining)
         {

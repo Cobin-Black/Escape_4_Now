@@ -126,6 +126,7 @@ public static class EventTileChecks
             else yield return CheckRace(pads);
             Require(pads.Count > 0, scene + " has event tiles");
             yield return CheckHover(pads[0], scene);
+            yield return CheckEffectsHud(local, scene);
             Capture(pads, scene, tag);
             Debug.Log("EVENT TILES " + scene + ": " + pads.Count + " plates checked");
         }
@@ -241,6 +242,44 @@ public static class EventTileChecks
             Require(played == 1, "A guest ignores invalid bursts");
         }
         finally { effects.Emitted -= count; }
+    }
+
+    // The HUD lists the current player's effects and how long they last, and guests get the same list.
+    private static IEnumerator CheckEffectsHud(LocalMultiplayerSession local, string scene)
+    {
+        var hud = Object.FindFirstObjectByType<Escape4Now.UI.EventEffectsHudUI>();
+        Require(hud != null, scene + " HUD has the event effects list");
+        var player = local.Participants[local.Mode.Turns.CurrentPlayerIndex];
+        player.EventState.GiveLuckyRoll();
+        player.EventState.GiveSecondChance();
+        player.EventState.GiveMovementBonus(2);
+        yield return null;
+        yield return null;
+        string shown = string.Join("|", hud.Lines);
+        Require(shown.Contains("Lucky Roll: next turn") && shown.Contains("Second Chance") && shown.Contains("+2 moves next turn"),
+            scene + " HUD shows the player's effects and when they happen (" + shown + ")");
+
+        // Online guests unpack the same effects from the host's update.
+        int packed = player.EventState.NetworkEffects;
+        var copy = new Escape4Now.Player.PlayerEventState();
+        typeof(Escape4Now.Player.PlayerEventState).GetMethod("ApplyNetworkEffects", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .Invoke(copy, new object[] { packed });
+        Require(copy.NetworkEffects == packed && copy.HasLuckyEffect && copy.HasSecondChance && copy.NextMovementChange == 2,
+            scene + " online guests get the same effects");
+
+        if (local.Mode is SurvivalModeController survival)
+        {
+            // Start rain directly, since this match's event plan may not include it.
+            var rain = survival.Events.RuleFor(SurvivalEventType.RainStorm);
+            Require(rain != null, "Survival has a Rain Storm rule");
+            typeof(SurvivalEventController).GetMethod("AddTemporary", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Invoke(survival.Events, new object[] { rain, player.GridPosition });
+            yield return null;
+            yield return null;
+            shown = string.Join("|", hud.Lines);
+            Require(survival.Events.RainTurns == rain.durationTurns && shown.Contains("Rain: -" + rain.amount)
+                && shown.Contains(rain.durationTurns + " turns left"), "Survival HUD shows the rain and its turns left (" + shown + ")");
+        }
     }
 
     // Hovering a tile shows its name. Moving away or hiding the tiles removes it.

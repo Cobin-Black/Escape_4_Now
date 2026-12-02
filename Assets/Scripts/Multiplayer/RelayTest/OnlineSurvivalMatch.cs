@@ -77,6 +77,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             public string[] names;
             public int[] skins;
             public bool rain;
+            public int rainTurns;
             public SurvivalEnvironmentController.OnlineArea[] areas;
             // Event bursts the host showed recently, so guests show them too.
             public OnlineSurvivalFeedback.Cue[] cues;
@@ -131,7 +132,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 order = mode.Turns.CopyTurnOrder(), enemyTurn = mode.Turns.CurrentTurnOwner == TurnOwner.Enemy,
                 time = mode.Timer.TimeRemaining, paused = LocalMultiplayerSession.GameplayPaused,
                 completed = mode.CompletedPuzzles, notice = mode.Events.CurrentMessage, blackout = mode.Events.BlackoutTurns,
-                rain = mode.Events.RainActive, areas = mode.Events.Environment.CaptureOnlineAreas(),
+                rain = mode.Events.RainActive, rainTurns = mode.Events.RainTurns, areas = mode.Events.Environment.CaptureOnlineAreas(),
                 pickups = mode.Events.Environment.CaptureOnlinePickups(),
                 cues = feedback.Capture(),
                 completedStations = Enumerable.Range(0, mode.Objectives.Tasks.Count).Where(i => mode.Objectives.Tasks[i].Completed).ToArray(),
@@ -160,7 +161,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
                     {
                         x = p.GridPosition.x, y = p.GridPosition.y, roll = p.LastRoll, firstDie = p.FirstDie, secondDie = p.SecondDie,
                         moves = p.MovesRemaining, rolled = p.HasRolled, rolling = p.IsRollAnimating, moving = p.IsMoving,
-                        worldX = p.transform.position.x, worldY = p.transform.position.y, won = p.HasReachedExit
+                        worldX = p.transform.position.x, worldY = p.transform.position.y, won = p.HasReachedExit,
+                        effects = p.EventState.NetworkEffects
                     }
                 }).ToArray()
             });
@@ -212,7 +214,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             mode.Timer.ApplyNetworkTime(state.time);
             mode.ApplyOnlineObjectives(state.completed, state.completedStations);
             mode.Events.ApplyNetworkDisplay(state.notice, state.blackout);
-            mode.Events.ApplyOnlineRain(state.rain);
+            mode.Events.ApplyOnlineRain(state.rain, state.rainTurns);
             mode.Events.Environment.ApplyOnlineAreas(state.areas, state.pickups);
             feedback.Apply(state.cues, mode.Events.ShowOnlineBurst, local.Participants);
             bool localPuzzle = state.actor >= 0 && RoomSlot(state.actor) == transport.LocalPlayerIndex;

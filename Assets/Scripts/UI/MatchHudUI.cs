@@ -22,6 +22,8 @@ namespace Escape4Now.UI
         [SerializeField] private GameObject timerDivider;
         [SerializeField] private DiceDisplay dice;
         [SerializeField] private RectTransform attachedNotice;
+        [SerializeField, Tooltip("Optional. Lists the current player's event effects and how long they last.")]
+        private EventEffectsHudUI effects;
         [Header("Panel Layout")]
         [SerializeField, Min(1f)] private float heightWithObjective = 210f;
         [SerializeField, Min(1f)] private float heightWithoutObjective = 121f;
@@ -98,12 +100,17 @@ namespace Escape4Now.UI
             bool survivalMode = context.Session != null
                 && context.Session.Mode is Escape4Now.GameModes.SurvivalModeController;
 
+            float below = 0f;
             if (survivalMode)
             {
                 bool isMonsterTurn = monsterTurn;
 
-                panelHeight += isMonsterTurn ? 92f : 40f;
+                below = isMonsterTurn ? 92f : 40f;
+                panelHeight += below;
             }
+
+            // Event effects go just above the Survival health/abilities section, or at the bottom in Race.
+            if (effects != null) panelHeight += effects.Layout(below);
 
             ((RectTransform)panel.transform).SetSizeWithCurrentAnchors(
                 RectTransform.Axis.Vertical, panelHeight);

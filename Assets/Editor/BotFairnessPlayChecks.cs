@@ -225,6 +225,11 @@ public static class BotFairnessPlayChecks
         float end = Time.time + 3;
         while (tasks.Puzzle == null && Time.time < end) yield return null;
         Require(tasks.Puzzle != null && tasks.Actor == misser, "Bot opens a puzzle it will miss");
+        // Bots solve tasks without the puzzle window, so the screen stays on the map.
+        yield return null;
+        var puzzleWindow = (GameObject)typeof(Escape4Now.UI.SurvivalPuzzleUI).GetField("panel", BindingFlags.Instance | BindingFlags.NonPublic)
+            .GetValue(Object.FindFirstObjectByType<Escape4Now.UI.SurvivalPuzzleUI>());
+        Require(!puzzleWindow.activeSelf, "A bot's task does not open the puzzle window");
         var missed = tasks.Puzzle;
         end = Time.time + 14;
         while (tasks.Puzzle == missed && Time.time < end) yield return null;
@@ -272,7 +277,8 @@ public static class BotFairnessPlayChecks
         var map = Object.FindFirstObjectByType<SurvivalMap>();
         var survivor = local.Participants[0];
         var brain = new MonsterBotPerception();
-        var settings = new MonsterBotSettings { detectionTiles = 100, memoryTurns = 2 };
+        // These sight tests use limited sight (See Whole Map off). Whole-map hunting is checked below.
+        var settings = new MonsterBotSettings { seeWholeMap = false, detectionTiles = 100, memoryTurns = 2 };
         Vector2Int visible = default;
         bool found = false;
         for (int x = 0; x < map.Width && !found; x++)
@@ -300,6 +306,17 @@ public static class BotFairnessPlayChecks
                 hidden = brain.VisibleTarget == null;
             }
         Require(hidden, "Map obstacles block AI sight");
+        // With See Whole Map on (the default), the monster finds that same hidden survivor, like a player would.
+        var hunter = new MonsterBotSettings();
+        Require(hunter.seeWholeMap, "The AI monster sees the whole map by default");
+        brain.Observe(map, monster.GridPosition, new[] { survivor }, 6, hunter);
+        Require(brain.VisibleTarget == survivor, "The AI monster hunts survivors anywhere on the map");
+        // A Blackout limits everyone's sight, the monster's too.
+        map.Events.ApplyNetworkDisplay("", 3);
+        survivor.SetGridPosition(FarCell(map, monster.GridPosition, hunter.blackoutDetectionTiles));
+        brain.Observe(map, monster.GridPosition, new[] { survivor }, 7, hunter);
+        Require(brain.VisibleTarget == null, "A Blackout limits the AI monster's sight");
+        map.Events.ApplyNetworkDisplay("", 0);
         monster.ApplyOnlineAIWarning(1, Vector2Int.right);
         string snapshot = online.Capture();
         Require(snapshot.Contains("\"monsterWarning\":1"), "Monster warning is carried in host snapshots");
@@ -316,6 +333,10 @@ public static class BotFairnessPlayChecks
         }
         Require(local.Mode.Turns.CurrentTurnOwner == TurnOwner.Enemy, "Monster gets its normal turn");
         var start = monster.GridPosition;
+        // Put a survivor far away. The AI monster should come for them, not wander off.
+        var target = local.Participants[0];
+        target.SetGridPosition(FarCell(map, start, 12));
+        int before = ClosestSurvivor(monster, local);
         monster.enabled = true;
         float end = Time.time + 6;
         bool acted = false;
@@ -325,10 +346,33 @@ public static class BotFairnessPlayChecks
             yield return null;
         }
         Require(acted, "AI monster still searches, moves or warns before an attack");
+        Require(ClosestSurvivor(monster, local) < before || monster.AIWarning > 0, "The AI monster moves toward a survivor it can't see up close");
         Debug.Log("BOT MONSTER PERCEPTION AND SNAPSHOT PASSED");
     }
 
     // Change a private setting for the test only.
+    // How many tiles the closest living survivor is from the monster.
+    private static int ClosestSurvivor(MonsterCharacter monster, LocalMultiplayerSession local)
+    {
+        int best = int.MaxValue;
+        foreach (var player in local.Participants)
+            if (player != null && player.isActiveAndEnabled && player.Health > 0)
+                best = Mathf.Min(best, Mathf.Abs(player.GridPosition.x - monster.GridPosition.x) + Mathf.Abs(player.GridPosition.y - monster.GridPosition.y));
+        return best;
+    }
+
+    // A walkable tile further than this many tiles from the monster.
+    private static Vector2Int FarCell(SurvivalMap map, Vector2Int monster, int tiles)
+    {
+        for (int x = 0; x < map.Width; x++)
+            for (int y = 0; y < map.Height; y++)
+            {
+                var cell = new Vector2Int(x, y);
+                if (map.IsWalkable(cell) && Mathf.Abs(cell.x - monster.x) + Mathf.Abs(cell.y - monster.y) > tiles + 4) return cell;
+            }
+        throw new InvalidOperationException("FAIL: no far tile on the map");
+    }
+
     private static void Set(object owner, string name, object value)
     {
         for (var type = owner.GetType(); type != null; type = type.BaseType)

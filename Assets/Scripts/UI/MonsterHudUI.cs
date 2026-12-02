@@ -130,7 +130,8 @@ namespace Escape4Now.UI
             section.sizeDelta = new Vector2(0f, sectionHeight);
 
             // Move Event Notice above Health or Abilities.
-            if (eventNotice != null)
+            // When the event effects list is on the HUD, it places the notice above itself instead.
+            if (eventNotice != null && GetComponent<EventEffectsHudUI>() == null)
             {
                 eventNotice.anchoredPosition = new Vector2(
                     eventNotice.anchoredPosition.x,

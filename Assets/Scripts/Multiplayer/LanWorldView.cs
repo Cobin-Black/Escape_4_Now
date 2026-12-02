@@ -84,6 +84,7 @@ namespace Escape4Now.Multiplayer
                     roll = player.LastRoll, firstDie = player.FirstDie, secondDie = player.SecondDie, moves = player.MovesRemaining, rolled = player.HasRolled,
                     moving = player.IsMoving, rolling = player.IsRollAnimating, won = player.HasReachedExit, health = player.Health,
                     protectedFromPlayers = player.EventState.IsProtectedFromPlayers,
+                    effects = player.EventState.NetworkEffects,
                     hasKey = player.Inventory.HasKey(),
                     item = player.Inventory.Items.Count == 0 ? 0 : ItemType(player.Inventory.Items[0]) };
             }

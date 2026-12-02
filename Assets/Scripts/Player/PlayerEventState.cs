@@ -32,6 +32,34 @@ namespace Escape4Now.Player
         //Used by successful direct actions and by the host's network state.
         internal void SetPlayerProtection(bool value) { IsProtectedFromPlayers = value; }
 
+        // Move change saved for the player's next turn, and the one ready for their current roll.
+        public int NextMovementChange => nextMovementBonus - nextMovementPenalty;
+        public int ReadyMovementChange => movementModifier;
+
+        // All the effects packed into one number, so online guests can show them on the HUD.
+        // Bits 0-7 are on/off effects. Moves are stored with +16 so negative numbers fit.
+        public int NetworkEffects =>
+            (frozen ? 1 : 0) | (nextLuckyRoll ? 2 : 0) | (luckyRoll ? 4 : 0) | (nextBadRoll ? 8 : 0) | (badRoll ? 16 : 0)
+            | (HasSecondChance ? 32 : 0) | (HasRollBonus ? 64 : 0)
+            | (Math.Min(15, nextMovementBonus) << 8) | (Math.Min(15, nextMovementPenalty) << 12)
+            | ((Math.Max(-16, Math.Min(15, movementModifier)) + 16) << 16);
+
+        // Guests copy the host's effects for the HUD. The host still decides what actually happens.
+        internal void ApplyNetworkEffects(int packed)
+        {
+            frozen = (packed & 1) != 0;
+            nextLuckyRoll = (packed & 2) != 0;
+            luckyRoll = (packed & 4) != 0;
+            nextBadRoll = (packed & 8) != 0;
+            badRoll = (packed & 16) != 0;
+            HasSecondChance = (packed & 32) != 0;
+            HasRollBonus = (packed & 64) != 0;
+            nextMovementBonus = (packed >> 8) & 15;
+            nextMovementPenalty = (packed >> 12) & 15;
+            // 0 means no effects were sent at all, so the move change is 0 too.
+            movementModifier = packed == 0 ? 0 : ((packed >> 16) & 31) - 16;
+        }
+
         //Skips the next turn. Getting Freeze again does not add extra skipped turns.
         public void GiveFreeze() { frozen = true; }
 

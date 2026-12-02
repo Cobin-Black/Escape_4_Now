@@ -345,6 +345,7 @@ namespace Escape4Now.Player
             hasReachedExit = state.won;
             networkHasKey = state.hasKey;
             eventState.SetPlayerProtection(state.protectedFromPlayers);
+            eventState.ApplyNetworkEffects(state.effects);
             if (updateOccupancy) UpdateMapOccupancy(gridPosition);
             else registeredPosition = gridPosition;
             transform.position = new Vector3(state.worldX, state.worldY, -1f);

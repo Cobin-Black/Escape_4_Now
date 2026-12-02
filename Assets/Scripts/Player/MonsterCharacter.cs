@@ -1109,7 +1109,7 @@ namespace Escape4Now.Player
             if (ability == 1) FaceToward(map.GridToWorld(gridPosition + direction) - map.GridToWorld(gridPosition));
         }
 
-        // Wander when nobody has been detected, rather than tracking hidden survivor coordinates.
+        // Chase the target. If nobody can be seen (See Whole Map off, or a Blackout), search where survivors go.
         private List<Vector2Int> FindAISearchPath()
         {
             if (aiPerception.LastKnownCell.HasValue)

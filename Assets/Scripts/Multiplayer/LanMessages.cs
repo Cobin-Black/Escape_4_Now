@@ -53,6 +53,8 @@ namespace Escape4Now.Multiplayer
         public int skin;
         public float worldX, worldY;
         public bool rolled, rolling, moving, won, protectedFromPlayers, hasKey;
+        // The player's event effects (Lucky Roll, Freeze, move changes...) so guests can show them on the HUD.
+        public int effects;
     }
 
     [Serializable]
