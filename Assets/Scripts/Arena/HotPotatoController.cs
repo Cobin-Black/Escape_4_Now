@@ -7,7 +7,7 @@ namespace Escape4Now.Arena
     public sealed class HotPotatoController : ArenaMatch
     {
         [Header("Potato Rules")]
-        [SerializeField, Min(1)]
+        [SerializeField, Min(1), Tooltip("Round length on Normal, in seconds.")]
         private float roundSeconds = 25;
         [SerializeField, Min(.1f)]
         private float passDistance = 1.3f;
@@ -19,6 +19,9 @@ namespace Escape4Now.Arena
         private bool transferOnContact;
         [SerializeField]
         private bool repositionBetweenRounds = true;
+        [Header("Difficulty (Options page)")]
+        [SerializeField, Min(1)] private float easyRoundSeconds = 35;
+        [SerializeField, Min(1)] private float hardRoundSeconds = 15;
         [Header("Presentation")]
         [SerializeField, TextArea]
         private string objective = "Pass the potato before it explodes. Last player standing wins.";
@@ -35,7 +38,8 @@ namespace Escape4Now.Arena
         public override string MatchInfo => string.Format(roundFormat, Round);
         public ArenaParticipant Holder { get; private set; }
         public float RemainingSeconds { get; private set; }
-        public float RoundSecondsFor(int level) => ModeOptions.PickForDifficulty(level, 35f, roundSeconds, 15f);
+        // The Options page shows these same values, so what players pick is what they get.
+        public float RoundSecondsFor(int level) => ModeOptions.PickForDifficulty(level, easyRoundSeconds, roundSeconds, hardRoundSeconds);
         public float RoundSeconds => RoundSecondsFor(ModeOptions.GetDifficulty());
 
 

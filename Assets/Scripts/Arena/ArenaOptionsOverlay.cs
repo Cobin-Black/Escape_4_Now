@@ -121,9 +121,9 @@ namespace Escape4Now.Arena
     bool potato = match is HotPotatoController;
     bool hill = match is KingOfTheHillController;
     string[] names = { "EASY", "NORMAL", "HARD" };
-    string[] heads = potato ? new[] { "35s ROUNDS", "25s ROUNDS", "15s ROUNDS" }
-        : hill ? new[] { "50 POINTS · 5s RESPAWN", "100 POINTS · 10s RESPAWN", "150 POINTS · 15s RESPAWN" }
-        : new[] { "", "", "" };
+    // Read the numbers from the mode's Inspector values, the same ones the match uses.
+    string[] heads = new string[3];
+    for (int n = 0; n < 3; n++) heads[n] = CardHeading(n);
     string[] blurbs = potato
         ? new[] { "More time to pass the potato on before it explodes. A good pick for learning the arena.", "The standard rules. Keep the potato moving and don't be holding it when it goes off.", "The potato explodes fast. Every pass counts and there is almost no time to think." }
         : hill
@@ -153,7 +153,8 @@ namespace Escape4Now.Arena
     string ruleText = potato
         ? "Pass the potato before it explodes. Whoever is holding it when the timer ends is eliminated. Last player standing wins."
         : hill
-        ? "Stay on the hill to score points. The hill moves every 30 seconds. The first player to the target score wins, and eliminated players respawn after a short delay."
+        ? "Stay on the hill to score points. The hill moves every " + ((KingOfTheHillController)match).HillSeconds.ToString("0.#")
+            + " seconds. The first player to the target score wins, and eliminated players respawn after a short delay."
         : "";
     Kit.Label(new Rect(rules.x + 18f, rules.y + 32f, rules.width - 36f, 64f), ruleText, Kit.Text(Kit.MonoFont, 13, TextAnchor.UpperLeft, true), Kit.Soft);
 
@@ -164,6 +165,15 @@ namespace Escape4Now.Arena
     Kit.Label(backDrawn, "BACK", Kit.Text(Kit.Bungee, 20, TextAnchor.MiddleCenter), Color.white);
     if (Kit.Hit(back)) SetOpen(false);
 }
+
+        // The heading on a difficulty card, e.g. "35s ROUNDS" or "50 POINTS · 5s RESPAWN".
+        public string CardHeading(int level)
+        {
+            if (match is HotPotatoController potato) return potato.RoundSecondsFor(level).ToString("0.#") + "s ROUNDS";
+            if (match is KingOfTheHillController hill)
+                return hill.ScoreToWinFor(level) + " POINTS · " + hill.RespawnSecondsFor(level).ToString("0.#") + "s RESPAWN";
+            return "";
+        }
 
         private int OptionChoice(Rect row, string label, string note, string[] names, int selected)
         {

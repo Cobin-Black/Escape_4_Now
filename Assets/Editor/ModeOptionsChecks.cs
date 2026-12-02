@@ -132,6 +132,8 @@ public static class ModeOptionsChecks
         yield return null;
         var timer = local.Timer;
         float expected = timer.LimitForDifficulty(level);
+        Require(timer.LimitForDifficulty(0) > timer.LimitForDifficulty(1) && timer.LimitForDifficulty(1) > timer.LimitForDifficulty(2),
+            scene + " Easy has the most time and Hard the least");
         Require(Mathf.Abs(timer.TimeRemaining - expected) < 2, scene + " timer uses the picked difficulty (" + timer.TimeRemaining + " vs " + expected + ")");
         if (local.Mode is SurvivalModeController survival)
         {
@@ -169,12 +171,20 @@ public static class ModeOptionsChecks
             if (bot != null) bot.enabled = false;
         }
         yield return null;
+        // The Options page card shows the same numbers the match uses.
+        var overlay = Object.FindFirstObjectByType<ArenaOptionsOverlay>();
+        Require(overlay != null, scene + " has its Options page");
+        string heading = overlay.CardHeading(level);
+        string shown = match is HotPotatoController round ? round.RoundSecondsFor(level).ToString("0.#") + "s ROUNDS"
+            : ((KingOfTheHillController)match).ScoreToWinFor(level) + " POINTS · " + ((KingOfTheHillController)match).RespawnSecondsFor(level).ToString("0.#") + "s RESPAWN";
+        Require(heading == shown, scene + " Options card shows the values the match uses (" + heading + ")");
         // These modes have no display options: Race and Survival's event tile choice must not leak in.
         Require(!match.Events.EventLocationsVisible, scene + " keeps event tiles hidden (no display options)");
         if (match is HotPotatoController potato)
         {
             float rounds = potato.RoundSecondsFor(level);
-            Require(Mathf.Approximately(rounds, ModeOptions.PickForDifficulty(level, 35f, potato.RoundSecondsFor(1), 15f)), "Hot Potato round times");
+            Require(potato.RoundSecondsFor(0) > potato.RoundSecondsFor(1) && potato.RoundSecondsFor(1) > potato.RoundSecondsFor(2),
+                scene + " Easy rounds are longest and Hard rounds shortest");
             float end = Time.time + 3;
             while (potato.BetweenRounds && Time.time < end) yield return null;
             Require(potato.RemainingSeconds <= rounds && potato.RemainingSeconds > rounds - 3,
@@ -183,8 +193,11 @@ public static class ModeOptionsChecks
         }
 
         var hill = (KingOfTheHillController)match;
-        int target = ModeOptions.PickForDifficulty(level, 50, hill.ScoreToWinFor(1), 150);
+        int target = hill.ScoreToWinFor(level);
         Require(hill.ScoreToWin == target, scene + " target score uses the picked difficulty");
+        Require(hill.ScoreToWinFor(0) < hill.ScoreToWinFor(1) && hill.ScoreToWinFor(1) < hill.ScoreToWinFor(2)
+            && hill.RespawnSecondsFor(0) < hill.RespawnSecondsFor(1) && hill.RespawnSecondsFor(1) < hill.RespawnSecondsFor(2),
+            scene + " Easy has the lowest target and quickest respawn, Hard the highest and slowest");
         // Knock out one player: their respawn wait follows the difficulty.
         var knocked = match.Players[1];
         knocked.Eliminate();

@@ -15,7 +15,12 @@ The options use the existing local rules:
 | King of the Hill | 50 points, 5-second respawn | Inspector target and respawn | 150 points, 15-second respawn |
 | Hot Potato | 35-second rounds | Inspector round time | 15-second rounds |
 
-The online cards read these values from the gameplay controllers. They do not maintain a second set of rules.
+These are the defaults. Every value is editable in the Inspector, under **Difficulty (Options page)**:
+**Game Timer** (Easy/Hard time multipliers) in the Race and Survival scenes, **King of the Hill Controller**
+(Easy/Hard score to win and respawn seconds) and **Hot Potato Controller** (Easy/Hard round seconds).
+The local and online Options cards read these values from the gameplay controllers, so the cards always show
+what the match uses. They do not maintain a second set of rules. `ModeOptionsChecks.Run` (local) and
+`OnlineDifficultyChecks.Run` (online host and guest) check every mode at Easy, Normal and Hard.
 Difficulty here adjusts time, score targets and respawn time; it does not add hidden bot speed or damage bonuses.
 
 Lobby updates and match snapshots include the selected difficulty. Ready requests carry the settings revision,

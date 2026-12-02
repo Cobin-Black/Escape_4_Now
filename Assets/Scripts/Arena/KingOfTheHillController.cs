@@ -11,11 +11,17 @@ namespace Escape4Now.Arena
     {
         [Header("King of the Hill Rules")]
         [SerializeField, TextArea]
-        private string objective = "Control the hill and reach 100 points to win.";
+        private string objective = "Control the moving hill and reach the score target first.";
 
-        [SerializeField] private int scoreToWin = 100;
-        [SerializeField] private float hillDuration = 30f;
-        [SerializeField] private float respawnDuration = 10f;
+        [SerializeField, Tooltip("Points to win on Normal.")] private int scoreToWin = 100;
+        [SerializeField, Tooltip("Seconds before the hill moves.")] private float hillDuration = 30f;
+        [SerializeField, Tooltip("Respawn wait on Normal, in seconds.")] private float respawnDuration = 10f;
+
+        [Header("Difficulty (Options page)")]
+        [SerializeField, Min(1)] private int easyScoreToWin = 50;
+        [SerializeField, Min(1)] private int hardScoreToWin = 150;
+        [SerializeField, Min(0)] private float easyRespawnSeconds = 5f;
+        [SerializeField, Min(0)] private float hardRespawnSeconds = 15f;
 
         [Header("Item Spawning")]
         [SerializeField] private FreeForAllItemSpawner itemSpawner;
@@ -32,8 +38,10 @@ namespace Escape4Now.Arena
         // Temporarily retain the existing enum value until we update GameModeType.
         public override GameModeType Type => GameModeType.FreeForAll;
         
-        public int ScoreToWinFor(int level) => ModeOptions.PickForDifficulty(level, 50, scoreToWin, 150);
-        public float RespawnSecondsFor(int level) => ModeOptions.PickForDifficulty(level, 5f, respawnDuration, 15f);
+        // The Options page shows these same values, so what players pick is what they get.
+        public int ScoreToWinFor(int level) => ModeOptions.PickForDifficulty(level, easyScoreToWin, scoreToWin, hardScoreToWin);
+        public float RespawnSecondsFor(int level) => ModeOptions.PickForDifficulty(level, easyRespawnSeconds, respawnDuration, hardRespawnSeconds);
+        public float HillSeconds => hillDuration;
         public int ScoreToWin => ScoreToWinFor(ModeOptions.GetDifficulty());
 
         public override string Objective => objective;

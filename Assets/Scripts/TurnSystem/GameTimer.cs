@@ -8,8 +8,11 @@ namespace Escape4Now.TurnSystem
     public sealed class GameTimer : MonoBehaviour
     {
         [Header("Match Settings")]
-        [SerializeField, Min(1)] private float timeLimit = 300f;
+        [SerializeField, Min(1), Tooltip("Match time on Normal, in seconds.")] private float timeLimit = 300f;
         [SerializeField] private Escape4Now.GameModes.GameModeController gameMode;
+        [Header("Difficulty (Options page)")]
+        [SerializeField, Min(.1f), Tooltip("Easy match time = Time Limit x this.")] private float easyTimeMultiplier = 1.5f;
+        [SerializeField, Min(.1f), Tooltip("Hard match time = Time Limit x this.")] private float hardTimeMultiplier = .6f;
 
         private float timeRemaining;
         
@@ -19,7 +22,9 @@ namespace Escape4Now.TurnSystem
         public float TimeRemaining => timeRemaining;
 
         public float BaseLimit => timeLimit;
-        public float LimitForDifficulty(int level) => Escape4Now.GameModes.ModeOptions.PickForDifficulty(level, timeLimit * 1.5f, timeLimit, timeLimit * .6f);
+        // The Options page shows these same values, so what players pick is what they get.
+        public float LimitForDifficulty(int level) => Escape4Now.GameModes.ModeOptions.PickForDifficulty(level,
+            timeLimit * easyTimeMultiplier, timeLimit, timeLimit * hardTimeMultiplier);
         //How long the match has been running, not counting pauses.
         public float Elapsed => activeLimit - timeRemaining;
         

@@ -26,7 +26,7 @@ public static class OnlineDifficultyChecks
         EditorApplication.playModeStateChanged += state =>
         {
             if (state != PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool(Running, false)) return;
-            deadline = EditorApplication.timeSinceStartup + 180;
+            deadline = EditorApplication.timeSinceStartup + 720;
             EditorApplication.update += Watchdog;
             var runner = new GameObject("Online difficulty checks").AddComponent<OnlineDifficultyCheckRunner>();
             Object.DontDestroyOnLoad(runner.gameObject);
@@ -63,7 +63,7 @@ public static class OnlineDifficultyChecks
             catch (Exception e) { Debug.LogException(e); Finish(1); yield break; }
             if (next is IEnumerator nested) stack.Push(nested); else yield return next;
         }
-        Debug.Log("ONLINE DIFFICULTY PASSED: four mode option pages, host authority, guest settings, Ready reset, snapshot rules, rematch carry, local preference isolation and the host's display options for everyone.");
+        Debug.Log("ONLINE DIFFICULTY PASSED: four mode option pages at Easy, Normal and Hard on host and guest, host authority, guest settings, Ready reset, snapshot rules, rematch carry, local preference isolation and the host's display options for everyone.");
         Finish(0);
     }
     private static void Finish(int code)
@@ -82,8 +82,11 @@ public static class OnlineDifficultyChecks
     private static IEnumerator Check()
     {
         foreach (string scene in new[] { "OnlineRace", "OnlineSurvival", "OnlineFreeForAll", "OnlineHotPotato" })
+        foreach (int level in new[] { 0, 1, 2 })
         {
-            ModeOptions.SetDifficulty(1);
+            // The host's and guest's own saved choices always differ from the room's level being checked.
+            int hostPreference = (level + 1) % 3, guestPreference = (level + 2) % 3;
+            ModeOptions.SetDifficulty(hostPreference);
             yield return SceneManager.LoadSceneAsync(scene);
             yield return null; yield return null;
             var session = Object.FindFirstObjectByType<OnlineRaceSession>();
@@ -98,15 +101,15 @@ public static class OnlineDifficultyChecks
             typeof(RelayRoomConnection).GetProperty("Hosting").SetValue(session.Relay, true);
             Require(transport.StartRelayedHost(2, "OPTIONS"), "Host gameplay lobby starts");
             var ready = (HashSet<int>)Field(session, "ready"); ready.Add(0); ready.Add(1);
-            session.SetMatchDifficulty(2);
-            Require(session.MatchDifficulty == 2 && ready.Count == 0, "Difficulty change clears all Ready slots");
-            Require(ModeOptions.LocalDifficulty == 1, "Online settings do not overwrite local preferences");
+            session.SetMatchDifficulty(level);
+            Require(session.MatchDifficulty == level && ready.Count == 0, "Difficulty change clears all Ready slots");
+            Require(ModeOptions.LocalDifficulty == hostPreference, "Online settings do not overwrite local preferences");
             // The host picks the room's display options too: everything on except task names.
             HostDisplay(session, true, true, true, false);
             object lobby = Call(session, "CaptureLobby");
             string lobbyJson = JsonUtility.ToJson(lobby);
-            Require(lobbyJson.Contains("\"difficulty\":2") && lobbyJson.Contains("\"hasOptions\":true"), "Host publishes its rules");
-            if (scene == "OnlineRace")
+            Require(lobbyJson.Contains("\"difficulty\":" + level) && lobbyJson.Contains("\"hasOptions\":true"), "Host publishes its rules");
+            if (scene == "OnlineRace" && level == 2)
             {
                 System.IO.Directory.CreateDirectory("Logs/OnlineOptionsPreviews");
                 yield return null;
@@ -119,7 +122,7 @@ public static class OnlineDifficultyChecks
             var label = view.OptionsButton.GetComponentInChildren<Text>();
             Require(!label.resizeTextForBestFit && label.horizontalOverflow == HorizontalWrapMode.Overflow,
                 "Options caption stays on one line inside its button");
-            if (scene == "OnlineRace")
+            if (scene == "OnlineRace" && level == 2)
             {
                 ScreenCapture.CaptureScreenshot("Logs/OnlineOptionsPreviews/online-race-lobby.png");
                 yield return null;
@@ -129,24 +132,17 @@ public static class OnlineDifficultyChecks
             Require(transport.StartHostedMatch(true), "Bot-filled online match starts");
             yield return null;
             RequireDisplay(true, true, true, false, "Host");
-            var arena = Object.FindFirstObjectByType<ArenaMatch>();
-            if (arena is HotPotatoController potato) Require(potato.RoundSeconds == 15 && potato.RemainingSeconds <= 15, "Hard potato rounds use 15 seconds");
-            else if (arena is KingOfTheHillController hill) Require(hill.ScoreToWin == 150, "Hard hill target uses 150 points");
-            else
-            {
-                var timer = Object.FindFirstObjectByType<GameTimer>();
-                yield return null;
-                Require(timer.TimeRemaining <= timer.BaseLimit * .6f && timer.TimeRemaining > timer.BaseLimit * .6f - 3, "Hard Race/Survival timer is applied");
-            }
+            yield return null;
+            RequireLevelRules(level, scene + " host", true);
             var mode = Object.FindFirstObjectByType<OnlineModeMatch>();
             bool race = mode == null;
             string state = mode != null ? mode.Capture() : JsonUtility.ToJson(Field(transport, "world").GetType().GetMethod("Capture").Invoke(Field(transport, "world"), null));
-            Require(state.Contains("\"difficulty\":2") && state.Contains("\"hasOptions\":true"), "First match snapshot includes settings");
+            Require(state.Contains("\"difficulty\":" + level) && state.Contains("\"hasOptions\":true"), "First match snapshot includes settings");
             Require(!session.CanEditMatchOptions, "Difficulty cannot change during a match");
-            session.SetMatchDifficulty(0); Require(session.MatchDifficulty == 2, "Mid-match change is refused");
+            session.SetMatchDifficulty(hostPreference); Require(session.MatchDifficulty == level, "Mid-match change is refused");
 
             // Recreate the guest side with deliberately different saved local settings.
-            ModeOptions.SetDifficulty(0);
+            ModeOptions.SetDifficulty(guestPreference);
             // The guest's own saved display choices differ from the host's. The room's must win.
             SetDisplay(false, false, false, true);
             yield return SceneManager.LoadSceneAsync(scene);
@@ -165,8 +161,8 @@ public static class OnlineDifficultyChecks
             session.enabled = false;
             var messageType = session.GetType().GetNestedType("LobbyMessage", BindingFlags.NonPublic);
             Call(session, "ApplyLobbyState", JsonUtility.FromJson(lobbyJson, messageType));
-            Require(session.MatchDifficulty == 2 && !session.CanEditMatchOptions, "Guest receives the host's Hard selection");
-            session.SetMatchDifficulty(0); Require(session.MatchDifficulty == 2, "Guest cannot change room rules");
+            Require(session.MatchDifficulty == level && !session.CanEditMatchOptions, "Guest receives the host's selection");
+            session.SetMatchDifficulty(guestPreference); Require(session.MatchDifficulty == level, "Guest cannot change room rules");
             if (!scene.Contains("FreeForAll") && !scene.Contains("HotPotato"))
             {
                 int hostDisplay = session.MatchDisplay;
@@ -180,10 +176,10 @@ public static class OnlineDifficultyChecks
             // Older lobby updates must not undo a newer selection.
             var stale = JsonUtility.FromJson(lobbyJson, messageType);
             messageType.GetField("optionsRevision").SetValue(stale, 0);
-            messageType.GetField("difficulty").SetValue(stale, 0);
+            messageType.GetField("difficulty").SetValue(stale, guestPreference);
             Call(session, "ApplyLobbyState", stale);
-            Require(session.MatchDifficulty == 2, "Old settings update is ignored");
-            ModeOptions.ApplyRoomDifficulty(0);
+            Require(session.MatchDifficulty == level, "Old settings update is ignored");
+            ModeOptions.ApplyRoomDifficulty(guestPreference);
             if (race)
             {
                 // Race validates and applies the snapshot through the same shared board view.
@@ -192,23 +188,50 @@ public static class OnlineDifficultyChecks
                 Require((bool)world.GetType().GetMethod("Apply").Invoke(world, new object[] { snapshot }), "Race snapshot starts guest board");
             }
             else Require(Object.FindFirstObjectByType<OnlineModeMatch>().Apply(4, state), "Mode snapshot starts guest match");
-            Require(ModeOptions.GetDifficulty() == 2, "Snapshot restores host rules even before another lobby update");
+            Require(ModeOptions.GetDifficulty() == level, "Snapshot restores host rules even before another lobby update");
             yield return null;
+            // The guest plays by exactly the same numbers as the host.
+            RequireLevelRules(level, scene + " guest", false);
             // Everyone in the room gets the host's display options, so nobody sees more than anyone else.
             RequireDisplay(true, true, true, false, "Guest");
             // Match snapshots do not save the host's choice into this guest's PlayerPrefs.
-            Require(ModeOptions.LocalDifficulty == 0, "Guest's local Easy preference is preserved");
+            Require(ModeOptions.LocalDifficulty == guestPreference, "Guest's own saved difficulty is preserved");
             // A dropped room returns the guest to its own choice, not the old host's.
             Call(session, "ResetLobby");
-            Require(session.MatchDifficulty == 0, "A dropped room restores the guest's own difficulty");
+            Require(session.MatchDifficulty == guestPreference, "A dropped room restores the guest's own difficulty");
             Require(session.MatchDisplay == ModeOptions.LocalDisplayMask, "A dropped room restores the guest's own display options");
             typeof(RelayRoomConnection).GetProperty("Active").SetValue(session.Relay, false);
             ModeOptions.ClearRoomDifficulty(session);
-            Require(ModeOptions.GetDifficulty() == 0, "Leaving online restores local difficulty");
-            Debug.Log("ONLINE DIFFICULTY MODE PASSED: " + scene);
+            Require(ModeOptions.GetDifficulty() == guestPreference, "Leaving online restores local difficulty");
+            Debug.Log("ONLINE DIFFICULTY MODE PASSED: " + scene + " level " + level);
         }
         ModeOptions.SetDifficulty(1);
     }
+    // The running match uses the room's level: timer, round length, target score and respawn time.
+    private static void RequireLevelRules(int level, string who, bool host)
+    {
+        var arena = Object.FindFirstObjectByType<ArenaMatch>();
+        if (arena is HotPotatoController potato)
+        {
+            Require(potato.RoundSeconds == potato.RoundSecondsFor(level), who + " potato rounds use the room's level");
+            if (host) Require(potato.RemainingSeconds <= potato.RoundSeconds, who + " potato round timer starts from the room's level");
+            return;
+        }
+        if (arena is KingOfTheHillController hill)
+        {
+            Require(hill.ScoreToWin == hill.ScoreToWinFor(level), who + " hill target uses the room's level");
+            if (!host) return;
+            var knocked = arena.Players[1];
+            knocked.Eliminate();
+            Require(hill.GetRespawnSeconds(knocked) == Mathf.CeilToInt(hill.RespawnSecondsFor(level)), who + " respawn time uses the room's level");
+            return;
+        }
+        var timer = Object.FindFirstObjectByType<GameTimer>();
+        float limit = timer.LimitForDifficulty(level);
+        Require(timer.LimitForDifficulty(ModeOptions.GetDifficulty()) == limit, who + " match timer uses the room's level");
+        if (host) Require(timer.TimeRemaining <= limit && timer.TimeRemaining > limit - 3, who + " match clock starts from the room's level");
+    }
+
     private static readonly string[] DisplayKeys =
         { ModeOptions.ShowEventTiles, ModeOptions.ShowItemObstacles, ModeOptions.ShowKeyLocation, ModeOptions.ShowTaskNames };
 

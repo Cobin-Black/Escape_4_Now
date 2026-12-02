@@ -260,9 +260,10 @@ private void DrawOptions(Rect r)
     Label(new Rect(r.x + 28f, r.y + 116f, 800f, 26f), "Pick how tough the match is. Normal keeps the standard rules.", Text(MonoFont, 14, TextAnchor.MiddleLeft), OffText);
 
     if (timer == null) timer = FindFirstObjectByType<Escape4Now.TurnSystem.GameTimer>(FindObjectsInactive.Include);
-    float b = timer != null ? timer.BaseLimit : 300f;
+    // Ask the timer for each level's time, the same values the match uses (set on the scene's Game Timer).
     string[] names = { "EASY", "NORMAL", "HARD" };
-    string[] times = { Clock(b * 1.5f), Clock(b), Clock(b * 0.6f) };
+    string[] times = new string[3];
+    for (int n = 0; n < 3; n++) times[n] = Clock(timer != null ? timer.LimitForDifficulty(n) : 300f);
     string[] blurbs = IsSurvival
         ? new[] { "Extra time to solve the puzzles and reach an exit. A good pick for learning the map.", "The standard rules. Solve the puzzles, unlock the exits, and escape before time runs out.", "Much less time. Rush the puzzles and run for the exit before the clock hits zero." }
         : new[] { "Extra time to find the hidden key and reach the exit. A good pick for learning the map.", "The standard rules. Find the key, battle for it, and carry it to the exit first.", "Much less time to search. Grab the key fast and get out before the clock hits zero." };
