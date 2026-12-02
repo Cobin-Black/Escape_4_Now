@@ -202,6 +202,7 @@ public static class LocalMultiplayerChecks
         CheckUniqueItems(map);
         var lockers = UnityEngine.Object.FindObjectsByType<Escape4Now.Obstacles.ObstacleGridControl>(FindObjectsSortMode.None);
         Require(lockers.Length <= 3, "Only a few lockers use safe hallway positions");
+        int hiddenEmpty = 0;
         foreach (var locker in lockers)
         {
             Require(map.IsLockerPosition(locker.GridPosition) && locker.GetComponent<Escape4Now.Obstacles.ObstacleStorage>() != null,
@@ -211,9 +212,16 @@ public static class LocalMultiplayerChecks
                 && map.IsWalkable(locker.GridPosition + new Vector2Int(dx, dy)),
                 "Locker backs face a wall and doors face open hallway floor");
             bool visibleFront = locker.Facing == ObstacleFacing.South || locker.Facing == ObstacleFacing.West;
-            Require((locker.GetComponent<MeshFilter>().sharedMesh.vertexCount > 12) == visibleFront,
+            // The box itself is 12 vertices. An empty locker's open door sticks out past the box and is drawn
+            // from every side (5 panels, 20 vertices); the closed door, vents and handle only on a visible front.
+            int vertices = locker.GetComponent<MeshFilter>().sharedMesh.vertexCount;
+            bool empty = !locker.GetComponent<Escape4Now.Obstacles.ObstacleStorage>().HasItem;
+            const int box = 12, openDoor = 20;
+            Require(visibleFront ? vertices > box : vertices == box || (empty && vertices == box + openDoor),
                 "Locker details appear on the front, never the back");
+            if (!visibleFront && empty) hiddenEmpty++;
         }
+        Debug.Log("LOCKER DRAWING CHECKED: " + lockers.Length + " lockers, " + hiddenEmpty + " empty with the front facing away.");
         foreach (Transform child in map.GetComponentsInChildren<Transform>())
             Require(child.name != "Room Label" && child.name != "School Space Label", "Main and small room names are hidden");
         var cells = new HashSet<Vector2Int>();
