@@ -11,6 +11,7 @@ guests display the host's movement, task progress, and monster warnings.
   makes a wrong move a person could make: a wrong wire or battery pair or a wrong button partway through, or
   a wrong code. Number, switch and circuit tasks have no wrong move, so the bot gives up instead. As for a
   person, its turn ends and the task stays open. Online, only the host runs bots, so it rolls once for everyone.
+  The wrong moves are in `SurvivalBotPuzzleMistakes`; the solving steps stay in `SurvivalBotPuzzlePlan`.
 - King of the Hill and Hot Potato: select the mode controller and expand **Bot Decisions**.
   Adjust start delay, thinking intervals, holder reaction, pass attempts, target memory, and stuck recovery.
   Under **Fairness**: during Lights Out bots think slower and only notice nearby players (farther ones are

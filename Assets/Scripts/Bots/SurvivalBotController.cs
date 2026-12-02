@@ -228,7 +228,7 @@ namespace Escape4Now.Bots
             // Like a person, a bot does not always manage a task. Decide before starting whether this attempt
             // goes wrong, and after how many correct actions. Online, only the host runs bots, so it rolls once.
             bool missesTask = Random.value >= timing.taskSuccessChance;
-            int mistakeStep = missesTask ? SurvivalBotPuzzlePlan.MistakeStep(puzzle, MistakeRandom) : -1;
+            int mistakeStep = missesTask ? SurvivalBotPuzzleMistakes.MistakeStep(puzzle, MistakeRandom) : -1;
             int step = 0;
             foreach (var action in SurvivalBotPuzzlePlan.Actions(puzzle))
             {
@@ -242,7 +242,7 @@ namespace Escape4Now.Bots
                 if (step++ == mistakeStep)
                 {
                     // A wrong move fails the attempt by the puzzle's own rules; without one the bot gives up.
-                    SurvivalBotPuzzlePlan.Mistake(puzzle, MistakeRandom)?.Invoke();
+                    SurvivalBotPuzzleMistakes.Mistake(puzzle, MistakeRandom)?.Invoke();
                     // Leave the result on screen briefly, as a person would see it, before closing.
                     yield return new WaitForSeconds(Mathf.Max(.05f, timing.puzzleActionSeconds));
                     break;

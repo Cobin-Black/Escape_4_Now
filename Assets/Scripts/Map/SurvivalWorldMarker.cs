@@ -39,7 +39,7 @@ namespace Escape4Now.Map
                     new Vector2(0, -map.TileSize.y * .5f),
                     new Vector2(-map.TileSize.x * .5f, 0)
                 };
-            int order = 500 - (cell.x + cell.y) * 10;
+            int order = SortingOrder(cell);
             if (geometry != null)
                 geometry.Build(map.TileSize, Vector2.one, map.MapMaterial, order);
             if (caption != null)
@@ -54,6 +54,9 @@ namespace Escape4Now.Map
             if (TryGetComponent<Escape4Now.Puzzles.SurvivalTaskBeacon>(out var beacon)) beacon.ConfigureSorting(order - 1);
             SetState(false, locked);
         }
+
+        // Nearer tiles draw over farther ones, matching the isometric scene.
+        private static int SortingOrder(Vector2Int cell) => 500 - (cell.x + cell.y) * 10;
 
         // Update the marker's available, active or completed appearance.
         public void SetState(bool complete, bool locked = false)
@@ -77,13 +80,13 @@ namespace Escape4Now.Map
 
         // Event tiles use the same raised plate as Race instead of the authored sprite and symbol.
         // Survival keeps which event it is secret, so the plate shows only whether it helps or hurts.
-        public void ShowAsEventTile(SurvivalMap map, Vector2Int cell, MapEventCategory category)
+        public void ShowAsEventTile(SurvivalMap map, Vector2Int cell, MapEventCategory category, EventTileStyle style)
         {
+            if (style == null) style = EventTileStyle.Fallback;
             if (indicator != null && indicator.gameObject != gameObject) indicator.gameObject.SetActive(false);
             if (caption != null && caption.gameObject != gameObject) caption.gameObject.SetActive(false);
             if (captionBackground != null && captionBackground.gameObject != gameObject) captionBackground.gameObject.SetActive(false);
-            EventTilePad.Create(transform, map.TileSize, category, EventTileArt.CategoryIcon(category),
-                EventTileArt.CategoryName(category), 500 - (cell.x + cell.y) * 10 - 1);
+            EventTilePad.Create(transform, style, map.TileSize, category, style.IconFor(category), style.NameFor(category), SortingOrder(cell) - 1);
         }
 
         // Hiding a marker changes drawing only, so reveal toggles cannot remove its gameplay effect.

@@ -6,6 +6,7 @@ using Escape4Now.Bots;
 using Escape4Now.GameModes;
 using Escape4Now.Map;
 using Escape4Now.Multiplayer;
+using Escape4Now.Multiplayer.RelayTesting;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -66,7 +67,7 @@ public static class EventTileChecks
             catch (Exception e) { Debug.LogException(e); Finish(1); yield break; }
             yield return next;
         }
-        Debug.Log("EVENT TILE CHECKS PASSED: Race and Survival plates, colors and icons, online copies, show/hide option and hover names.");
+        Debug.Log("EVENT TILE CHECKS PASSED: Race and Survival plates from the shared style, icons, online copies, show/hide option, hover names and online event bursts.");
         Finish(0);
     }
 
@@ -109,7 +110,11 @@ public static class EventTileChecks
             for (int i = 0; i < 10; i++) yield return null;
 
             var pads = new List<EventTilePad>();
-            if (local.Mode is SurvivalModeController survival) CheckSurvival(survival, pads);
+            if (local.Mode is SurvivalModeController survival)
+            {
+                CheckSurvival(survival, pads);
+                CheckOnlineBursts(survival, local);
+            }
             else yield return CheckRace(pads);
             Require(pads.Count > 0, scene + " has event tiles");
             yield return CheckHover(pads[0], scene);
@@ -128,7 +133,8 @@ public static class EventTileChecks
             var pad = marker.GetComponent<EventTilePad>();
             Require(pad != null, marker.EventType + " draws the event plate");
             Require(pad.Category == MapEventController.Category(marker.EventType), marker.EventType + " plate uses its category color");
-            Require(pad.Icon == EventTileArt.IconFor(marker.EventType), marker.EventType + " plate uses its icon");
+            Require(pad.Icon == marker.Icon, marker.EventType + " plate uses the icon picked on its prefab");
+            Require(pad.Style == SharedStyle(), marker.EventType + " uses the shared Event Tile Style asset");
             Require(!string.IsNullOrEmpty(pad.HoverName), marker.EventType + " has a name to show");
             Require(marker.GetComponentsInChildren<TextMesh>(false).Length == 0, marker.EventType + " no longer draws the old flat label");
             pads.Add(pad);
@@ -172,7 +178,8 @@ public static class EventTileChecks
             Require(marker != null, "Survival event at " + pair.Key + " has a marker");
             var pad = marker.GetComponentInChildren<EventTilePad>();
             Require(pad != null, pair.Value.title + " draws the event plate");
-            Require(pad.Category == pair.Value.category && pad.Icon == EventTileArt.CategoryIcon(pair.Value.category),
+            Require(pad.Style == SharedStyle(), pair.Value.title + " uses the shared Event Tile Style asset");
+            Require(pad.Category == pair.Value.category && pad.Icon == pad.Style.IconFor(pair.Value.category),
                 pair.Value.title + " plate shows only whether it helps or hurts");
             Require(pad.HoverName != pair.Value.title, pair.Value.title + " keeps its name secret");
             Require(marker.GetComponentsInChildren<SpriteRenderer>(false).Length == 0, pair.Value.title + " no longer draws the old sticker");
@@ -186,6 +193,46 @@ public static class EventTileChecks
         foreach (var marker in markers)
             foreach (var renderer in marker.GetComponentsInChildren<Renderer>())
                 Require(renderer.enabled, "Survival event plates show with the Options choice");
+    }
+
+    // Online guests play the same event bursts as the host: new ones once, old and invalid ones never.
+    private static void CheckOnlineBursts(SurvivalModeController mode, LocalMultiplayerSession local)
+    {
+        var effects = mode.Events.WorldFeedback;
+        var players = local.Participants;
+        Require(effects != null, "Survival has event burst effects");
+
+        // The host records each burst it shows, in order, with the affected player.
+        var host = new OnlineSurvivalFeedback();
+        host.Host(effects, players);
+        effects.Emit(SurvivalEventType.Mud, players[1]);
+        effects.Emit(SurvivalEventType.LuckyRoll, players[0]);
+        var cues = new List<OnlineSurvivalFeedback.Cue>(host.Capture());
+        host.Host(null, null);
+        Require(cues.Count == 2 && cues[0].type == (int)SurvivalEventType.Mud && cues[0].player == 1 && cues[1].id > cues[0].id,
+            "The host records its event bursts for guests");
+
+        // A guest's first update is only a starting point; after that each new burst plays once.
+        int played = 0;
+        Action<SurvivalEventType, Escape4Now.Player.PlayerCharacter> count = (type, player) => played++;
+        effects.Emitted += count;
+        try
+        {
+            var guest = new OnlineSurvivalFeedback();
+            guest.Join();
+            guest.Apply(cues.ToArray(), mode.Events.ShowOnlineBurst, players);
+            Require(played == 0, "A joining guest does not replay old event bursts");
+            int next = cues[1].id + 1;
+            cues.Add(new OnlineSurvivalFeedback.Cue { id = next, type = (int)SurvivalEventType.Trip, player = 0 });
+            guest.Apply(cues.ToArray(), mode.Events.ShowOnlineBurst, players);
+            guest.Apply(cues.ToArray(), mode.Events.ShowOnlineBurst, players);
+            Require(played == 1, "A guest plays each new host burst exactly once");
+            cues.Add(new OnlineSurvivalFeedback.Cue { id = next + 1, type = 999, player = 0 });
+            cues.Add(new OnlineSurvivalFeedback.Cue { id = next + 2, type = (int)SurvivalEventType.Mud, player = 9 });
+            guest.Apply(cues.ToArray(), mode.Events.ShowOnlineBurst, players);
+            Require(played == 1, "A guest ignores invalid bursts");
+        }
+        finally { effects.Emitted -= count; }
     }
 
     // Moving the mouse over a tile shows its name; moving away or hiding the tiles removes it.
@@ -222,7 +269,7 @@ public static class EventTileChecks
             camera.transform.position = new Vector3(spot.x, spot.y, position.z);
             camera.orthographicSize = 1.6f;
             if (i == 0)
-                typeof(EventTilePad).GetMethod("ShowCaption", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                typeof(EventTilePad).GetMethod("ShowLabel", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
                     .Invoke(pads[i], new object[] { true });
             Save(camera, "Logs/event-tiles-" + tag + "-" + scene + "-close" + i + ".png");
         }
@@ -252,6 +299,8 @@ public static class EventTileChecks
             Object.DestroyImmediate(target);
         }
     }
+
+    private static EventTileStyle SharedStyle() => AssetDatabase.LoadAssetAtPath<EventTileStyle>("Assets/Settings/Event Tile Style.asset");
 
     private static void Require(bool condition, string message)
     {

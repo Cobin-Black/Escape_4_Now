@@ -90,6 +90,8 @@ namespace Escape4Now.Map
         [Min(0)]
         public int eventCount = 10;
         public bool showEventLocations;
+        [Tooltip("Shared Race and Survival tile look (Assets/Settings/Event Tile Style). Survival tiles show only the category icon.")]
+        public EventTileStyle tileStyle;
         public SurvivalEventRule[] events = new SurvivalEventRule[0];
         [Header("Per-Match Variety and Density")]
         [Tooltip("Debug only: includes every compatible enabled type, using its upper occurrence limit.")]

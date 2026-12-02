@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Escape4Now.Map.SurvivalEventSettings
   eventCount: 10
   showEventLocations: 0
+  tileStyle: {fileID: 11400000, guid: 5b9316446852401479d9a5a0a6e24efd, type: 2}
   events:
   - type: 0
     enabled: 1

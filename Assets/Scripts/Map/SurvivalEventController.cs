@@ -69,7 +69,7 @@ namespace Escape4Now.Map
                 tiles.Add(pair.Key, pair.Value);
                 var marker = Instantiate(pair.Value.prefab, transform);
                 marker.Configure(map, pair.Key, pair.Value.title);
-                marker.ShowAsEventTile(map, pair.Key, pair.Value.category);
+                marker.ShowAsEventTile(map, pair.Key, pair.Value.category, settings.tileStyle);
                 marker.SetVisible(EventLocationsVisible);
                 markers.Add(marker);
             }
@@ -387,6 +387,14 @@ namespace Escape4Now.Map
             temporary.Add(new TemporaryEffect { type = rule.type, turns = rule.durationTurns, amount = rule.amount,
                 visual = SpawnAmbient(settings.rainEffectPrefab, map.GridToWorld(center)) });
             return true;
+        }
+
+        // Online guests: show an event's burst and sound the host showed, without applying its effect again.
+        public void ShowOnlineBurst(SurvivalEventType type, PlayerCharacter player)
+        {
+            if (player == null) return;
+            worldFeedback?.Emit(type, player);
+            if (type == SurvivalEventType.SchoolBell) SpawnAmbient(settings.schoolBellEffectPrefab, player.transform.position);
         }
 
         // Create the assigned sound or particle prefab; its controller handles fitting and Pause.

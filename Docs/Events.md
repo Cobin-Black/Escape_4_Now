@@ -30,12 +30,26 @@ In Race each event has its own icon:
 | Star | Good Luck Day |
 
 Survival keeps which event it is secret, so its plates show only `+` (good), `!` (bad) or `?` (surprise).
-Moving the mouse over a tile lifts it and shows a label above it: the event's name in Race, or
-"Good event", "Bad event" or "Surprise event" in Survival. The **Show Event Tiles** option hides the plates
-and labels without removing the events. The plates are built in code (`EventTilePad`), so every computer
-in an online match draws them the same way from the same event data. Race names come from each prefab's
-label text. `EventTileChecks.Run` checks the plates, online copies, the option and the hover label, and
-saves pictures to `Logs/event-tiles-*.png`.
+Moving the map pointer over a tile lifts it and shows a label above it: the event's name in Race, or
+"Good event", "Bad event" or "Surprise event" in Survival. The pointer is the **Map Pointer / Point** action in
+Gameplay Input Bindings, and menus in front of the map block it. The **Show Event Tiles** option hides the plates
+and labels without removing the events.
+
+### Where to edit the look
+
+- **Assets/Settings/Event Tile Style.asset** (shared by Race and Survival): category colors and icon color,
+  Survival icons and hover names, plate size and thickness, glow and pulse, and the hover label.
+- **Each Race event prefab** in `Assets/Prefabs/Event Tiles/Resources/EventTiles`: **Icon**, **Style** and
+  sorting order under **Look**. The prefab's label text is the name shown on hover.
+- **Survival Event Settings** (`Assets/Settings/Survival/Event Settings.asset`): **Tile Style**.
+- **Escape 4 Now > Events > Set Up Event Tile Look** (`EventTileAuthoring.Apply`) creates the style asset if it
+  is missing and links it; icons already chosen on prefabs are kept.
+
+Scripts: `EventTilePad` (one tile), `EventTileLabel` (hover name), `EventTilePointer` (map pointer),
+`EventTileArt` (drawing), `EventTileMeshBuilder` (triangles), `EventTileStyle` (settings) and `EventTileIcon`.
+Every computer in an online match builds the tiles from the same event data, so they look the same.
+`EventTileChecks.Run` checks the plates, online copies, the option, the hover label and online Survival
+event bursts, and saves pictures to `Logs/event-tiles-*.png`.
 
 ## Positive
 

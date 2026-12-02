@@ -10,7 +10,14 @@ namespace Escape4Now.Map
     public sealed class EventTileMarker : MonoBehaviour
     {
         [SerializeField] private MapEventType eventType;
-        [SerializeField, Tooltip("The event's name. The tile shows it while the mouse is over it.")] private TextMesh label;
+        [SerializeField, Tooltip("The event's name. The tile shows it while the map pointer is over it.")] private TextMesh label;
+        [Header("Look")]
+        [SerializeField, Tooltip("Shared Race and Survival tile look (Assets/Settings/Event Tile Style). Its color follows the event's category.")]
+        private EventTileStyle style;
+        [SerializeField, Tooltip("Symbol drawn on this event's plate.")]
+        private EventTileIcon icon = EventTileIcon.Question;
+        [SerializeField, Tooltip("Drawing order of the plate. Lower draws under more of the map.")]
+        private int sortingOrder = -900;
         [SerializeField, Min(0.1f)] private float tileWidth = 1.2f;
         [SerializeField, Min(0.1f)] private float tileHeight = 0.6f;
 
@@ -20,6 +27,7 @@ namespace Escape4Now.Map
         private bool isVisible = true;
 
         public MapEventType EventType => eventType;
+        public EventTileIcon Icon => icon;
 
         //Shows the event tile in the game and while editing its reusable template.
         private void OnEnable()
@@ -65,20 +73,20 @@ namespace Escape4Now.Map
         }
 
         //Draws the shared event plate: colored by who the event affects, with this event's icon.
-        //In a match the event's name appears above the tile while the mouse is over it.
+        //In a match the event's name appears above the tile while the map pointer is over it.
         private void DrawMarker()
         {
             var size = new Vector2(Mathf.Max(0.1f, tileWidth), Mathf.Max(0.1f, tileHeight));
             MapEventCategory category = MapEventController.Category(eventType);
-            EventTileIcon icon = EventTileArt.IconFor(eventType);
+            EventTileStyle look = style != null ? style : EventTileStyle.Fallback;
             MeshRenderer renderer = GetComponent<MeshRenderer>();
             if (Application.isPlaying)
             {
                 EventTilePad pad = GetComponent<EventTilePad>();
                 if (pad == null) pad = gameObject.AddComponent<EventTilePad>();
-                pad.Setup(size, category, icon, label != null ? label.text : eventType.ToString(), -900);
+                pad.Setup(look, size, category, icon, label != null ? label.text : eventType.ToString(), sortingOrder);
                 renderer.enabled = isVisible;
-                //The name is shown by the plate on hover, so the old flat label stays hidden.
+                //The plate shows the name on hover, so the old flat label stays hidden.
                 if (label != null) label.gameObject.SetActive(false);
                 return;
             }
@@ -90,10 +98,10 @@ namespace Escape4Now.Map
             }
             if (markerMesh == null)
                 markerMesh = new Mesh { name = "Event plate", hideFlags = HideFlags.DontSave };
-            EventTileArt.Build(markerMesh, size, category, icon, .5f, false);
+            EventTileArt.Build(markerMesh, look, size, category, icon, .5f, false);
             GetComponent<MeshFilter>().sharedMesh = markerMesh;
             renderer.sharedMaterial = markerMaterial;
-            renderer.sortingOrder = -900;
+            renderer.sortingOrder = sortingOrder;
             renderer.enabled = isVisible;
 
             if (label == null) return;
@@ -102,7 +110,7 @@ namespace Escape4Now.Map
             if (labelRenderer != null && label.font != null)
             {
                 labelRenderer.sharedMaterial = label.font.material;
-                labelRenderer.sortingOrder = -899;
+                labelRenderer.sortingOrder = sortingOrder + 1;
                 labelRenderer.enabled = isVisible;
             }
         }

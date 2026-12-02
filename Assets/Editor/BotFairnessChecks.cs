@@ -55,13 +55,13 @@ public static class BotFairnessChecks
         if (definition.type == SurvivalPuzzleType.ButtonSequence)
             puzzle.Tick(puzzle.Sequence.Length * (definition.sequenceFlashSeconds + definition.sequenceGapSeconds) + .01f);
         var random = new System.Random(seed);
-        int mistakeStep = SurvivalBotPuzzlePlan.MistakeStep(puzzle, random), step = 0;
+        int mistakeStep = SurvivalBotPuzzleMistakes.MistakeStep(puzzle, random), step = 0;
         bool wrongMove = false;
         foreach (var action in SurvivalBotPuzzlePlan.Actions(puzzle))
         {
             if (step++ == mistakeStep)
             {
-                var mistake = SurvivalBotPuzzlePlan.Mistake(puzzle, random);
+                var mistake = SurvivalBotPuzzleMistakes.Mistake(puzzle, random);
                 wrongMove = mistake != null;
                 mistake?.Invoke();
                 break;

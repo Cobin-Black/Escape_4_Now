@@ -108,6 +108,7 @@ The host's seed plus serialized map/furniture configuration recreates the base m
 - `RelayTestView`: diagnostic UI bindings.
 - `OnlineRaceSession` / `OnlineRaceLobbyView`: shared online lobby, player settings, readiness, and transport setup.
 - `OnlineSurvivalMatch`: host-owned Survival turns, monster input, outcomes, puzzles, and outdoor effects.
+- `OnlineSurvivalFeedback`: sends the host's event bursts and the School Bell to guests, so they see and hear what the host does.
 - `OnlineArenaMatch`: shared arena input, map and event updates, with host acknowledgements for movement.
 - `OnlineArenaPresentation`: guest movement prediction, replay of inputs still in flight, small visual corrections, and bounded movement between updates for other players. The host supplies health, items, passing and results.
 - `OnlineKingOfTheHillMatch`: hill position, scores, respawns, pickups and item effects.

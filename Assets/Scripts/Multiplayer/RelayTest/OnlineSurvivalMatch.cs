@@ -28,6 +28,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
         private int RoomSlot(int survivor) => survivor >= 0 && MonsterSlot >= 0 && survivor >= MonsterSlot ? survivor + 1 : survivor;
         private SurvivalMap Map => (SurvivalMap)mode.GridMap;
         private SurvivalTaskController Tasks => mode.Tasks;
+        private readonly OnlineSurvivalFeedback feedback = new OnlineSurvivalFeedback();
         public override bool UsesTurnSystem => true;
         public override bool Started => local.MatchStarted;
         public override bool Finished => Started && (connectionError != null || mode.TryGetResult(local.Participants, out _));
@@ -77,6 +78,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
             public int[] skins;
             public bool rain;
             public SurvivalEnvironmentController.OnlineArea[] areas;
+            // Event bursts the host showed recently, so guests show them too.
+            public OnlineSurvivalFeedback.Cue[] cues;
             public Vector2Int[] pickups;
             public PuzzleSession.Progress puzzle;
         }
@@ -89,6 +92,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
             if (!local.StartOnlineSurvival(count, seed)) return false;
             if (mode.Monster != null) mode.Monster.OnlinePlayerControlled = MonsterSlot >= 0 && !mode.Monster.IsAIControlled;
             Tasks.OnlineHost = !seed.HasValue;
+            if (seed.HasValue) feedback.Join();
+            else feedback.Host(mode.Events.WorldFeedback, local.Participants);
             Tasks.IsLocalPuzzlePlayer = player =>
                 transport.LocalPlayerIndex != MonsterSlot && Array.IndexOf(local.Participants.ToArray(), player) == SurvivorIndex(transport.LocalPlayerIndex);
             Tasks.OnlineInteract = player =>
@@ -98,7 +103,12 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 Send("interact");
                 return true;
             };
-            Tasks.OnlineClose = () => Send("close");
+            // Bots run on the host, so a bot closes its own attempt there, as it opens one; people send a command.
+            Tasks.OnlineClose = () =>
+            {
+                if (Tasks.OnlineHost && Tasks.Actor != null && Tasks.Actor.IsBotControlled) Tasks.CloseOnlineAttempt();
+                else Send("close");
+            };
             return true;
         }
 
@@ -123,6 +133,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 completed = mode.CompletedPuzzles, notice = mode.Events.CurrentMessage, blackout = mode.Events.BlackoutTurns,
                 rain = mode.Events.RainActive, areas = mode.Events.Environment.CaptureOnlineAreas(),
                 pickups = mode.Events.Environment.CaptureOnlinePickups(),
+                cues = feedback.Capture(),
                 completedStations = Enumerable.Range(0, mode.Objectives.Tasks.Count).Where(i => mode.Objectives.Tasks[i].Completed).ToArray(),
                 actor = Array.IndexOf(local.Participants.ToArray(), Tasks.Actor), revision = Tasks.Revision,
                 station = Array.IndexOf(mode.Objectives.Tasks.ToArray(), Tasks.CurrentTask),
@@ -203,6 +214,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             mode.Events.ApplyNetworkDisplay(state.notice, state.blackout);
             mode.Events.ApplyOnlineRain(state.rain);
             mode.Events.Environment.ApplyOnlineAreas(state.areas, state.pickups);
+            feedback.Apply(state.cues, mode.Events.ShowOnlineBurst, local.Participants);
             bool localPuzzle = state.actor >= 0 && RoomSlot(state.actor) == transport.LocalPlayerIndex;
             if (localPuzzle && (state.station < 0 || state.station >= mode.Objectives.Tasks.Count)) return false;
             Tasks.ApplyOnlineAttempt(localPuzzle ? local.Participants[state.actor] : null, state.revision,
