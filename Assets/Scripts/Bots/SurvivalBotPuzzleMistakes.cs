@@ -10,7 +10,7 @@ namespace Escape4Now.Bots
     public static class SurvivalBotPuzzleMistakes
     {
         // When a bot will miss this attempt: the number of correct actions it makes first.
-        // Wires, batteries and button order can go wrong partway through; other tasks go wrong at the start.
+        // Wires, batteries and button order can go wrong partway through. Other tasks go wrong at the start.
         public static int MistakeStep(PuzzleSession puzzle, System.Random random)
         {
             switch (puzzle.Definition.type)
@@ -22,9 +22,9 @@ namespace Escape4Now.Bots
             }
         }
 
-        // A wrong move a person could make: a wrong pair, a wrong button or a wrong code. Each one fails the
-        // attempt through the puzzle's own rules. Number, switch and circuit tasks have no wrong move
-        // (people fail them only by running out of time), so they return null and the bot gives up instead.
+        // A wrong move a player could make: wrong pair, wrong button or wrong code. These fail the puzzle normally.
+        // Number, switch and circuit puzzles can't be failed by a move, only by time, so this returns null
+        // and the bot gives up instead.
         public static Action Mistake(PuzzleSession puzzle, System.Random random)
         {
             switch (puzzle.Definition.type)

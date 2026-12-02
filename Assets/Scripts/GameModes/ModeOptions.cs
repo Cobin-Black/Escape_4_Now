@@ -9,7 +9,7 @@ namespace Escape4Now.GameModes
     {
         private static object roomOwner;
         private static int roomDifficulty;
-        // The room's display options as bits (see DisplayBit). Only used while a room owns the rules.
+        // The room's display options stored as bits (see DisplayBit). Only used while in an online room.
         private static int roomDisplay;
         public const string RaceSolo = "E4N_Race_Solo";
         public const string RaceExitKey = "E4N_Race_ExitNeedsKey";
@@ -53,7 +53,7 @@ namespace Escape4Now.GameModes
         // Four supported flags: this mask excludes unrelated bits from room settings.
         public const int AllDisplayBits = 15;
 
-        // Apply the room choice in memory; do not replace this computer's saved local choices.
+        // Use the room's choice for now without overwriting this computer's saved choices.
         public static void SetRoomDisplay(object owner, int mask)
         {
             roomOwner = owner;

@@ -166,7 +166,7 @@ namespace Escape4Now.Arena
     if (Kit.Hit(back)) SetOpen(false);
 }
 
-        // The heading on a difficulty card, e.g. "35s ROUNDS" or "50 POINTS · 5s RESPAWN".
+        // The text at the top of a difficulty card, like "35s ROUNDS".
         public string CardHeading(int level)
         {
             if (match is HotPotatoController potato) return potato.RoundSecondsFor(level).ToString("0.#") + "s ROUNDS";

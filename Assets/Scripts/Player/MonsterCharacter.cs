@@ -961,7 +961,7 @@ namespace Escape4Now.Player
             isRolling = true;
             yield return new WaitForSecondsRealtime(0.6f);
 
-            // The die goes from 1 to Maximum Moves (set on this component in the scene).
+            // The die goes from 1 to Maximum Moves, which is set on this component in the scene.
             SetMovementFromRoll(Random.Range(1, maximumMoves + 1));
             isRolling = false;
 
@@ -1100,7 +1100,7 @@ namespace Escape4Now.Player
             return direction != Vector2Int.zero && IsFootprintWalkable(gridPosition + direction) ? direction : Vector2Int.zero;
         }
 
-        // Queue one action; its warning is shown before the shared ability runs.
+        // Queue one action. Its warning shows before the ability runs.
         private void PrepareAIAbility(int ability, Vector2Int direction)
         {
             aiWarning = ability;
@@ -1116,8 +1116,8 @@ namespace Escape4Now.Player
             {
                 var path = FindPathToCells(new List<Vector2Int> { aiPerception.LastKnownCell.Value });
                 if (path.Count > 0) return path;
-                // Already as close as it can get to a survivor it still sees: stay put (the turn ends)
-                // instead of wandering off. Only forget the spot once nobody is visible there.
+                // Already as close as it can get to a survivor it can see, so stay put and end the turn
+                // instead of walking away. Only forget the spot once nobody is there.
                 if (aiPerception.VisibleTarget != null) return path;
                 aiPerception.ForgetLocation();
             }
@@ -1199,7 +1199,7 @@ namespace Escape4Now.Player
             }
             aiPerception.Observe(map, gridPosition, players, monsterTurn, aiSettings);
             PlayerCharacter target = aiPerception.VisibleTarget;
-            // Seeing someone ends the current search; after losing them it starts a fresh one.
+            // Seeing someone stops the search. After losing them it starts a new one.
             if (target != null) { aiSearchedSpots.Clear(); aiPatrolCell = null; }
             bool lured = FollowingCarAlarm(out Vector2Int car);
             if (!lured && target != null)

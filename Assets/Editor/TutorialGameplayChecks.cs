@@ -66,7 +66,7 @@ public static class TutorialGameplayChecks
         {
             if (EditorApplication.timeSinceStartup > deadline) throw new Exception("Tutorial checks timed out.");
             Scene scene = SceneManager.GetActiveScene();
-            // Finishing opens the scene set in the tutorial's Inspector (Race lobby or main menu).
+            // Finishing opens whatever scene is set in the tutorial's Inspector.
             if (expectedSection == 6 && !string.IsNullOrEmpty(afterTutorial) && scene.name == afterTutorial)
             {
                 var session = Object.FindFirstObjectByType<LocalMultiplayerSession>();

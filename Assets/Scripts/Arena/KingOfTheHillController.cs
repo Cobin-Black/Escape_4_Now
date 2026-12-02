@@ -40,11 +40,11 @@ namespace Escape4Now.Arena
         
         // The Options page shows these same values, so what players pick is what they get.
         public int ScoreToWinFor(int level) => ModeOptions.PickForDifficulty(level, easyScoreToWin, scoreToWin, hardScoreToWin);
-        // Respawn wait for a difficulty level (0 Easy, 1 Normal, 2 Hard).
+        // Respawn wait for a difficulty. 0 = Easy, 1 = Normal, 2 = Hard.
         public float RespawnSecondsFor(int level) => ModeOptions.PickForDifficulty(level, easyRespawnSeconds, respawnDuration, hardRespawnSeconds);
-        // How long the hill stays in one place; the Options page rules quote it.
+        // How long the hill stays in one spot. The Options page shows this too.
         public float HillSeconds => hillDuration;
-        // Points to win for the difficulty being played (the room's choice online).
+        // Points to win for the current difficulty. Online this is the host's pick.
         public int ScoreToWin => ScoreToWinFor(ModeOptions.GetDifficulty());
 
         public override string Objective => objective;
@@ -230,7 +230,7 @@ namespace Escape4Now.Arena
 
                     Debug.Log(participant.name + " Score: " + scores[participant]);
 
-                    // Use the difficulty's target (the same number the HUD shows), not the raw Inspector value.
+                    // Use the difficulty's target, the same number the HUD shows, not the Inspector value.
                     if (scores[participant] >= ScoreToWin)
                     {
                         EndMatch(participant.name + " wins King of the Hill!", participant);

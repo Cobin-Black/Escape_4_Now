@@ -44,7 +44,7 @@ namespace Escape4Now.Arena
         private bool knowsHill;
         private float hillNoticeAt;
         private readonly Dictionary<FreeForAllItem, float> itemNoticeAt = new Dictionary<FreeForAllItem, float>();
-        // True while Lights Out is on; bots then see less, like the players do.
+        // True during Lights Out. Bots see less then, same as players.
         private bool Dark => player.Match.Events != null && player.Match.Events.BlackoutActive;
 
         // Use the mode controller's Inspector settings for both local and online-host bots.
@@ -210,7 +210,7 @@ namespace Escape4Now.Arena
 
             if (player.Match is KingOfTheHillController hill && hill.ActiveHill != null)
             {
-                // A moved hill is noticed after a short delay; until then the bot keeps heading for the old spot.
+                // Bots notice the hill moved after a short delay. Until then they keep going to the old spot.
                 Vector2 actualCenter = hill.ActiveHill.Center;
                 if (!knowsHill) { knownHillCenter = pendingHillCenter = actualCenter; knowsHill = true; }
                 else if (actualCenter != pendingHillCenter)
@@ -875,7 +875,7 @@ namespace Escape4Now.Arena
             Vector2Int start = Vector2Int.RoundToInt(player.Position);
 
             Vector2 bestPosition = player.Position;
-            // Scores can be negative (travel cost, dead-end penalty), so start below any score.
+            // Scores can go negative because of travel cost and dead ends, so start really low.
             // Otherwise a cornered bot would pick nothing and stand still.
             float bestDistance = float.NegativeInfinity;
 

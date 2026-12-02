@@ -21,7 +21,7 @@ These are the defaults. Every value is editable in the Inspector, under **Diffic
 The local and online Options cards read these values from the gameplay controllers, so the cards always show
 what the match uses. They do not maintain a second set of rules. `ModeOptionsChecks.Run` (local) and
 `OnlineDifficultyChecks.Run` (online host and guest) check every mode at Easy, Normal and Hard.
-Difficulty here adjusts time, score targets and respawn time; it does not add hidden bot speed or damage bonuses.
+Difficulty only changes time, score targets and respawn time. It doesn't make bots faster or stronger.
 
 Lobby updates and match snapshots include the selected difficulty. Ready requests carry the settings revision,
 so a delayed Ready request cannot approve an older choice. Same-room rematches keep the host's selection.
@@ -39,8 +39,8 @@ King of the Hill and Hot Potato have no display options.
 Shown event tiles, items and the key are information, so they are treated like difficulty: in an online
 room the host picks them for everyone (a change clears Ready), and guests can see but not change them.
 A guest's own choices come back after leaving the room. Bots get the same information: with the key shown,
-Race bots go for it; with items shown, they skip empty lockers; with event tiles shown, Race and Survival
-bots route around harmful events. On one computer they are saved for that computer. They apply when the match starts.
+Race bots go for it. With items shown, they skip empty lockers. With event tiles shown, Race and Survival
+bots go around bad events. On one computer they are saved for that computer. They apply when the match starts.
 
 ## Checks
 
@@ -48,5 +48,5 @@ Run `OnlineDifficultyChecks.Run` to check all four pages, host and guest permiss
 snapshot settings, local preference isolation, and each player's own display options.
 Run `ModeOptionsChecks.Run` to check every difficulty option in the four local modes and the display options in Race and Survival,
 including that King of the Hill ends at the score shown on the page. `OnlineLobbyChecks.ModeScreens` also checks difficulty
-preservation through the existing same-room rematch flow. These checks simulate connections; a teammate
-test over Relay is still useful before release.
+preservation through the existing same-room rematch flow. These checks fake the connection, so testing
+over Relay with teammates is still a good idea before release.

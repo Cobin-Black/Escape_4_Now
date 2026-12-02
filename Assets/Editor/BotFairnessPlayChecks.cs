@@ -1,4 +1,4 @@
-// Play Mode checks that bots in every mode act like people: paced turns, shared controls rules, fair passes, tasks and monster sight.
+// Play Mode checks that bots in every mode play like people do.
 
 using System;
 using System.Collections;
@@ -72,7 +72,7 @@ public static class BotFairnessPlayChecks
             : "BOT FAIRNESS PLAY PASSED: local and online-host arena movement, pause, pass reactions, guest authority, Race turns, Survival task pacing/timeouts/missed tasks, monster sight/memory and warning replication.");
         Finish(0);
     }
-    // Put the editor back as it was and close Unity with the result (0 passed, 1 failed).
+    // Put the editor back as it was and close Unity with the result. 0 = passed, 1 = failed.
     private static void Finish(int code)
     {
         SessionState.SetBool(Running, false);
@@ -93,7 +93,8 @@ public static class BotFairnessPlayChecks
         yield return CheckSurvival(true);
         yield return CheckMonster();
     }
-    // Arena bots move, respect pause and controls, and pass the potato fairly. role: 0 local, 1 online host, 2 online guest.
+    // Arena bots move, stop on pause and pass the potato fairly.
+    // role: 0 = local, 1 = online host, 2 = online guest.
     private static IEnumerator CheckArena(string scene, int role)
     {
         yield return SceneManager.LoadSceneAsync(scene);
@@ -190,7 +191,7 @@ public static class BotFairnessPlayChecks
         Require(local.Mode.Turns.CurrentPlayerIndex != turn || LocalMultiplayerSession.MatchHasEnded, "Race bot finishes its turn");
         Debug.Log("BOT RACE TURN PASSED: online=" + online);
     }
-    // A Survival bot misses a task like a person (task stays open, turn ends), then another bot completes one at a human pace.
+    // A Survival bot misses a task and its turn ends. Then the next bot finishes the task at a normal pace.
     private static IEnumerator CheckSurvival(bool online)
     {
         yield return SceneManager.LoadSceneAsync(online ? "OnlineSurvival" : "SurvivalMode");

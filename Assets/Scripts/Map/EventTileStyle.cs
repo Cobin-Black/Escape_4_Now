@@ -1,5 +1,5 @@
 // Editable look of the Race and Survival event tiles: colors, names, sizes, glow and the hover label.
-// One shared asset (Assets/Settings/Event Tile Style.asset) is used by both modes, so they always match.
+// Both modes use the same asset, Assets/Settings/Event Tile Style.asset, so they always match.
 
 using UnityEngine;
 
@@ -46,7 +46,7 @@ namespace Escape4Now.Map
         [Range(0f, 1f), Tooltip("Extra glow strength at the brightest point of the pulse.")] public float glowPulse = .3f;
         [Tooltip("How far the glow reaches past the plate, from its smallest to its largest.")]
         public Vector2 glowReach = new Vector2(1.06f, 1.22f);
-        [Min(0f), Tooltip("Pulses per second times 2π. 0 stops the pulse.")]
+        [Min(0f), Tooltip("How fast the glow pulses. 0 turns the pulse off.")]
         public float pulseSpeed = 2.4f;
 
         [Header("Hover label")]

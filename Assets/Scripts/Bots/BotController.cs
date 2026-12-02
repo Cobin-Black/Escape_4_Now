@@ -373,7 +373,7 @@ namespace Escape4Now.Bots
                 || storage.HasBeenSearched || !storage.CanInteract)
                     continue;
 
-                // A shown key goes first; with items shown, lockers that are visibly empty are skipped.
+                // If the key is shown, go for it first. If items are shown, skip empty lockers.
                 if (keyShown && storage.ContainsKey && FindAdjacentDestination(storage.GridPosition).x >= 0)
                     return storage;
                 if (itemsShown && !storage.HasItem)

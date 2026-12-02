@@ -1,6 +1,6 @@
-// Lets online guests see and hear the same Survival event bursts as the host: an event going off, an Energy
-// Drink, stepping through mud or sprinklers, the School Bell. The host numbers each burst and sends the latest ones with its
-// updates; each guest plays the ones it has not played yet. The bursts are only effects and never change play.
+// Lets online guests see and hear the same Survival event effects as the host, like an event going off,
+// an Energy Drink, mud, sprinklers or the School Bell. The host numbers each one and sends the newest ones.
+// Guests play any they haven't played yet. These are just effects and don't change the game.
 
 using System;
 using System.Collections.Generic;
@@ -9,7 +9,7 @@ using Escape4Now.Player;
 
 namespace Escape4Now.Multiplayer.RelayTesting
 {
-    // One per online Survival match. The host uses Host and Capture; guests use Join and Apply.
+    // One per online Survival match. The host uses Host and Capture. Guests use Join and Apply.
     public sealed class OnlineSurvivalFeedback
     {
         // One burst: its number, the event type and which player it happened to.

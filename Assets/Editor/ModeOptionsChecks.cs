@@ -43,7 +43,7 @@ public static class ModeOptionsChecks
         };
     }
 
-    // Run in a separate editor with -executeMethod ModeOptionsChecks.Run. This computer's saved choices are restored afterwards.
+    // Run with -executeMethod ModeOptionsChecks.Run. Your saved choices get put back after.
     public static void Run()
     {
         foreach (string key in SavedKeys)
@@ -80,7 +80,7 @@ public static class ModeOptionsChecks
         Finish(0);
     }
 
-    // Restore this computer's saved choices and close Unity with the result (0 passed, 1 failed).
+    // Restore this computer's saved choices and close Unity with the result. 0 = passed, 1 = failed.
     private static void Finish(int code)
     {
         foreach (string key in SavedKeys)
@@ -154,8 +154,8 @@ public static class ModeOptionsChecks
             Require(events == null || events.EventLocationsVisible == on, scene + " event markers follow the Options page");
             Require(LocalMultiplayerSession.ShowItemObstacles == !on, scene + " item obstacles follow the Options page");
             Require(LocalMultiplayerSession.ShowKeyLocation == on, scene + " key location follows the Options page");
-            // Bots get the same reveals people see: a shown key is searched first, and with items shown
-            // (and the key hidden) a bot never picks a visibly empty locker.
+            // Bots get the same reveals people see. If the key is shown they go for it first.
+            // If items are shown they skip lockers that are clearly empty.
             // Items, including the key, are placed a few frames after the match starts.
             var spawner = Object.FindFirstObjectByType<Escape4Now.Items.ItemSpawner>();
             float itemsDeadline = Time.realtimeSinceStartup + 5;
@@ -230,5 +230,5 @@ public static class ModeOptionsChecks
     }
 }
 
-// An empty object that runs the check coroutines during Play Mode; other checks reuse it.
+// Empty object that runs the check coroutines in Play Mode. Other checks use it too.
 public sealed class ModeOptionsCheckRunner : MonoBehaviour { }

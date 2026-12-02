@@ -40,7 +40,7 @@ namespace Escape4Now.Arena
         public float RemainingSeconds { get; private set; }
         // The Options page shows these same values, so what players pick is what they get.
         public float RoundSecondsFor(int level) => ModeOptions.PickForDifficulty(level, easyRoundSeconds, roundSeconds, hardRoundSeconds);
-        // Round length for the difficulty being played (the room's choice online).
+        // Round length for the current difficulty. Online this is the host's pick.
         public float RoundSeconds => RoundSecondsFor(ModeOptions.GetDifficulty());
 
 

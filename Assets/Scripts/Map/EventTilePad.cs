@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace Escape4Now.Map
 {
-    // Race adds it to each event prefab at runtime; Survival adds it as a child of each event marker.
+    // Race adds this to each event prefab when the match runs. Survival adds it under each event marker.
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public sealed class EventTilePad : MonoBehaviour
     {

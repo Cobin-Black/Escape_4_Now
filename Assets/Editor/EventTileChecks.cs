@@ -77,7 +77,7 @@ public static class EventTileChecks
         Finish(0);
     }
 
-    // Restore the saved choice and input settings, then close Unity with the result (0 passed, 1 failed).
+    // Restore the saved choice and input settings, then close Unity with the result. 0 = passed, 1 = failed.
     private static void Finish(int code)
     {
         int saved = SessionState.GetInt("EventTileChecks.Saved", -1);
@@ -220,7 +220,7 @@ public static class EventTileChecks
         Require(cues.Count == 2 && cues[0].type == (int)SurvivalEventType.Mud && cues[0].player == 1 && cues[1].id > cues[0].id,
             "The host records its event bursts for guests");
 
-        // A guest's first update is only a starting point; after that each new burst plays once.
+        // The guest's first update is just a starting point. After that each new burst plays once.
         int played = 0;
         Action<SurvivalEventType, Escape4Now.Player.PlayerCharacter> count = (type, player) => played++;
         effects.Emitted += count;
@@ -243,7 +243,7 @@ public static class EventTileChecks
         finally { effects.Emitted -= count; }
     }
 
-    // Moving the mouse over a tile shows its name; moving away or hiding the tiles removes it.
+    // Hovering a tile shows its name. Moving away or hiding the tiles removes it.
     private static IEnumerator CheckHover(EventTilePad pad, string scene)
     {
         Mouse mouse = Mouse.current ?? InputSystem.AddDevice<Mouse>();

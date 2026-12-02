@@ -30,7 +30,7 @@ namespace Escape4Now.Arena
         [SerializeField]
         private InputActionReference pause;
         [Header("Bot Decisions")]
-        // Spawned bots receive these settings; human participants keep their existing controls.
+        // Bots get these settings. Human players keep their own controls.
         [SerializeField] private ArenaBotSettings botSettings = new ArenaBotSettings();
         [Header("Player Identity")]
         [SerializeField]

@@ -35,11 +35,11 @@ namespace Escape4Now.Multiplayer.RelayTesting
         private int selectedDifficulty;
         private int optionsRevision;
         private bool optionsReceived;
-        // The difficulty this computer had chosen before using another host's rules (-1 while hosting or not in a room).
+        // This computer's difficulty from before joining someone's room. -1 when hosting or not in a room.
         // If that room drops, the guest's own choice comes back instead of the old host's.
         private int ownDifficulty = -1;
-        // The room's display options (event tiles, items, key, task names) as bits, chosen by the host like
-        // difficulty so every player in the room gets the same information. ownDisplay works like ownDifficulty.
+        // The room's display options stored as bits. The host picks these like difficulty, so everyone
+        // sees the same things. ownDisplay works like ownDifficulty.
         private int selectedDisplay;
         private int ownDisplay = -1;
         // The room's display options as bits (see ModeOptions.DisplayBit).
@@ -195,7 +195,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             public bool request, ready, profile, fillWithBots;
             // Ready requests include the rules revision they were made for.
             public bool hasOptions;
-            // Display packs the four reveal choices; revision identifies the rules players marked Ready for.
+            // display holds the four reveal choices. revision is which rules players pressed Ready for.
             public int difficulty, optionsRevision, display;
             public string name;
             public int skin, monsterSlot = -1;
@@ -753,7 +753,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             Ready = FillWithBots = profilePending = false;
             optionsReceived = false;
             optionsRevision = 0;
-            // A guest goes back to the difficulty it had before joining; a host keeps its own choice.
+            // A guest goes back to its difficulty from before joining. A host keeps its own.
             if (ownDifficulty >= 0) selectedDifficulty = ownDifficulty;
             ownDifficulty = -1;
             // A dropped room restores the guest's own display help, rather than keeping the old host's.

@@ -1,4 +1,4 @@
-// Play Mode checks that online rooms use the host's Options for everyone, at every difficulty, without changing guests' saved choices.
+// Play Mode checks that everyone in an online room uses the host's Options, at every difficulty.
 
 using System;
 using System.Collections;
@@ -72,7 +72,7 @@ public static class OnlineDifficultyChecks
         Debug.Log("ONLINE DIFFICULTY PASSED: four mode option pages at Easy, Normal and Hard on host and guest, host authority, guest settings, Ready reset, snapshot rules, rematch carry, local preference isolation and the host's display options for everyone.");
         Finish(0);
     }
-    // Restore this computer's saved choices and close Unity with the result (0 passed, 1 failed).
+    // Restore this computer's saved choices and close Unity with the result. 0 = passed, 1 = failed.
     private static void Finish(int code)
     {
         if (SessionState.GetBool("OnlineDifficulty.HadPreference", false))
@@ -86,7 +86,7 @@ public static class OnlineDifficultyChecks
         PlayerPrefs.Save();
         SessionState.SetBool(Running, false); EditorApplication.update -= Watchdog; Time.timeScale = 1; EditorApplication.Exit(code);
     }
-    // Each online mode at each level: the host picks it, plays by it, and a guest with other saved choices plays by it too.
+    // Each online mode at each level. The host picks it and both the host and the guest play by it.
     private static IEnumerator Check()
     {
         foreach (string scene in new[] { "OnlineRace", "OnlineSurvival", "OnlineFreeForAll", "OnlineHotPotato" })
@@ -267,7 +267,7 @@ public static class OnlineDifficultyChecks
         var arena = Object.FindFirstObjectByType<ArenaMatch>();
         if (arena != null)
         {
-            // King of the Hill and Hot Potato have no display options; the Race/Survival choice must not leak in.
+            // King of the Hill and Hot Potato have no display options, so the Race/Survival ones should not carry over.
             Require(!arena.Events.EventLocationsVisible, who + " arena keeps event tiles hidden (no display options)");
             return;
         }

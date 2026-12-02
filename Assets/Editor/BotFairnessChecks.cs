@@ -1,4 +1,4 @@
-// Editor checks that bots solve every puzzle legally, miss tasks fairly, respect timeouts and can reach arena spaces.
+// Checks that bots solve puzzles the right way, miss tasks fairly, respect time limits and can get around the arenas.
 
 using System;
 using Escape4Now.Bots;
@@ -7,7 +7,7 @@ using Escape4Now.Arena;
 using UnityEditor;
 using UnityEngine;
 
-// Regression checks use real puzzle rules; they never change a normal match.
+// These checks use the real puzzle rules and never change a normal match.
 public static class BotFairnessChecks
 {
     // Check generated puzzle solutions and confirm that bot actions cannot solve an expired attempt.

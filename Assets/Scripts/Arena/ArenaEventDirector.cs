@@ -18,7 +18,7 @@ namespace Escape4Now.Arena
         // King of the Hill and Hot Potato have no display options, so this stays on the Inspector value.
         public bool EventLocationsVisible => eventLocationsVisible;
 
-        // Show or hide where events will happen. Arenas keep this off; it is not an Options choice there.
+        // Shows or hides where events will happen. Arenas keep this off since it isn't an option there.
         public void SetEventLocationsVisible(bool visible) => eventLocationsVisible = visible;
         private readonly List<ArenaEventEntry> selected = new List<ArenaEventEntry>();
         private readonly List<ArenaEventState> active = new List<ArenaEventState>();

@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Escape4Now.Map
 {
-    // Shared by all event tiles; each drawing clears it, adds shapes, then copies them into a mesh.
+    // All event tiles share this. Each drawing clears it, adds shapes, then copies them into a mesh.
     internal sealed class EventTileMeshBuilder
     {
         private readonly List<Vector3> vertices = new List<Vector3>();
@@ -69,7 +69,7 @@ namespace Escape4Now.Map
         public void Rect(Vector2 min, Vector2 max, Color color)
             => Quad(min, new Vector2(max.x, min.y), max, new Vector2(min.x, max.y), color);
 
-        // A flat diamond the shape of a map tile; hw and hh are half its width and height.
+        // A flat diamond shaped like a map tile. hw and hh are half the width and height.
         public void Diamond(Vector2 center, float hw, float hh, Color color)
             => Quad(center + new Vector2(0, hh), center + new Vector2(hw, 0), center + new Vector2(0, -hh), center + new Vector2(-hw, 0), color);
 
@@ -95,7 +95,7 @@ namespace Escape4Now.Map
             }
         }
 
-        // A filled shape from a center point to each point around its edge (used for the star).
+        // A filled shape from the center out to each point on the edge. Used for the star.
         public void Fan(Vector2 center, IList<Vector2> ring, Color color)
         {
             for (int i = 0; i < ring.Count; i++) Tri(center, ring[i], ring[(i + 1) % ring.Count], color);
@@ -146,7 +146,7 @@ namespace Escape4Now.Map
             }
         }
 
-        // A rectangle with rounded corners; corner is the corner radius.
+        // A rectangle with rounded corners. corner is how round they are.
         public void RoundedRect(Vector2 center, float halfWidth, float halfHeight, float corner, Color color)
         {
             corner = Mathf.Clamp(corner, 0, Mathf.Min(halfWidth, halfHeight));
@@ -158,7 +158,7 @@ namespace Escape4Now.Map
                 QuarterCircle(center + new Vector2(sign.x * (halfWidth - corner), sign.y * (halfHeight - corner)), corner, sign, color);
         }
 
-        // One rounded corner; sign says which corner (-1 or 1 on each axis).
+        // One rounded corner. sign picks which corner, -1 or 1 on each axis.
         private void QuarterCircle(Vector2 center, float radius, Vector2 sign, Color color)
         {
             const int segments = 5;

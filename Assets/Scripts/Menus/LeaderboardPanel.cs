@@ -5,8 +5,8 @@ using static Escape4Now.Menus.ArcadeMenuKit;
 
 namespace Escape4Now.Menus
 {
-    //The main menu's leaderboard: one tab per mode. Local and online games are shown apart, each with its own
-    //wins, losses and win rate, so online games never mix into the local numbers. Race and Monster tabs add the fastest time.
+    //The main menu leaderboard with one tab per mode. Local and online games have their own
+    //wins, losses and win rate. Race and Monster tabs also show the fastest time.
     public sealed class LeaderboardPanel
     {
         private const int Rows = 10;
@@ -14,7 +14,7 @@ namespace Escape4Now.Menus
         private static readonly string[] Boards = { AccountStats.Race, AccountStats.FreeForAll, AccountStats.HotPotato, AccountStats.MonsterRole, AccountStats.Survivor };
         private static readonly string[] Tabs = { "RACE", AccountStats.ModeName(AccountStats.FreeForAll), "HOT POTATO", "AS MONSTER", "AS SURVIVOR" };
         //Columns from the left of the panel: #, PLAYER, LOCAL W / L / WIN %, ONLINE W / L / WIN %, FASTEST.
-        //The rank and name read left to right; every number is centered under its heading.
+        //Rank and name go left to right. Every number is centered under its heading.
         private static readonly float[] ColumnX = { 6f, 40f, 260f, 304f, 350f, 424f, 468f, 514f, 581f };
         private static readonly float[] ColumnWidth = { 28f, 210f, 44f, 44f, 56f, 44f, 44f, 56f, 70f };
         private const int NameColumn = 1;

@@ -236,14 +236,14 @@ namespace Escape4Now.Bots
             {
                 while (CanSolve(puzzle) && puzzle.Definition.type == SurvivalPuzzleType.ButtonSequence && !puzzle.SequenceReady)
                     yield return null;
-                // Code entry takes time per digit; other puzzles wait between individual actions.
+                // Codes take time per digit. Other puzzles wait between each action.
                 float delay = puzzle.Definition.type == SurvivalPuzzleType.EnterCode
                     ? timing.codeDigitSeconds * puzzle.Code.Length : timing.puzzleActionSeconds;
                 yield return new WaitForSeconds(Mathf.Max(.05f, delay));
                 if (!CanSolve(puzzle)) break;
                 if (step++ == mistakeStep)
                 {
-                    // A wrong move fails the attempt by the puzzle's own rules; without one the bot gives up.
+                    // A wrong move fails the puzzle normally. If there is no wrong move, the bot gives up.
                     SurvivalBotPuzzleMistakes.Mistake(puzzle, MistakeRandom)?.Invoke();
                     // Leave the result on screen briefly, as a person would see it, before closing.
                     yield return new WaitForSeconds(Mathf.Max(.05f, timing.puzzleActionSeconds));

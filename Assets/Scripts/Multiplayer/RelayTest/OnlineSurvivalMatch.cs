@@ -63,7 +63,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             public int monsterRoll, monsterMoves;
             public bool hasOptions;
             public int difficulty, display;
-            // Guests display the warning chosen by the host; they never choose an AI attack themselves.
+            // Guests show the warning the host picked. They never pick an AI attack themselves.
             public int monsterWarning;
             public Vector2Int monsterChargeDirection;
             public int monsterSlot = -1, chargeCooldown, roarCooldown, stompCooldown;
@@ -103,7 +103,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 Send("interact");
                 return true;
             };
-            // Bots run on the host, so a bot closes its own attempt there, as it opens one; people send a command.
+            // Bots run on the host, so the host closes a bot's puzzle directly. Players send a command instead.
             Tasks.OnlineClose = () =>
             {
                 if (Tasks.OnlineHost && Tasks.Actor != null && Tasks.Actor.IsBotControlled) Tasks.CloseOnlineAttempt();

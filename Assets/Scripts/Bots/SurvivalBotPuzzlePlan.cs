@@ -51,7 +51,7 @@ namespace Escape4Now.Bots
                 case SurvivalPuzzleType.PowerSwitches:
                     int count = puzzle.Switches.Length;
                     // In this ring each switch changes itself and its next neighbor.
-                    // Trying either first switch determines every other switch; no exhaustive combinations needed.
+                    // Picking the first switch decides all the others, so there's no need to try every combination.
                     for (int first = 0; first <= 1; first++)
                     {
                         var flips = new bool[count];
@@ -85,7 +85,7 @@ namespace Escape4Now.Bots
             }
         }
 
-        // Search connected routes instead of all 4^(board size) whole-board rotations.
+        // Only search connected routes instead of trying every rotation of the whole board.
         private static IEnumerable<int> CircuitRotations(PuzzleSession puzzle)
         {
             int[] turns = new int[puzzle.Ports.Length];

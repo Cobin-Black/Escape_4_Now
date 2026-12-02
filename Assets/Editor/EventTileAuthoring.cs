@@ -1,4 +1,4 @@
-// Editor tool that creates the shared Event Tile Style asset and links it to the Race event prefabs and Survival settings.
+// Creates the Event Tile Style asset and hooks it up to the Race event prefabs and Survival settings.
 
 using System;
 using System.Collections.Generic;
@@ -15,7 +15,7 @@ public static class EventTileAuthoring
     private const string RaceEvents = "Assets/Prefabs/Event Tiles/Resources/EventTiles";
     private const string SurvivalSettings = "Assets/Settings/Survival/Event Settings.asset";
 
-    // Starting icons only; change them on each event prefab afterwards.
+    // Starting icons only. You can change them on each event prefab after.
     private static readonly Dictionary<MapEventType, EventTileIcon> StartingIcons = new Dictionary<MapEventType, EventTileIcon>
     {
         { MapEventType.Warp, EventTileIcon.Ring }, { MapEventType.RandomEvent, EventTileIcon.Question },

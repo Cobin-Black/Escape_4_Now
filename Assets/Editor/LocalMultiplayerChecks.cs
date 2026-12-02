@@ -212,8 +212,8 @@ public static class LocalMultiplayerChecks
                 && map.IsWalkable(locker.GridPosition + new Vector2Int(dx, dy)),
                 "Locker backs face a wall and doors face open hallway floor");
             bool visibleFront = locker.Facing == ObstacleFacing.South || locker.Facing == ObstacleFacing.West;
-            // The box itself is 12 vertices. An empty locker's open door sticks out past the box and is drawn
-            // from every side (5 panels, 20 vertices); the closed door, vents and handle only on a visible front.
+            // The box is 12 vertices. An empty locker's open door sticks out, so it shows from every side (20 vertices).
+            // The closed door, vents and handle only show on a front that faces the camera.
             int vertices = locker.GetComponent<MeshFilter>().sharedMesh.vertexCount;
             bool empty = !locker.GetComponent<Escape4Now.Obstacles.ObstacleStorage>().HasItem;
             const int box = 12, openDoor = 20;

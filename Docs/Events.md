@@ -42,8 +42,8 @@ and labels without removing the events.
 - **Each Race event prefab** in `Assets/Prefabs/Event Tiles/Resources/EventTiles`: **Icon**, **Style** and
   sorting order under **Look**. The prefab's label text is the name shown on hover.
 - **Survival Event Settings** (`Assets/Settings/Survival/Event Settings.asset`): **Tile Style**.
-- **Escape 4 Now > Events > Set Up Event Tile Look** (`EventTileAuthoring.Apply`) creates the style asset if it
-  is missing and links it; icons already chosen on prefabs are kept.
+- **Escape 4 Now > Events > Set Up Event Tile Look** (`EventTileAuthoring.Apply`) creates the style asset if it's
+  missing and links it. Icons already picked on prefabs are kept.
 
 Scripts: `EventTilePad` (one tile), `EventTileLabel` (hover name), `EventTilePointer` (map pointer),
 `EventTileArt` (drawing), `EventTileMeshBuilder` (triangles), `EventTileStyle` (settings) and `EventTileIcon`.

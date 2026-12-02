@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace Escape4Now.Bots
 {
-    // Inspector settings for AI awareness and warnings; human monster controls do not use these.
+    // Inspector settings for what the AI monster sees and its warnings. A player-controlled monster doesn't use these.
     [Serializable]
     public sealed class MonsterBotSettings
     {

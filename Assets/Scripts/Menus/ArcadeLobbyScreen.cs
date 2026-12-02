@@ -260,7 +260,7 @@ private void DrawOptions(Rect r)
     Label(new Rect(r.x + 28f, r.y + 116f, 800f, 26f), "Pick how tough the match is. Normal keeps the standard rules.", Text(MonoFont, 14, TextAnchor.MiddleLeft), OffText);
 
     if (timer == null) timer = FindFirstObjectByType<Escape4Now.TurnSystem.GameTimer>(FindObjectsInactive.Include);
-    // Ask the timer for each level's time, the same values the match uses (set on the scene's Game Timer).
+    // Get each level's time from the timer so it matches the game. Set on the scene's Game Timer.
     string[] names = { "EASY", "NORMAL", "HARD" };
     string[] times = new string[3];
     for (int n = 0; n < 3; n++) times[n] = Clock(timer != null ? timer.LimitForDifficulty(n) : 300f);
@@ -284,7 +284,7 @@ private void DrawOptions(Rect r)
         if (Hit(card)) ModeOptions.SetDifficulty(i);
     }
 
-    // Rules on the left, this computer's display options on the right (they used to be in the pause menu).
+    // Rules on the left, display options on the right. These used to be in the pause menu.
     float rulesWidth = (r.width - 56f) * .6f;
     Rect rules = new Rect(r.x + 28f, r.y + 350f, rulesWidth, 100f);
     Rect display = new Rect(rules.xMax + 20f, rules.y, r.width - 56f - rulesWidth - 20f, 100f);

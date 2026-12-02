@@ -1,4 +1,4 @@
-// Finds where this computer's map pointer is, using the project's Map Pointer action (Gameplay Input Bindings).
+// Finds where the mouse is on the map using the Map Pointer action in Gameplay Input Bindings.
 // It is read once per frame for all event tiles and ignored while the pointer is over menus.
 
 using Escape4Now.Multiplayer;
@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace Escape4Now.Map
 {
-    // Used by every EventTilePad; the pointer is only read once a frame however many tiles there are.
+    // Every EventTilePad uses this. The pointer is only read once a frame no matter how many tiles there are.
     public static class EventTilePointer
     {
         private static int checkedFrame = -1;

@@ -1,5 +1,5 @@
-// Draws the event plate, its icon and the hover label as colored triangles, so they stay sharp at any size.
-// Every color and size comes from the EventTileStyle asset; only the icon shapes themselves live here.
+// Draws the event plate, its icon and the hover label out of colored triangles so they stay sharp.
+// Colors and sizes come from the EventTileStyle asset. Only the icon shapes are in here.
 
 using UnityEngine;
 
@@ -17,7 +17,7 @@ namespace Escape4Now.Map
             return shader == null ? null : new Material(shader) { hideFlags = HideFlags.DontSave };
         }
 
-        // pulse runs from 0 to 1 and grows the glow; lifted raises the plate while the pointer is over it.
+        // pulse goes from 0 to 1 and makes the glow bigger. lifted raises the plate when it's hovered.
         public static void Build(Mesh mesh, EventTileStyle style, Vector2 tile, MapEventCategory category, EventTileIcon icon, float pulse, bool lifted)
         {
             EventTileMeshBuilder b = Shared;

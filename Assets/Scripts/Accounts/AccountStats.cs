@@ -59,7 +59,7 @@ namespace Escape4Now.Accounts
         public float Fastest;
         public int OnlineWins;
         public int OnlineLosses;
-        //Wins and Losses are every game; the leaderboard shows local and online separately.
+        //Wins and Losses count every game. The leaderboard shows local and online apart.
         public int LocalWins => Mathf.Max(0, Wins - OnlineWins);
         public int LocalLosses => Mathf.Max(0, Losses - OnlineLosses);
     }
@@ -140,8 +140,8 @@ namespace Escape4Now.Accounts
             if (stat.Won && stat.Seconds > 0f && (fastest <= 0f || stat.Seconds < fastest)) fastest = stat.Seconds;
 
             List<MatchRecord> history = Read<List<MatchRecord>>(saved, HistoryKey) ?? new List<MatchRecord>();
-            //Wins and losses stay totals of every game, and the online part is kept beside them so the
-            //leaderboard can show local (total minus online) and online separately.
+            //Wins and losses count every game. Online is saved on its own too, so the
+            //leaderboard can work out local games (total minus online).
             //Accounts saved before these keys existed get them counted once from the match history.
             int onlineWinsSoFar = saved.ContainsKey(onlineWinsKey) ? Read<int>(saved, onlineWinsKey)
                 : history.Count(match => match.online && match.won && match.mode == stat.Mode);

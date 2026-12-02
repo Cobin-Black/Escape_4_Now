@@ -1,26 +1,26 @@
 # Bot fairness settings
 
-Local and online games use the same bot controllers. Only the online host makes bot decisions;
-guests display the host's movement, task progress, and monster warnings.
+Local and online games use the same bot scripts. Online, only the host controls the bots.
+Guests just see the host's movement, task progress and monster warnings.
 
 ## Where to edit settings
 
 - Race and Survival: select the scene's `LocalMultiplayerSession`, then expand **Bot Thinking and Puzzle Timing**.
   Reading, searching, individual puzzle actions, and code entry all take time. Puzzle deadlines still apply.
-  **Task Success Chance** (default 0.8) is how often a Survival bot completes a task it starts. On a miss it
-  makes a wrong move a person could make: a wrong wire or battery pair or a wrong button partway through, or
-  a wrong code. Number, switch and circuit tasks have no wrong move, so the bot gives up instead. As for a
-  person, its turn ends and the task stays open. Online, only the host runs bots, so it rolls once for everyone.
-  The wrong moves are in `SurvivalBotPuzzleMistakes`; the solving steps stay in `SurvivalBotPuzzlePlan`.
+  **Task Success Chance** (default 0.8) is how often a Survival bot finishes a task it starts. When it misses,
+  it makes a mistake a player could make, like a wrong wire or battery pair, a wrong button or a wrong code.
+  Number, switch and circuit tasks can't be failed by a move, so the bot gives up on those instead. Just like
+  a player, its turn ends and the task stays open. Online, the host does the roll, so it's the same for everyone.
+  The mistakes are in `SurvivalBotPuzzleMistakes` and the solving steps are in `SurvivalBotPuzzlePlan`.
 - King of the Hill and Hot Potato: select the mode controller and expand **Bot Decisions**.
   Adjust start delay, thinking intervals, holder reaction, pass attempts, target memory, and stuck recovery.
-  Under **Fairness**: during Lights Out bots think slower and only notice nearby players (farther ones are
-  remembered where last seen); they wait a short reaction time before swinging or firing and sometimes go
-  early and miss; and they notice a moved hill or a new item after a short delay.
+  Under **Fairness**: during Lights Out bots think slower and only notice nearby players. Players farther away
+  are remembered where they were last seen. Bots wait a moment before swinging or firing, and sometimes go
+  early and miss. They also take a moment to notice when the hill moves or a new item shows up.
   Bot speed, collision, event effects, item uses, and pass validation still come from the shared player systems.
 - Monster: select `MonsterCharacter` and expand **AI Detection and Reaction**.
   Adjust sight distance, Blackout sight distance, remembered turns, decision time, warning time, and warning color.
-  A lost survivor leaves a last-seen location; the AI searches instead of following hidden live positions.
+  When the monster loses a survivor it searches where they were last seen. It never tracks hidden players.
   These settings do not change human monster controls or ability rules.
 
 Race and Survival bots get the same reveals as players from the Options page: a shown key is searched first,
@@ -31,7 +31,7 @@ Maximum Moves (6, the same die survivors roll).
 
 Arena navigation reuses one footprint-aware search per decision. Bots avoid visible hazard warnings,
 choose reachable potato targets, and favor escape routes with room to leave. Event effects can still hit bots.
-The monster briefly changes color before an AI ability; online snapshots carry the same warning and charge direction.
+The monster flashes a color right before an AI attack. Online guests get the same warning and charge direction.
 
 ## Checks
 
