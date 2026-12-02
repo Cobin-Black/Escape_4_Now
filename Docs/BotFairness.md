@@ -28,6 +28,11 @@ Guests just see the host's movement, task progress and monster warnings.
   and it always goes after the closest survivor. During a Blackout it only sees as far as Blackout Detection Tiles.
   Turn See Whole Map off to use Detection Tiles and line of sight instead. Then, when it loses a survivor,
   it searches where they were last seen.
+  When the monster hits a survivor (person or bot), the survivor is thrown away from it and is safe from it for
+  the rest of that monster turn, so they can get away. Set **Hit Knockback Tiles** (default 2) and **Hit Safe Rounds** (default 0, extra rounds of safety)
+  under **Monster Hits** in the Survival rules asset. The AI monster goes after survivors it can still hurt first.
+  Survival bots run from the monster using every tile they can reach that turn, not just the next step. If no
+  tile is farther away, they slip toward the nearest exit or task instead of standing still next to it.
   These settings do not change human monster controls or ability rules.
 
 Race and Survival bots get the same reveals as players from the Options page: a shown key is searched first,

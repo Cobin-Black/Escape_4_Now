@@ -48,9 +48,15 @@ namespace Escape4Now.Bots
             int range = blackout ? Mathf.Min(settings.detectionTiles, settings.blackoutDetectionTiles) : settings.detectionTiles;
             int nearest = int.MaxValue, ties = 0, chasingDistance = -1;
             PlayerCharacter closest = null;
+            // Go after survivors it can still hurt first. Only chase a safe one if nobody else is around.
+            bool anyoneHurtable = false;
+            foreach (var player in players)
+                if (player != null && player.isActiveAndEnabled && player.Health > 0 && !player.HasReachedExit && !player.IsSafeFromMonster)
+                    anyoneHurtable = true;
             foreach (var player in players)
             {
                 if (player == null || !player.isActiveAndEnabled || player.Health <= 0 || player.HasReachedExit) continue;
+                if (anyoneHurtable && player.IsSafeFromMonster) continue;
                 var origin = new Vector2Int(Mathf.Clamp(player.GridPosition.x, anchor.x, anchor.x + 1),
                     Mathf.Clamp(player.GridPosition.y, anchor.y, anchor.y + 1));
                 int distance = Mathf.Abs(origin.x - player.GridPosition.x) + Mathf.Abs(origin.y - player.GridPosition.y);

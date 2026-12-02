@@ -36,6 +36,7 @@ namespace Escape4Now.UI
         [SerializeField, Tooltip("{0} = the change, like +2 or -1.")] private string movesNowFormat = "{0} moves this roll";
         [SerializeField] private string secondChanceText = "Second Chance: blocks a bad event";
         [SerializeField] private string protectedText = "Safe from players until your turn";
+        [SerializeField] private string monsterSafeText = "Safe from the monster for now";
 
         [Header("Effects On Everyone ({0} = amount, {1} = turns left)")]
         [SerializeField] private string blackoutFormat = "Blackout: {1} turns left";
@@ -117,6 +118,7 @@ namespace Escape4Now.UI
             if (context == null || !context.Playing || context.Finished) return;
             PlayerCharacter player = context.ActivePlayer;
             if (player != null && player.EventState != null) AddPlayer(player.EventState);
+            if (player != null && player.IsSafeFromMonster) Add(monsterSafeText, "");
             AddEveryone();
         }
 

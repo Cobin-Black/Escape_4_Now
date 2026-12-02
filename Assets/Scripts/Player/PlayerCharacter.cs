@@ -346,6 +346,8 @@ namespace Escape4Now.Player
             networkHasKey = state.hasKey;
             eventState.SetPlayerProtection(state.protectedFromPlayers);
             eventState.ApplyNetworkEffects(state.effects);
+            // Bit 7 says the host has this survivor safe from the monster after a hit.
+            networkMonsterSafe = (state.effects & 128) != 0;
             if (updateOccupancy) UpdateMapOccupancy(gridPosition);
             else registeredPosition = gridPosition;
             transform.position = new Vector3(state.worldX, state.worldY, -1f);
@@ -903,6 +905,68 @@ namespace Escape4Now.Player
         public int Health => health;
 
         internal void ApplyReplicatedHealth(int value) => health = Mathf.Max(0, value);
+
+        // Round number this survivor stays safe from the monster until, after being hit.
+        private int monsterSafeUntilRound = -1;
+        // Online guests get this from the host instead of working it out.
+        private bool networkMonsterSafe;
+
+        // True for a short while after a monster hit, so the survivor can get away.
+        public bool IsSafeFromMonster => Escape4Now.Multiplayer.LanMultiplayerSession.IsClient
+            ? networkMonsterSafe : turnSystem != null && turnSystem.TurnNumber <= monsterSafeUntilRound;
+
+        // A monster hit: lose a heart, get thrown away from the monster, then be safe from it for a short while.
+        // Used by every monster attack. monsterCell is the corner of the monster's 2x2 body.
+        public void TakeMonsterHit(Vector2Int monsterCell)
+        {
+            if (health <= 0)
+                return;
+            // A survivor who is already safe takes no damage, but still gets pushed out of the monster's way,
+            // so the monster can never end up standing on top of them.
+            bool safe = IsSafeFromMonster;
+            if (!safe)
+                TakeDamage();
+            if (health <= 0)
+                return;
+            var rules = gameMode is SurvivalModeController survival ? survival.Rules : null;
+            ThrowAwayFrom(monsterCell, rules != null ? rules.hitKnockbackTiles : 2);
+            // Safe for the rest of this monster turn, plus any extra rounds set in the rules.
+            if (!safe && turnSystem != null)
+                monsterSafeUntilRound = turnSystem.TurnNumber + (rules != null ? rules.hitSafeRounds : 0);
+        }
+
+        // Push the survivor straight away from the monster, up to the given number of tiles.
+        // If a wall is in the way, try going sideways instead.
+        private void ThrowAwayFrom(Vector2Int monsterCell, int tiles)
+        {
+            if (MovementMap == null || tiles <= 0)
+                return;
+            var nearest = new Vector2Int(Mathf.Clamp(gridPosition.x, monsterCell.x, monsterCell.x + 1),
+                Mathf.Clamp(gridPosition.y, monsterCell.y, monsterCell.y + 1));
+            Vector2Int away = gridPosition - nearest;
+            if (away == Vector2Int.zero) away = gridPosition - monsterCell - Vector2Int.one;
+            away = Mathf.Abs(away.x) >= Mathf.Abs(away.y) ? new Vector2Int(away.x >= 0 ? 1 : -1, 0) : new Vector2Int(0, away.y >= 0 ? 1 : -1);
+            var side = new Vector2Int(away.y, away.x);
+            foreach (var direction in new[] { away, side, -side })
+            {
+                Vector2Int landing = gridPosition;
+                for (int i = 0; i < tiles; i++)
+                {
+                    Vector2Int next = landing + direction;
+                    if (!MovementMap.IsWalkable(next) || IsMonsterTile(next) || MovementMap.IsExit(next))
+                        break;
+                    landing = next;
+                }
+                if (landing == gridPosition)
+                    continue;
+                gridPosition = landing;
+                Vector3 world = MovementMap.GridToWorld(gridPosition);
+                transform.position = new Vector3(world.x, world.y, -1f);
+                UpdateMapOccupancy(gridPosition);
+                RefreshSharedTilePositions(gridPosition);
+                return;
+            }
+        }
 
         // Removes one heart and eliminates the player when health reaches zero.
         public void TakeDamage()

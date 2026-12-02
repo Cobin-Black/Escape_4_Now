@@ -602,7 +602,7 @@ namespace Escape4Now.Player
                 if (player.GridPosition != position)
                     continue;
 
-                player.TakeMonsterCollision(monsterDirection);
+                player.TakeMonsterHit(gridPosition);
                 hitPlayer = true;
             }
 
@@ -796,7 +796,7 @@ namespace Escape4Now.Player
                 {
                     Debug.Log("Stomp hit player: " + player.name);
 
-                    player.TakeDamage();
+                    player.TakeMonsterHit(gridPosition);
                     hitPlayer = true;
                 }
             }
@@ -891,7 +891,7 @@ namespace Escape4Now.Player
                     continue;
 
                 Debug.Log("Monster hit " + player.name + " at " + position);
-                player.TakeDamage();
+                player.TakeMonsterHit(gridPosition);
                 hitPlayer = true;
             }
 

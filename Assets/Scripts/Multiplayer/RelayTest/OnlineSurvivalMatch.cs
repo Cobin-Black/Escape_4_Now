@@ -162,7 +162,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
                         x = p.GridPosition.x, y = p.GridPosition.y, roll = p.LastRoll, firstDie = p.FirstDie, secondDie = p.SecondDie,
                         moves = p.MovesRemaining, rolled = p.HasRolled, rolling = p.IsRollAnimating, moving = p.IsMoving,
                         worldX = p.transform.position.x, worldY = p.transform.position.y, won = p.HasReachedExit,
-                        effects = p.EventState.NetworkEffects
+                        effects = p.EventState.NetworkEffects | (p.IsSafeFromMonster ? 128 : 0)
                     }
                 }).ToArray()
             });

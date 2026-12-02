@@ -317,6 +317,17 @@ public static class BotFairnessPlayChecks
         brain.Observe(map, monster.GridPosition, new[] { survivor }, 7, hunter);
         Require(brain.VisibleTarget == null, "A Blackout limits the AI monster's sight");
         map.Events.ApplyNetworkDisplay("", 0);
+        // A monster hit throws the survivor away and keeps them safe for the rest of that monster turn.
+        var hitCell = FarCell(map, monster.GridPosition, 0);
+        foreach (var direction in new[] { Vector2Int.left, Vector2Int.down, new Vector2Int(2, 0), new Vector2Int(0, 2) })
+            if (map.IsWalkable(monster.GridPosition + direction) && survivor.SetGridPosition(monster.GridPosition + direction)) { hitCell = survivor.GridPosition; break; }
+        int healthBefore = survivor.Health;
+        survivor.TakeMonsterHit(monster.GridPosition);
+        Require(survivor.Health == healthBefore - 1 && survivor.IsSafeFromMonster, "A monster hit takes a heart and makes the survivor safe for a moment");
+        Require(survivor.GridPosition != hitCell, "A monster hit throws the survivor away so they can escape");
+        survivor.SetGridPosition(hitCell);
+        survivor.TakeMonsterHit(monster.GridPosition);
+        Require(survivor.Health == healthBefore - 1 && survivor.GridPosition != hitCell, "A safe survivor takes no damage but is still pushed out of the way");
         monster.ApplyOnlineAIWarning(1, Vector2Int.right);
         string snapshot = online.Capture();
         Require(snapshot.Contains("\"monsterWarning\":1"), "Monster warning is carried in host snapshots");

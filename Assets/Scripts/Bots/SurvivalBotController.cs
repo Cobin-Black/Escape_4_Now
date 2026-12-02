@@ -124,16 +124,17 @@ namespace Escape4Now.Bots
                     // Only escape if the puzzle route approaches the Monster.
                     if (nextDistance <= currentDistance && nextDistance <= 3)
                     {
-                        List<Vector2Int> escapePath = FindEscapePath();
+                        List<Vector2Int> escapePath = FindEscapePath(path[path.Count - 1]);
 
                         if (escapePath != null)
                             path = escapePath;
                     }
                 }
-                else if (IsMonsterNearby())
+                else if (path == null || path.Count == 0)
                 {
-                    // No puzzle route available, so try escaping.
-                    path = FindEscapePath();
+                    // No route right now, often because the monster is standing in the way. Run from it and
+                    // drift toward the nearest open exit or task, instead of standing still next to it.
+                    path = FindEscapePath(NearestObjective());
                 }
 
                 if (path == null || path.Count == 0)
@@ -142,7 +143,7 @@ namespace Escape4Now.Bots
                 // Never move directly into the Monster's footprint.
                 if (DistanceToMonster(path[0]) == 0)
                 {
-                    List<Vector2Int> escapePath = FindEscapePath();
+                    List<Vector2Int> escapePath = FindEscapePath(path[path.Count - 1]);
 
                     if (escapePath == null || escapePath.Count == 0)
                         break;
@@ -396,50 +397,83 @@ namespace Escape4Now.Bots
             return events.Tiles.TryGetValue(cell, out var rule) && rule.category == MapEventCategory.Negative ? 8 : 0;
         }
 
-        // Find a safe direction away from the Monster.
-        private List<Vector2Int> FindEscapePath()
+        // Run from the monster. Looks at every tile this turn's roll can reach, not just the next step, and goes
+        // to the one farthest from the monster. If none is farther, it slips to one just as far that's closer to
+        // where it was heading, so it never freezes next to the monster. An open exit in reach always wins.
+        private List<Vector2Int> FindEscapePath(Vector2Int? goal = null)
         {
-            if (monster == null || DistanceToMonster(player.GridPosition) > 3)
+            // The bot knows where the monster's body is when it blocks a route, so it can run within its noticing range.
+            if (monster == null || DistanceToMonster(player.GridPosition) > timing.monsterAwarenessTiles)
                 return null;
 
-            Vector2Int current = player.GridPosition;
-            Vector2Int bestCell = current;
-            int bestDistance = DistanceToMonster(current);
-
-            Vector2Int[] directions =
+            Vector2Int start = player.GridPosition;
+            bool exitsOpen = player.Mode is SurvivalModeController survival && survival.ExitsUnlocked;
+            var cost = new Dictionary<Vector2Int, int> { [start] = 0 };
+            var previous = new Dictionary<Vector2Int, Vector2Int>();
+            var open = new List<Vector2Int> { start };
+            Vector2Int[] directions = { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
+            while (open.Count > 0)
             {
-                Vector2Int.up,
-                Vector2Int.down,
-                Vector2Int.left,
-                Vector2Int.right
-            };
-
-            foreach (Vector2Int direction in directions)
-            {
-                Vector2Int next = current + direction;
-
-                if (!map.IsWalkable(next) || map.IsExit(next))
-                    continue;
-
-                int cost = player.Mode.MovementCost(next);
-
-                if (cost > player.MovesRemaining)
-                    continue;
-
-                int distance = DistanceToMonster(next);
-
-                if (distance > bestDistance)
+                Vector2Int current = open[0];
+                foreach (var cell in open)
+                    if (cost[cell] < cost[current]) current = cell;
+                open.Remove(current);
+                foreach (var direction in directions)
                 {
-                    bestDistance = distance;
-                    bestCell = next;
+                    Vector2Int next = current + direction;
+                    if (!map.IsWalkable(next) || DistanceToMonster(next) == 0 || (map.IsExit(next) && !exitsOpen))
+                        continue;
+                    int total = cost[current] + player.Mode.MovementCost(next);
+                    if (total > player.MovesRemaining || (cost.ContainsKey(next) && cost[next] <= total))
+                        continue;
+                    cost[next] = total;
+                    previous[next] = current;
+                    if (!open.Contains(next)) open.Add(next);
                 }
             }
 
-            if (bestCell == current)
+            Vector2Int best = start;
+            int bestDistance = DistanceToMonster(start);
+            int bestGoal = goal.HasValue ? Steps(start, goal.Value) : 0;
+            foreach (var cell in cost.Keys)
+            {
+                if (exitsOpen && map.IsExit(cell)) { best = cell; break; }
+                int distance = DistanceToMonster(cell);
+                int toGoal = goal.HasValue ? Steps(cell, goal.Value) : 0;
+                if (distance > bestDistance || (distance == bestDistance && toGoal < bestGoal))
+                {
+                    best = cell;
+                    bestDistance = distance;
+                    bestGoal = toGoal;
+                }
+            }
+            if (best == start)
                 return null;
 
-            return new List<Vector2Int> { bestCell };
+            var path = new List<Vector2Int>();
+            for (var cell = best; cell != start; cell = previous[cell])
+                path.Insert(0, cell);
+            return path;
         }
+
+        // The closest open exit, or the closest unfinished task while the exits are locked.
+        private Vector2Int? NearestObjective()
+        {
+            if (survivalMap == null || survivalMap.Objectives == null) return null;
+            var targets = new List<Vector2Int>();
+            if (player.Mode is SurvivalModeController survival && survival.ExitsUnlocked)
+                targets.AddRange(survivalMap.Objectives.Exits);
+            else
+                foreach (var task in survivalMap.Objectives.Tasks)
+                    if (!task.Completed) targets.AddRange(task.InteractionCells);
+            Vector2Int? best = null;
+            foreach (var cell in targets)
+                if (!best.HasValue || Steps(player.GridPosition, cell) < Steps(player.GridPosition, best.Value)) best = cell;
+            return best;
+        }
+
+        // Tiles between two cells, ignoring walls. Only used to break ties when running away.
+        private static int Steps(Vector2Int a, Vector2Int b) => Mathf.Abs(a.x - b.x) + Mathf.Abs(a.y - b.y);
 
         // Find the safest reachable exit once enough puzzles are completed.
         private List<Vector2Int> FindExit()
