@@ -9,9 +9,11 @@ namespace Escape4Now.Bots
     [Serializable]
     public sealed class MonsterBotSettings
     {
-        [Min(1)] public int detectionTiles = 10;
+        [Min(1), Tooltip("How far the AI monster can see survivors, in tiles.")] public int detectionTiles = 10;
         [Min(1)] public int blackoutDetectionTiles = 3;
-        [Min(0)] public int memoryTurns = 2;
+        [Min(0), Tooltip("How many monster turns it keeps searching where it last saw a survivor.")] public int memoryTurns = 2;
+        [Min(0), Tooltip("Keep chasing the same survivor unless another one is at least this many tiles closer.")]
+        public int targetSwitchTiles = 3;
         [Min(.1f)] public float decisionSeconds = .4f;
         [Min(.1f)] public float abilityWarningSeconds = .65f;
         public Color warningColor = new Color(1f, .55f, .15f);
@@ -21,16 +23,22 @@ namespace Escape4Now.Bots
     public sealed class MonsterBotPerception
     {
         public PlayerCharacter VisibleTarget { get; private set; }
+        // Every survivor in sight this decision, so the monster can attack whoever is in reach.
+        public System.Collections.Generic.List<PlayerCharacter> Visible { get; } = new System.Collections.Generic.List<PlayerCharacter>();
         public Vector2Int? LastKnownCell { get; private set; }
         private int lastSeenTurn;
+        // The survivor being chased, kept between decisions so the target doesn't flip every step.
+        private PlayerCharacter chasing;
 
         // Only consider living survivors within sight. Memory expires in monster turns, not seconds.
         public void Observe(SurvivalMap map, Vector2Int anchor, PlayerCharacter[] players, int turn, MonsterBotSettings settings)
         {
             VisibleTarget = null;
+            Visible.Clear();
             int range = map.Events != null && map.Events.BlackoutTurns > 0
                 ? Mathf.Min(settings.detectionTiles, settings.blackoutDetectionTiles) : settings.detectionTiles;
-            int nearest = int.MaxValue, ties = 0;
+            int nearest = int.MaxValue, ties = 0, chasingDistance = -1;
+            PlayerCharacter closest = null;
             foreach (var player in players)
             {
                 if (player == null || !player.isActiveAndEnabled || player.Health <= 0 || player.HasReachedExit) continue;
@@ -38,10 +46,17 @@ namespace Escape4Now.Bots
                     Mathf.Clamp(player.GridPosition.y, anchor.y, anchor.y + 1));
                 int distance = Mathf.Abs(origin.x - player.GridPosition.x) + Mathf.Abs(origin.y - player.GridPosition.y);
                 if (distance > range || !ClearSight(map, origin, player.GridPosition)) continue;
+                Visible.Add(player);
+                if (player == chasing) chasingDistance = distance;
                 if (distance < nearest) { nearest = distance; ties = 0; }
                 // Equally close survivors have equal chances, regardless of their player slot.
-                if (distance == nearest && UnityEngine.Random.Range(0, ++ties) == 0) VisibleTarget = player;
+                if (distance == nearest && UnityEngine.Random.Range(0, ++ties) == 0) closest = player;
             }
+            // Stay on the survivor already being chased while they are still in sight, unless someone
+            // else is clearly closer. Otherwise the monster turns back and forth between survivors.
+            bool keep = chasingDistance >= 0 && chasingDistance <= nearest + settings.targetSwitchTiles;
+            VisibleTarget = keep ? chasing : closest;
+            if (VisibleTarget != null) chasing = VisibleTarget;
             if (VisibleTarget != null)
             {
                 LastKnownCell = VisibleTarget.GridPosition;

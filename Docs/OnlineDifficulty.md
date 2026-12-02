@@ -22,20 +22,26 @@ Lobby updates and match snapshots include the selected difficulty. Ready request
 so a delayed Ready request cannot approve an older choice. Same-room rematches keep the host's selection.
 Leaving online play restores the computer's saved local preference.
 
-Gameplay connection version is **27**. Host and guests must use matching updated builds.
+Gameplay connection version is **28**. Host and guests must use matching updated builds.
 
 ## Display options
 
-Each Options page (local and online) also has a **DISPLAY** box: Show Event Tiles in every mode,
-Show Item Obstacles and Show Key Location in Race, and Show Task Names in Survival. These used to be
-in the pause menu. They are saved on each computer and only change what that screen shows, so in an
-online room every player, host or guest, picks their own. They apply when the match starts.
+The Race and Survival Options pages (local and online) also have a **DISPLAY** box: Show Event Tiles,
+Show Item Obstacles and Show Key Location in Race, and Show Event Tiles and Show Task Names in Survival.
+Task names are on unless a player turns them off. These used to be in the pause menu.
+King of the Hill and Hot Potato have no display options.
+
+Shown event tiles, items and the key are information, so they are treated like difficulty: in an online
+room the host picks them for everyone (a change clears Ready), and guests can see but not change them.
+A guest's own choices come back after leaving the room. Bots get the same information: with the key shown,
+Race bots go for it; with items shown, they skip empty lockers; with event tiles shown, Race and Survival
+bots route around harmful events. On one computer they are saved for that computer. They apply when the match starts.
 
 ## Checks
 
 Run `OnlineDifficultyChecks.Run` to check all four pages, host and guest permissions, Ready resets,
 snapshot settings, local preference isolation, and each player's own display options.
-Run `ModeOptionsChecks.Run` to check every difficulty and display option in the four local modes,
+Run `ModeOptionsChecks.Run` to check every difficulty option in the four local modes and the display options in Race and Survival,
 including that King of the Hill ends at the score shown on the page. `OnlineLobbyChecks.ModeScreens` also checks difficulty
 preservation through the existing same-room rematch flow. These checks simulate connections; a teammate
 test over Relay is still useful before release.

@@ -250,6 +250,13 @@ namespace Escape4Now.Bots
             if (path.Count == 0)
                 return;
 
+            // With event tiles shown, step around the harmful ones one tile at a time, like a person would.
+            if (TryStepAroundHarmfulEvents(destination, path, out Vector2Int step))
+            {
+                player.MoveToGridPosition(step);
+                return;
+            }
+
             int moves = player.MovesRemaining;
 
             if (path.Count <= moves)
@@ -262,6 +269,54 @@ namespace Escape4Now.Bots
                 player.MoveToGridPosition(nextDestination);
             }
         }
+
+        // Only while the Options page shows event tiles: if this turn's route crosses a harmful event,
+        // find a route around it and return its first step. Short detours only.
+        private bool TryStepAroundHarmfulEvents(Vector2Int destination, List<Vector2Int> path, out Vector2Int step)
+        {
+            step = default;
+            var events = map.GetComponent<MapEventController>();
+            if (events == null || !events.EventLocationsVisible)
+                return false;
+            bool crossesHarm = false;
+            for (int i = 0; i < path.Count && i < player.MovesRemaining; i++)
+                crossesHarm |= path[i] != destination && IsHarmful(events, path[i]);
+            if (!crossesHarm)
+                return false;
+
+            var previous = new Dictionary<Vector2Int, Vector2Int>();
+            var queue = new Queue<Vector2Int>();
+            queue.Enqueue(player.GridPosition);
+            previous[player.GridPosition] = player.GridPosition;
+            while (queue.Count > 0)
+            {
+                var cell = queue.Dequeue();
+                if (cell == destination)
+                    break;
+                foreach (var direction in new[] { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right })
+                {
+                    var next = cell + direction;
+                    if (previous.ContainsKey(next) || !map.IsWalkable(next)
+                        || (next != destination && (map.IsOccupied(next) || IsHarmful(events, next))))
+                        continue;
+                    previous[next] = cell;
+                    queue.Enqueue(next);
+                }
+            }
+            if (!previous.ContainsKey(destination))
+                return false;
+            var route = new List<Vector2Int>();
+            for (var cell = destination; cell != player.GridPosition; cell = previous[cell])
+                route.Insert(0, cell);
+            // A long way round costs more than the event, so only take short detours.
+            if (route.Count == 0 || route.Count > path.Count + 4)
+                return false;
+            step = route[0];
+            return true;
+        }
+
+        private static bool IsHarmful(MapEventController events, Vector2Int cell)
+            => events.TryGetEvent(cell, out MapEventType type) && MapEventController.Category(type) == MapEventCategory.Negative;
 
         private PlayerCharacter FindKeyCarrier()
         {
@@ -306,11 +361,20 @@ namespace Escape4Now.Bots
 
             ObstacleStorage closest = null;
             int shortestDistance = int.MaxValue;
+            // Bots get the same reveals people see from the Options page: the key's locker and which lockers hold items.
+            bool keyShown = Escape4Now.Multiplayer.LocalMultiplayerSession.ShowKeyLocation;
+            bool itemsShown = Escape4Now.Multiplayer.LocalMultiplayerSession.ShowItemObstacles;
 
             foreach (ObstacleStorage storage in objects)
             {
                 if (storage == null || searchedObjects.Contains(storage)
                 || storage.HasBeenSearched || !storage.CanInteract)
+                    continue;
+
+                // A shown key goes first; with items shown, lockers that are visibly empty are skipped.
+                if (keyShown && storage.ContainsKey && FindAdjacentDestination(storage.GridPosition).x >= 0)
+                    return storage;
+                if (itemsShown && !storage.HasItem)
                     continue;
 
                 Vector2Int position = storage.GridPosition;

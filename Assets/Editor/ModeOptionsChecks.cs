@@ -70,7 +70,7 @@ public static class ModeOptionsChecks
             catch (Exception e) { Debug.LogException(e); Finish(1); yield break; }
             if (next is IEnumerator nested) stack.Push(nested); else yield return next;
         }
-        Debug.Log("MODE OPTIONS PASSED: difficulty and display options in Race, Survival, King of the Hill and Hot Potato at Easy, Normal and Hard.");
+        Debug.Log("MODE OPTIONS PASSED: difficulty in Race, Survival, King of the Hill and Hot Potato at Easy, Normal and Hard, display options in Race and Survival, and bots using the same reveals.");
         Finish(0);
     }
 
@@ -143,10 +143,21 @@ public static class ModeOptionsChecks
             Require(events == null || events.EventLocationsVisible == on, scene + " event markers follow the Options page");
             Require(LocalMultiplayerSession.ShowItemObstacles == !on, scene + " item obstacles follow the Options page");
             Require(LocalMultiplayerSession.ShowKeyLocation == on, scene + " key location follows the Options page");
+            // Bots get the same reveals people see: a shown key is searched first, and with items shown
+            // (and the key hidden) a bot never picks a visibly empty locker.
+            // Items, including the key, are placed a few frames after the match starts.
+            var spawner = Object.FindFirstObjectByType<Escape4Now.Items.ItemSpawner>();
+            float itemsDeadline = Time.realtimeSinceStartup + 5;
+            while (spawner != null && !spawner.HasSpawnedItems && Time.realtimeSinceStartup < itemsDeadline) yield return null;
+            var bot = local.Participants[0].GetComponent<BotController>();
+            var pick = (Escape4Now.Obstacles.ObstacleStorage)typeof(BotController)
+                .GetMethod("FindUnsearchedObject", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(bot, null);
+            if (on) Require(pick != null && pick.ContainsKey, scene + " bots go for the key when its location is shown");
+            else Require(pick == null || pick.HasItem, scene + " bots skip visibly empty lockers when items are shown");
         }
     }
 
-    // King of the Hill and Hot Potato: score, respawn and round time, plus event tiles.
+    // King of the Hill and Hot Potato: score, respawn and round time. They have no display options.
     private static IEnumerator CheckArena(ArenaMatch match, int level, bool on, string scene)
     {
         Require(match.StartMatch(2, new[] { "A", "B" }, new[] { -1, -1 }, new[] { true, true }), scene + " starts: " + match.Error);
@@ -156,7 +167,8 @@ public static class ModeOptionsChecks
             if (bot != null) bot.enabled = false;
         }
         yield return null;
-        Require(match.Events.EventLocationsVisible == on, scene + " event tiles follow the Options page");
+        // These modes have no display options: Race and Survival's event tile choice must not leak in.
+        Require(!match.Events.EventLocationsVisible, scene + " keeps event tiles hidden (no display options)");
         if (match is HotPotatoController potato)
         {
             float rounds = potato.RoundSecondsFor(level);

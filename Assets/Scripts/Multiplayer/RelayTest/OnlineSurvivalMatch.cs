@@ -61,7 +61,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             public int seed, round, slot, completed, blackout, actor = -1, revision, station, attemptSeed;
             public int monsterRoll, monsterMoves;
             public bool hasOptions;
-            public int difficulty;
+            public int difficulty, display;
             // Guests display the warning chosen by the host; they never choose an AI attack themselves.
             public int monsterWarning;
             public Vector2Int monsterChargeDirection;
@@ -129,6 +129,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 attemptSeed = Tasks.AttemptSeed, puzzle = Tasks.Puzzle?.CaptureProgress(),
                 monsterSlot = MonsterSlot,
                 hasOptions = true, difficulty = Escape4Now.GameModes.ModeOptions.GetDifficulty(),
+                display = Escape4Now.GameModes.ModeOptions.CurrentDisplayMask,
                 monsterWarning = monster != null ? monster.AIWarning : 0,
                 monsterChargeDirection = monster != null ? monster.AIChargeDirection : default,
                 names = Enumerable.Range(0, local.Participants.Count + (MonsterSlot >= 0 ? 1 : 0)).Select(SlotName).ToArray(),
@@ -162,8 +163,13 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 || state.survivors.Length != count - (state.monsterSlot >= 0 ? 1 : 0) || state.order == null
                 || state.completedStations == null || state.actor < -1 || state.actor >= state.survivors.Length
                 || state.survivors.Any(value => value?.player == null)) return false;
-            if (state.hasOptions && (state.difficulty < 0 || state.difficulty > 2)) return false;
-            if (state.hasOptions) Escape4Now.GameModes.ModeOptions.ApplyRoomDifficulty(state.difficulty);
+            if (state.hasOptions && (state.difficulty < 0 || state.difficulty > 2
+                || state.display < 0 || state.display > Escape4Now.GameModes.ModeOptions.AllDisplayBits)) return false;
+            if (state.hasOptions)
+            {
+                Escape4Now.GameModes.ModeOptions.ApplyRoomDifficulty(state.difficulty);
+                Escape4Now.GameModes.ModeOptions.ApplyRoomDisplay(state.display);
+            }
             if (!Started)
             {
                 if (state.names?.Length != count || state.skins?.Length != count) return false;

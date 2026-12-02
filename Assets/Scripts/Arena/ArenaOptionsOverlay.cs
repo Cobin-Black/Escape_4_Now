@@ -146,13 +146,8 @@ namespace Escape4Now.Arena
         if (Kit.Hit(card)) ModeOptions.SetDifficulty(i);
     }
 
-    // Rules on the left, this computer's display options on the right (they used to be in the pause menu).
-    float rulesWidth = (panel.width - 56f) * .6f;
-    Rect rules = new Rect(x, panel.y + 330f, rulesWidth, 100f);
-    Rect display = new Rect(rules.xMax + 20f, rules.y, panel.width - 56f - rulesWidth - 20f, 100f);
-    Kit.Block(display, ArcadeLobbyScreen.BoxNavy, ArcadeLobbyScreen.EdgeBlue, 3f, Color.clear, 0f);
-    Kit.Label(new Rect(display.x + 18f, display.y + 8f, 300f, 22f), "DISPLAY", Kit.Text(Kit.Bungee, 16, TextAnchor.MiddleLeft), ArcadeLobbyScreen.PaleBlue);
-    DisplayToggle(new Rect(display.x + 18f, display.y + 32f, display.width - 36f, 20f), "Show Event Tiles", ModeOptions.ShowEventTiles);
+    // King of the Hill and Hot Potato have no display options, so the rules use the full width.
+    Rect rules = new Rect(x, panel.y + 330f, panel.width - 56f, 100f);
     Kit.Block(rules, ArcadeLobbyScreen.BoxNavy, ArcadeLobbyScreen.EdgeBlue, 3f, Color.clear, 0f);
     Kit.Label(new Rect(rules.x + 18f, rules.y + 8f, 300f, 22f), "RULES", Kit.Text(Kit.Bungee, 16, TextAnchor.MiddleLeft), ArcadeLobbyScreen.PaleBlue);
     string ruleText = potato
@@ -169,16 +164,6 @@ namespace Escape4Now.Arena
     Kit.Label(backDrawn, "BACK", Kit.Text(Kit.Bungee, 20, TextAnchor.MiddleCenter), Color.white);
     if (Kit.Hit(back)) SetOpen(false);
 }
-
-        // One display option: a box that fills in when it's on, and its name. Saved on this computer.
-        private static void DisplayToggle(Rect row, string label, string key)
-        {
-            bool on = ModeOptions.GetDisplay(key);
-            Rect box = new Rect(row.x, row.center.y - 8f, 16f, 16f);
-            Kit.Block(box, on ? Accent : ArcadeLobbyScreen.DeepNavy, Kit.Hover(row) ? Color.white : on ? Accent : ArcadeLobbyScreen.EdgeBlue, 2f, Color.clear, 0f);
-            Kit.Label(new Rect(row.x + 26f, row.y, row.width - 26f, row.height), label, Kit.Text(Kit.MonoFont, 13, TextAnchor.MiddleLeft), on ? Color.white : ArcadeLobbyScreen.OffText);
-            if (Kit.Hit(row)) ModeOptions.SetBool(key, !on);
-        }
 
         private int OptionChoice(Rect row, string label, string note, string[] names, int selected)
         {

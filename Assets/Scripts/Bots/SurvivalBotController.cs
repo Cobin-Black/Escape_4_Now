@@ -314,7 +314,8 @@ namespace Escape4Now.Bots
 
                     int newCost = costs[current]
                         + player.Mode.MovementCost(next)
-                        + dangerPenalty;
+                        + dangerPenalty
+                        + RevealedEventPenalty(next);
 
                     if (!costs.ContainsKey(next) || newCost < costs[next])
                     {
@@ -328,6 +329,15 @@ namespace Escape4Now.Bots
             }
 
             return false;
+        }
+
+        // While the Options page shows event tiles, harmful ones cost extra so the route goes around them,
+        // the same way a person who can see them would. Hidden events cost nothing extra.
+        private int RevealedEventPenalty(Vector2Int cell)
+        {
+            var events = survivalMap != null ? survivalMap.Events : null;
+            if (events == null || !events.EventLocationsVisible) return 0;
+            return events.Tiles.TryGetValue(cell, out var rule) && rule.category == MapEventCategory.Negative ? 8 : 0;
         }
 
         // Find a safe direction away from the Monster.

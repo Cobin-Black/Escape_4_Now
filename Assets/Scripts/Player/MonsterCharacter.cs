@@ -32,6 +32,8 @@ namespace Escape4Now.Player
         private int aiWarning;
         private Vector2Int aiChargeDirection;
         private Vector2Int? aiPatrolCell;
+        // Task stations and exits already searched since the monster last saw anyone.
+        private readonly HashSet<Vector2Int> aiSearchedSpots = new HashSet<Vector2Int>();
         public int AIWarning => aiWarning;
         public Vector2Int AIChargeDirection => aiChargeDirection;
 
@@ -337,6 +339,7 @@ namespace Escape4Now.Player
             aiPerception = new MonsterBotPerception();
             aiWarning = 0;
             aiPatrolCell = null;
+            aiSearchedSpots.Clear();
             aiDecisionTimer = aiSettings.decisionSeconds;
             movesUsed = 0;
             turnStarted = false;
@@ -956,7 +959,8 @@ namespace Escape4Now.Player
             isRolling = true;
             yield return new WaitForSecondsRealtime(0.6f);
 
-            SetMovementFromRoll(Random.Range(1, 5));
+            // The die goes from 1 to Maximum Moves (set on this component in the scene).
+            SetMovementFromRoll(Random.Range(1, maximumMoves + 1));
             isRolling = false;
 
             Debug.Log("Monster rolled " + rolledMoves);
@@ -1121,7 +1125,16 @@ namespace Escape4Now.Player
                 if (path.Count > 0) return path;
                 aiPatrolCell = null;
             }
-            // A bounded search also handles maps where the 2x2 monster has few open routes.
+            // Nobody in sight: check the places survivors have to go, the unfinished task stations and the
+            // exits, nearest first. Everyone can see these on the map, so this uses no hidden positions.
+            aiPatrolCell = NextSearchSpot();
+            if (aiPatrolCell.HasValue)
+            {
+                var path = FindPathToCells(new List<Vector2Int> { aiPatrolCell.Value });
+                if (path.Count > 0) return path;
+                aiPatrolCell = null;
+            }
+            // No reachable station or exit: wander. A bounded search also handles maps where the 2x2 monster has few open routes.
             var choices = new List<Vector2Int>();
             foreach (var direction in new[] { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right })
                 for (int step = 1; step <= aiSettings.detectionTiles; step++)
@@ -1133,6 +1146,30 @@ namespace Escape4Now.Player
             if (choices.Count == 0) return new List<Vector2Int>();
             aiPatrolCell = choices[Random.Range(0, choices.Count)];
             return FindPathToCells(new List<Vector2Int> { aiPatrolCell.Value });
+        }
+
+        // The nearest unfinished task station or exit not searched yet. Once all have been checked, start over.
+        private Vector2Int? NextSearchSpot()
+        {
+            if (map == null || map.Objectives == null) return null;
+            var spots = new List<Vector2Int>();
+            foreach (var task in map.Objectives.Tasks)
+                if (!task.Completed) spots.Add(task.Cell);
+            spots.AddRange(map.Objectives.Exits);
+            // Spots right next to the monster count as searched.
+            foreach (var spot in spots)
+                if (GetDistanceToFootprint(spot) <= 2) aiSearchedSpots.Add(spot);
+            spots.RemoveAll(spot => aiSearchedSpots.Contains(spot));
+            if (spots.Count == 0)
+            {
+                aiSearchedSpots.Clear();
+                return null;
+            }
+            Vector2Int best = spots[0];
+            foreach (var spot in spots)
+                if (GetDistanceToFootprint(spot) < GetDistanceToFootprint(best)) best = spot;
+            aiSearchedSpots.Add(best);
+            return best;
         }
 
         private void TakeAITurn()
@@ -1159,15 +1196,24 @@ namespace Escape4Now.Player
             }
             aiPerception.Observe(map, gridPosition, players, monsterTurn, aiSettings);
             PlayerCharacter target = aiPerception.VisibleTarget;
+            // Seeing someone ends the current search; after losing them it starts a fresh one.
+            if (target != null) { aiSearchedSpots.Clear(); aiPatrolCell = null; }
             bool lured = FollowingCarAlarm(out Vector2Int car);
             if (!lured && target != null)
             {
-                Vector2Int direction = GetAIChargeDirection(target);
-                if (direction != Vector2Int.zero) { PrepareAIAbility(1, direction); return; }
-                if (monsterTurn >= roarReadyTurn && IsInsideAbilityArea(target.GridPosition))
-                { PrepareAIAbility(2, Vector2Int.zero); return; }
-                if (monsterTurn >= stompReadyTurn && IsInsideAbilityArea(target.GridPosition))
-                { PrepareAIAbility(3, Vector2Int.zero); return; }
+                // Walk toward the chosen survivor, but attack any survivor in sight that is in reach,
+                // trying the chosen one first.
+                var inSight = new List<PlayerCharacter>(aiPerception.Visible);
+                inSight.Remove(target);
+                inSight.Insert(0, target);
+                foreach (var survivor in inSight)
+                {
+                    Vector2Int direction = GetAIChargeDirection(survivor);
+                    if (direction != Vector2Int.zero) { PrepareAIAbility(1, direction); return; }
+                }
+                bool inArea = inSight.Exists(survivor => IsInsideAbilityArea(survivor.GridPosition));
+                if (monsterTurn >= roarReadyTurn && inArea) { PrepareAIAbility(2, Vector2Int.zero); return; }
+                if (monsterTurn >= stompReadyTurn && inArea) { PrepareAIAbility(3, Vector2Int.zero); return; }
             }
             if (movesUsed >= rolledMoves) { EndMonsterTurn(); return; }
             var pathToMove = lured ? FindPathToCells(new List<Vector2Int> { car }) : FindAISearchPath();

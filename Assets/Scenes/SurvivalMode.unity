@@ -2358,7 +2358,7 @@ MonoBehaviour:
   turnSystem: {fileID: 1200000022}
   players: []
   gridPosition: {x: 0, y: 0}
-  maximumMoves: 4
+  maximumMoves: 6
   moveDuration: 0.15
   aiControlled: 0
   inputActions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}

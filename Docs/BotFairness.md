@@ -18,6 +18,12 @@ guests display the host's movement, task progress, and monster warnings.
   A lost survivor leaves a last-seen location; the AI searches instead of following hidden live positions.
   These settings do not change human monster controls or ability rules.
 
+Race and Survival bots get the same reveals as players from the Options page: a shown key is searched first,
+visibly empty lockers are skipped when items are shown, and harmful event tiles are avoided when event tiles are shown.
+The AI monster sticks to one survivor (switching only for one at least Target Switch Tiles closer), attacks any
+survivor in reach, and searches unfinished task stations and exits when nobody is in sight. Its die runs from 1 to
+Maximum Moves (6, the same die survivors roll).
+
 Arena navigation reuses one footprint-aware search per decision. Bots avoid visible hazard warnings,
 choose reachable potato targets, and favor escape routes with room to leave. Event effects can still hit bots.
 The monster briefly changes color before an AI ability; online snapshots carry the same warning and charge direction.

@@ -14,8 +14,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
     {
         [SerializeField] private string[] difficultyNames = { "EASY", "NORMAL", "HARD" };
         [SerializeField] private string optionsTitle = "MATCH OPTIONS";
-        [SerializeField] private string hostNote = "The host chooses the difficulty. Changing it clears everyone's Ready choice.";
-        [SerializeField] private string guestNote = "The host controls the difficulty. These settings apply to everyone in the room.";
+        [SerializeField] private string hostNote = "The host chooses the difficulty and display options. Changing them clears everyone's Ready choice.";
+        [SerializeField] private string guestNote = "The host controls these options. They apply to everyone in the room.";
         private OnlineRaceSession session;
         private CanvasGroup controls;
         private GameObject modal;
@@ -24,8 +24,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
         private readonly Button[] choices = new Button[3];
         private readonly Image[] borders = new Image[3];
         private bool savedInteractable, savedRaycasts;
-        // This computer's display options. Unlike difficulty, every player picks their own, host or guest.
-        private readonly List<(string key, Image box, Text label)> displayRows = new List<(string, Image, Text)>();
+        // The room's display options. Like difficulty, the host picks them so everyone sees the same help.
+        private readonly List<(string key, Button button, Image box, Text label)> displayRows = new List<(string, Button, Image, Text)>();
         public bool IsOpen => modal != null && modal.activeSelf;
         public Button OptionsButton => options;
 
@@ -95,16 +95,18 @@ namespace Escape4Now.Multiplayer.RelayTesting
             }
             // RULES on the left and this computer's DISPLAY options on the right, the same boxes as the
             // local Options pages. The display options used to be in the pause menu.
-            var rules = Box(panel, "Rules Box", new Vector2(0, 1), new Vector2(.6f, 1), new Vector2(26, -432), new Vector2(-10, -334));
+            // King of the Hill and Hot Potato have no display options, so their rules use the full width.
+            bool arena = FindFirstObjectByType<ArenaMatch>(FindObjectsInactive.Include) != null;
+            var rules = Box(panel, "Rules Box", new Vector2(0, 1), new Vector2(arena ? 1 : .6f, 1), new Vector2(26, -432), new Vector2(arena ? -26 : -10, -334));
             Label(rules, "Rules Heading", "RULES", 16, true, 18, 8, 300, 22).color = ArcadeLobbyScreen.PaleBlue;
             var ruleText = Label(rules, "Rules", Rules(), 13, false, 18, 34, 100, 58);
             ruleText.rectTransform.anchorMax = new Vector2(1, 1);
             ruleText.rectTransform.offsetMax = new Vector2(-18, -34);
-            var display = Box(panel, "Display Box", new Vector2(.6f, 1), new Vector2(1, 1), new Vector2(10, -432), new Vector2(-26, -334));
-            Label(display, "Display Heading", "DISPLAY", 16, true, 18, 8, 300, 22).color = ArcadeLobbyScreen.PaleBlue;
-            DisplayRow(display, "Show Event Tiles", ModeOptions.ShowEventTiles, 18, 30);
-            if (FindFirstObjectByType<ArenaMatch>(FindObjectsInactive.Include) == null)
+            if (!arena)
             {
+                var display = Box(panel, "Display Box", new Vector2(.6f, 1), new Vector2(1, 1), new Vector2(10, -432), new Vector2(-26, -334));
+                Label(display, "Display Heading", "DISPLAY", 16, true, 18, 8, 300, 22).color = ArcadeLobbyScreen.PaleBlue;
+                DisplayRow(display, "Show Event Tiles", ModeOptions.ShowEventTiles, 18, 30);
                 if (session.HasMonsterRole)
                     DisplayRow(display, "Show Task Names", ModeOptions.ShowTaskNames, 18, 49);
                 else
@@ -133,7 +135,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             return fill;
         }
 
-        // A clickable row with a box that fills in when the option is on. Saved on this computer.
+        // A clickable row with a box that fills in when the option is on. Only the host can change it.
         private void DisplayRow(RectTransform panel, string text, string key, float x, float y)
         {
             var row = Rect(panel, text, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, -y - 19), new Vector2(x + 400, -y));
@@ -150,8 +152,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
             // Unity hides text that is even slightly taller than its box, so never clip the option name.
             label.verticalOverflow = VerticalWrapMode.Overflow;
             label.alignment = TextAnchor.MiddleLeft;
-            button.onClick.AddListener(() => ModeOptions.SetBool(key, !ModeOptions.GetDisplay(key)));
-            displayRows.Add((key, box, label));
+            button.onClick.AddListener(() => session.SetMatchDisplay(key, !ModeOptions.GetDisplay(key)));
+            displayRows.Add((key, button, box, label));
         }
 
         public void Open()
@@ -187,6 +189,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             foreach (var row in displayRows)
             {
                 bool on = ModeOptions.GetDisplay(row.key);
+                row.button.interactable = session.CanEditMatchOptions;
                 row.box.color = on ? ArcadeMenuKit.Teal : ArcadeLobbyScreen.DeepNavy;
                 row.label.color = on ? Color.white : ArcadeLobbyScreen.OffText;
             }

@@ -2,25 +2,65 @@ using UnityEngine;
 
 namespace Escape4Now.GameModes
 {
-    // Local choices are saved on this computer. Online rooms temporarily use the host's difficulty instead.
+    // Local choices are saved on this computer. Online rooms temporarily use the host's difficulty and
+    // display options instead, so everyone in the room plays with the same rules and sees the same help.
     //A missing value means "use the Inspector value", so nothing changes until a player picks something.
     public static class ModeOptions
     {
         private static object roomOwner;
         private static int roomDifficulty;
+        // The room's display options as bits (see DisplayBit). Only used while a room owns the rules.
+        private static int roomDisplay;
         public const string RaceSolo = "E4N_Race_Solo";
         public const string RaceExitKey = "E4N_Race_ExitNeedsKey";
         public const string Difficulty = "E4N_Difficulty";
-        // Display help chosen on the Options page. Each computer keeps its own, even in online rooms,
-        // because they only change what this screen shows, not the rules.
+        // Display help chosen on the Options page. Shown event tiles, items and the key are information,
+        // so online the host picks them for the whole room and bots get the same information.
         public const string ShowEventTiles = "E4N_Show_EventTiles";
         public const string ShowItemObstacles = "E4N_Show_ItemObstacles";
         public const string ShowKeyLocation = "E4N_Show_KeyLocation";
         public const string ShowTaskNames = "E4N_Show_TaskNames";
 
-        // A display choice as the Options page shows it. Unsaved choices use the scenes' defaults:
-        // Survival task names on, everything else off.
-        public static bool GetDisplay(string key) => GetBool(key, key == ShowTaskNames);
+        // A display choice as the Options page shows it: the room's while in an online room, otherwise this
+        // computer's. Unsaved choices use the scenes' defaults: Survival task names on, everything else off.
+        public static bool GetDisplay(string key) => roomOwner != null ? (roomDisplay & DisplayBit(key)) != 0 : GetLocalDisplay(key);
+        public static bool GetLocalDisplay(string key) => GetBool(key, key == ShowTaskNames);
+
+        private static readonly string[] DisplayKeys = { ShowEventTiles, ShowItemObstacles, ShowKeyLocation, ShowTaskNames };
+        public static int DisplayBit(string key) => 1 << System.Array.IndexOf(DisplayKeys, key);
+        // This computer's saved display choices, packed into bits for sending to a room.
+        public static int LocalDisplayMask
+        {
+            get
+            {
+                int mask = 0;
+                foreach (string key in DisplayKeys) if (GetLocalDisplay(key)) mask |= DisplayBit(key);
+                return mask;
+            }
+        }
+        // What is shown right now, room or local.
+        public static int CurrentDisplayMask
+        {
+            get
+            {
+                int mask = 0;
+                foreach (string key in DisplayKeys) if (GetDisplay(key)) mask |= DisplayBit(key);
+                return mask;
+            }
+        }
+        public const int AllDisplayBits = 15;
+
+        public static void SetRoomDisplay(object owner, int mask)
+        {
+            roomOwner = owner;
+            roomDisplay = mask & AllDisplayBits;
+        }
+
+        // Like ApplyRoomDifficulty: a match snapshot carries the host's display options too.
+        public static void ApplyRoomDisplay(int mask)
+        {
+            if (roomOwner != null) roomDisplay = mask & AllDisplayBits;
+        }
 
         public static bool GetBool(string key, bool inspectorValue)
             => PlayerPrefs.HasKey(key) ? PlayerPrefs.GetInt(key) == 1 : inspectorValue;
@@ -48,6 +88,7 @@ namespace Escape4Now.GameModes
             if (roomOwner != null) roomDifficulty = Mathf.Clamp(level, 0, 2);
         }
 
+        // Leaving the room also stops using its display options.
         public static void ClearRoomDifficulty(object owner)
         {
             if (ReferenceEquals(roomOwner, owner)) roomOwner = null;

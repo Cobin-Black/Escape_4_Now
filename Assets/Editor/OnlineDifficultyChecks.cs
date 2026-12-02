@@ -63,7 +63,7 @@ public static class OnlineDifficultyChecks
             catch (Exception e) { Debug.LogException(e); Finish(1); yield break; }
             if (next is IEnumerator nested) stack.Push(nested); else yield return next;
         }
-        Debug.Log("ONLINE DIFFICULTY PASSED: four mode option pages, host authority, guest settings, Ready reset, snapshot rules, rematch carry, local preference isolation and each player's own display options.");
+        Debug.Log("ONLINE DIFFICULTY PASSED: four mode option pages, host authority, guest settings, Ready reset, snapshot rules, rematch carry, local preference isolation and the host's display options for everyone.");
         Finish(0);
     }
     private static void Finish(int code)
@@ -101,6 +101,8 @@ public static class OnlineDifficultyChecks
             session.SetMatchDifficulty(2);
             Require(session.MatchDifficulty == 2 && ready.Count == 0, "Difficulty change clears all Ready slots");
             Require(ModeOptions.LocalDifficulty == 1, "Online settings do not overwrite local preferences");
+            // The host picks the room's display options too: everything on except task names.
+            HostDisplay(session, true, true, true, false);
             object lobby = Call(session, "CaptureLobby");
             string lobbyJson = JsonUtility.ToJson(lobby);
             Require(lobbyJson.Contains("\"difficulty\":2") && lobbyJson.Contains("\"hasOptions\":true"), "Host publishes its rules");
@@ -123,8 +125,6 @@ public static class OnlineDifficultyChecks
                 yield return null;
             }
 
-            // The host's own display choices: everything on except task names (which default to on).
-            SetDisplay(true, true, true, false);
             // Play uses the same local controller values selected by the online host.
             Require(transport.StartHostedMatch(true), "Bot-filled online match starts");
             yield return null;
@@ -147,8 +147,8 @@ public static class OnlineDifficultyChecks
 
             // Recreate the guest side with deliberately different saved local settings.
             ModeOptions.SetDifficulty(0);
-            // Display options are each player's own, so the guest's differ from the host's.
-            SetDisplay(true, false, true, false);
+            // The guest's own saved display choices differ from the host's. The room's must win.
+            SetDisplay(false, false, false, true);
             yield return SceneManager.LoadSceneAsync(scene);
             yield return null; yield return null;
             session = Object.FindFirstObjectByType<OnlineRaceSession>();
@@ -167,6 +167,12 @@ public static class OnlineDifficultyChecks
             Call(session, "ApplyLobbyState", JsonUtility.FromJson(lobbyJson, messageType));
             Require(session.MatchDifficulty == 2 && !session.CanEditMatchOptions, "Guest receives the host's Hard selection");
             session.SetMatchDifficulty(0); Require(session.MatchDifficulty == 2, "Guest cannot change room rules");
+            if (!scene.Contains("FreeForAll") && !scene.Contains("HotPotato"))
+            {
+                int hostDisplay = session.MatchDisplay;
+                session.SetMatchDisplay(ModeOptions.ShowKeyLocation, false);
+                Require(session.MatchDisplay == hostDisplay, "Guest cannot change the room's display options");
+            }
             view.Open(); yield return null;
             cards = view.OptionsButton.transform.parent.Find("Match Options Overlay/Options Frame/Panel/Difficulty Cards");
             Require(cards.GetComponentsInChildren<Button>().All(b => !b.interactable), "Guest can read but cannot edit difficulty cards");
@@ -188,12 +194,14 @@ public static class OnlineDifficultyChecks
             else Require(Object.FindFirstObjectByType<OnlineModeMatch>().Apply(4, state), "Mode snapshot starts guest match");
             Require(ModeOptions.GetDifficulty() == 2, "Snapshot restores host rules even before another lobby update");
             yield return null;
-            RequireDisplay(true, false, true, false, "Guest");
+            // Everyone in the room gets the host's display options, so nobody sees more than anyone else.
+            RequireDisplay(true, true, true, false, "Guest");
             // Match snapshots do not save the host's choice into this guest's PlayerPrefs.
             Require(ModeOptions.LocalDifficulty == 0, "Guest's local Easy preference is preserved");
             // A dropped room returns the guest to its own choice, not the old host's.
             Call(session, "ResetLobby");
             Require(session.MatchDifficulty == 0, "A dropped room restores the guest's own difficulty");
+            Require(session.MatchDisplay == ModeOptions.LocalDisplayMask, "A dropped room restores the guest's own display options");
             typeof(RelayRoomConnection).GetProperty("Active").SetValue(session.Relay, false);
             ModeOptions.ClearRoomDifficulty(session);
             Require(ModeOptions.GetDifficulty() == 0, "Leaving online restores local difficulty");
@@ -203,6 +211,15 @@ public static class OnlineDifficultyChecks
     }
     private static readonly string[] DisplayKeys =
         { ModeOptions.ShowEventTiles, ModeOptions.ShowItemObstacles, ModeOptions.ShowKeyLocation, ModeOptions.ShowTaskNames };
+
+    // The host sets the room's display options through the room, like a click on the Options page.
+    private static void HostDisplay(OnlineRaceSession session, bool events, bool items, bool key, bool tasks)
+    {
+        session.SetMatchDisplay(ModeOptions.ShowEventTiles, events);
+        session.SetMatchDisplay(ModeOptions.ShowItemObstacles, items);
+        session.SetMatchDisplay(ModeOptions.ShowKeyLocation, key);
+        session.SetMatchDisplay(ModeOptions.ShowTaskNames, tasks);
+    }
 
     private static void SetDisplay(bool events, bool items, bool key, bool tasks)
     {
@@ -218,7 +235,8 @@ public static class OnlineDifficultyChecks
         var arena = Object.FindFirstObjectByType<ArenaMatch>();
         if (arena != null)
         {
-            Require(arena.Events.EventLocationsVisible == events, who + " arena event tiles follow the Options page");
+            // King of the Hill and Hot Potato have no display options; the Race/Survival choice must not leak in.
+            Require(!arena.Events.EventLocationsVisible, who + " arena keeps event tiles hidden (no display options)");
             return;
         }
         var local = Object.FindFirstObjectByType<LocalMultiplayerSession>();

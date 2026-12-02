@@ -15,14 +15,10 @@ namespace Escape4Now.Arena
         [Header("Map Assistance / Indicators Only")]
         [SerializeField]
         private bool eventLocationsVisible;
-        // Follows the Options page choice (off until a player turns it on), so it always matches the page.
-        public bool EventLocationsVisible => Escape4Now.GameModes.ModeOptions.GetDisplay(Escape4Now.GameModes.ModeOptions.ShowEventTiles);
+        // King of the Hill and Hot Potato have no display options, so this stays on the Inspector value.
+        public bool EventLocationsVisible => eventLocationsVisible;
 
-        public void SetEventLocationsVisible(bool visible)
-        {
-            eventLocationsVisible = visible;
-            Escape4Now.GameModes.ModeOptions.SetBool(Escape4Now.GameModes.ModeOptions.ShowEventTiles, visible);
-        }
+        public void SetEventLocationsVisible(bool visible) => eventLocationsVisible = visible;
         private readonly List<ArenaEventEntry> selected = new List<ArenaEventEntry>();
         private readonly List<ArenaEventState> active = new List<ArenaEventState>();
         private readonly Dictionary<ArenaEventEntry, int> uses = new Dictionary<ArenaEventEntry, int>();
