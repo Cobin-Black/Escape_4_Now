@@ -1168,6 +1168,7 @@ namespace Escape4Now.Player
             Vector2Int best = spots[0];
             foreach (var spot in spots)
                 if (GetDistanceToFootprint(spot) < GetDistanceToFootprint(best)) best = spot;
+            // Mark the choice now so an unreachable station is not selected again on every decision.
             aiSearchedSpots.Add(best);
             return best;
         }

@@ -284,6 +284,7 @@ namespace Escape4Now.Bots
             if (!crossesHarm)
                 return false;
 
+            // Remember visited tiles and the steps back, so the detour search cannot loop.
             var previous = new Dictionary<Vector2Int, Vector2Int>();
             var queue = new Queue<Vector2Int>();
             queue.Enqueue(player.GridPosition);
@@ -315,6 +316,7 @@ namespace Escape4Now.Bots
             return true;
         }
 
+        // Only events marked negative count as hazards for this detour decision.
         private static bool IsHarmful(MapEventController events, Vector2Int cell)
             => events.TryGetEvent(cell, out MapEventType type) && MapEventController.Category(type) == MapEventCategory.Negative;
 

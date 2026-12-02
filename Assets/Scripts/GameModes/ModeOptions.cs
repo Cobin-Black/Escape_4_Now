@@ -27,6 +27,7 @@ namespace Escape4Now.GameModes
         public static bool GetLocalDisplay(string key) => GetBool(key, key == ShowTaskNames);
 
         private static readonly string[] DisplayKeys = { ShowEventTiles, ShowItemObstacles, ShowKeyLocation, ShowTaskNames };
+        // Each option uses one bit. Keep this order stable so host and guests interpret the flags the same way.
         public static int DisplayBit(string key) => 1 << System.Array.IndexOf(DisplayKeys, key);
         // This computer's saved display choices, packed into bits for sending to a room.
         public static int LocalDisplayMask
@@ -48,8 +49,10 @@ namespace Escape4Now.GameModes
                 return mask;
             }
         }
+        // Four supported flags: this mask excludes unrelated bits from room settings.
         public const int AllDisplayBits = 15;
 
+        // Apply the room choice in memory; do not replace this computer's saved local choices.
         public static void SetRoomDisplay(object owner, int mask)
         {
             roomOwner = owner;

@@ -221,6 +221,7 @@ public static class OnlineDifficultyChecks
         session.SetMatchDisplay(ModeOptions.ShowTaskNames, tasks);
     }
 
+    // Give the simulated guest different local choices to prove the host's settings take priority.
     private static void SetDisplay(bool events, bool items, bool key, bool tasks)
     {
         ModeOptions.SetBool(ModeOptions.ShowEventTiles, events);

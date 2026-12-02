@@ -152,6 +152,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             // Unity hides text that is even slightly taller than its box, so never clip the option name.
             label.verticalOverflow = VerticalWrapMode.Overflow;
             label.alignment = TextAnchor.MiddleLeft;
+            // Send changes through the room so its host check and Ready reset still apply.
             button.onClick.AddListener(() => session.SetMatchDisplay(key, !ModeOptions.GetDisplay(key)));
             displayRows.Add((key, button, box, label));
         }
@@ -188,6 +189,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 : session.CanEditMatchOptions ? hostNote : guestNote;
             foreach (var row in displayRows)
             {
+                // Read the accepted room value, not the guest's private saved preference.
                 bool on = ModeOptions.GetDisplay(row.key);
                 row.button.interactable = session.CanEditMatchOptions;
                 row.box.color = on ? ArcadeMenuKit.Teal : ArcadeLobbyScreen.DeepNavy;

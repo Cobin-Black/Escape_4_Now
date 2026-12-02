@@ -25,6 +25,7 @@ namespace Escape4Now.Multiplayer
     {
         public int seed, exitX, exitY, turn, round, blackout;
         public bool hasOptions;
+        // Display is the host's packed reveal flags, applied with difficulty before the guest builds its board.
         public int difficulty, display;
         public bool paused;
         public SchoolMapGenerationSettings mapSettings;

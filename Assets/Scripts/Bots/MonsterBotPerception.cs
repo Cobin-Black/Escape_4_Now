@@ -34,6 +34,7 @@ namespace Escape4Now.Bots
         public void Observe(SurvivalMap map, Vector2Int anchor, PlayerCharacter[] players, int turn, MonsterBotSettings settings)
         {
             VisibleTarget = null;
+            // Rebuild sight each decision so a survivor behind cover is no longer an attack target.
             Visible.Clear();
             int range = map.Events != null && map.Events.BlackoutTurns > 0
                 ? Mathf.Min(settings.detectionTiles, settings.blackoutDetectionTiles) : settings.detectionTiles;

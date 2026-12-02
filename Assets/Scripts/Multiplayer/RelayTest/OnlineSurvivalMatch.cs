@@ -168,6 +168,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             if (state.hasOptions)
             {
                 Escape4Now.GameModes.ModeOptions.ApplyRoomDifficulty(state.difficulty);
+                // Task names and event markers must use the same help settings on every computer.
                 Escape4Now.GameModes.ModeOptions.ApplyRoomDisplay(state.display);
             }
             if (!Started)

@@ -59,6 +59,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
         // The host turns one display option on or off for the whole room.
         public void SetMatchDisplay(string key, bool on)
         {
+            // Change just this option and keep the other room display choices as they are.
             int mask = on ? selectedDisplay | ModeOptions.DisplayBit(key) : selectedDisplay & ~ModeOptions.DisplayBit(key);
             if (!CanEditMatchOptions || mask == selectedDisplay) return;
             selectedDisplay = mask;
@@ -190,6 +191,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             public bool request, ready, profile, fillWithBots;
             // Ready requests include the rules revision they were made for.
             public bool hasOptions;
+            // Display packs the four reveal choices; revision identifies the rules players marked Ready for.
             public int difficulty, optionsRevision, display;
             public string name;
             public int skin, monsterSlot = -1;
@@ -531,6 +533,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 // Ignore an old lobby update after a newer difficulty choice.
                 if (optionsReceived && message.optionsRevision < optionsRevision) return;
                 if (ownDifficulty < 0) ownDifficulty = selectedDifficulty;
+                // Remember the guest's original choice only once, before applying the host's updates.
                 if (ownDisplay < 0) ownDisplay = selectedDisplay;
                 selectedDifficulty = message.difficulty;
                 selectedDisplay = message.display;
@@ -749,6 +752,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             // A guest goes back to the difficulty it had before joining; a host keeps its own choice.
             if (ownDifficulty >= 0) selectedDifficulty = ownDifficulty;
             ownDifficulty = -1;
+            // A dropped room restores the guest's own display help, rather than keeping the old host's.
             if (ownDisplay >= 0) selectedDisplay = ownDisplay;
             ownDisplay = -1;
             ModeOptions.SetRoomDifficulty(this, selectedDifficulty);

@@ -55,6 +55,7 @@ public static class ModeOptionsChecks
         if (EditorApplication.timeSinceStartup > deadline) { Debug.LogError("Mode options checks timed out"); Finish(1); }
     }
 
+    // Catch failures inside nested checks too, so they produce a failing Unity exit code.
     private static IEnumerator Guard(IEnumerator check)
     {
         var stack = new Stack<IEnumerator>();
@@ -119,6 +120,7 @@ public static class ModeOptionsChecks
         local.SetBotPlayer(0, true);
         local.SetBotPlayer(1, true);
         Require(local.TryStartLocalMatch(2), scene + " starts: " + local.Status);
+        // Keep bots still while checking settings, so their actions cannot change the test conditions.
         foreach (var player in local.Participants)
         {
             var race = player.GetComponent<BotController>();

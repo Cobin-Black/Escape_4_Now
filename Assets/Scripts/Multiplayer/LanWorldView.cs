@@ -178,6 +178,7 @@ namespace Escape4Now.Multiplayer
             if (state.hasOptions)
             {
                 Escape4Now.GameModes.ModeOptions.ApplyRoomDifficulty(state.difficulty);
+                // Use the host's reveal choices even if this is the guest's first match update.
                 Escape4Now.GameModes.ModeOptions.ApplyRoomDisplay(state.display);
             }
             if (!hasLayout)
