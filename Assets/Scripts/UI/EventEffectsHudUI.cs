@@ -63,8 +63,6 @@ namespace Escape4Now.UI
         [SerializeField] private string carAlarmNames = "Car Alarm";
 
         private RectTransform section;
-        private RectTransform notice;
-        private float noticeStart;
         private Text label;
         private Image divider;
         private readonly List<string> lines = new List<string>();
@@ -73,12 +71,6 @@ namespace Escape4Now.UI
 
         public IReadOnlyList<string> Lines => lines;
 
-        // Remember where the event notice starts, since it moves up to make room for the effects.
-        private void Awake()
-        {
-            notice = hud != null ? hud.Find("Event Notice") as RectTransform : null;
-            if (notice != null) noticeStart = notice.anchoredPosition.y;
-        }
 
         // True when the Latest Result is about an effect this list already shows, so it isn't shown twice.
         public bool Covers(string message)
@@ -89,26 +81,24 @@ namespace Escape4Now.UI
             return false;
         }
 
-        // Called by MatchHudUI every frame. bottom is how much room the sections below it use.
+        // Called by MatchHudUI every frame. top is how far below the top of the panel this list starts.
         // Returns the height this section needs, or 0 when there is nothing to show.
-        public float Layout(float bottom)
+        public float Layout(float top)
         {
             Collect();
             if (lines.Count == 0 || hud == null)
             {
                 if (section != null) section.gameObject.SetActive(false);
-                PlaceNotice(bottom, 0f);
                 return 0f;
             }
             if (section == null) Build();
             section.gameObject.SetActive(true);
             label.text = "<color=#" + ColorUtility.ToHtmlStringRGB(headingColor) + ">" + heading + "</color>\n" + string.Join("\n", lines);
             // Long lines can wrap, so size the section from the text's real height.
-            section.anchoredPosition = new Vector2(0f, bottom);
+            section.anchoredPosition = new Vector2(0f, -top);
             section.sizeDelta = new Vector2(0f, (lines.Count + 1) * lineHeight + 10f);
             float height = Mathf.Max((lines.Count + 1) * lineHeight, label.preferredHeight) + 10f;
             section.sizeDelta = new Vector2(0f, height);
-            PlaceNotice(bottom, height);
             return height;
         }
 
@@ -175,15 +165,6 @@ namespace Escape4Now.UI
             }
         }
 
-        // From the bottom up: the Survival section, then the effects, then the event notice.
-        // In Race there is no section below, so the notice just moves up by the effects' height.
-        private void PlaceNotice(float bottom, float height)
-        {
-            if (notice == null) return;
-            float y = bottom > 0f ? bottom + 8f : noticeStart;
-            notice.anchoredPosition = new Vector2(notice.anchoredPosition.x, y + height);
-        }
-
         // Show a line and remember which event names it stands for.
         private void Add(string line, string names)
         {
@@ -201,9 +182,9 @@ namespace Escape4Now.UI
             var go = new GameObject("Event Effects", typeof(RectTransform));
             section = (RectTransform)go.transform;
             section.SetParent(hud, false);
-            section.anchorMin = new Vector2(0f, 0f);
-            section.anchorMax = new Vector2(1f, 0f);
-            section.pivot = new Vector2(.5f, 0f);
+            section.anchorMin = new Vector2(0f, 1f);
+            section.anchorMax = new Vector2(1f, 1f);
+            section.pivot = new Vector2(.5f, 1f);
 
             var line = new GameObject("Divider", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
             var lineRect = (RectTransform)line.transform;

@@ -34,7 +34,8 @@ The HUD has an **EFFECTS** list. It shows every player's effects, the current pl
 with their name in front, and what each one does and when, like
 "Lucky Roll: next turn, keep higher die", "Freeze: skip your next turn" or "Second Chance: blocks next bad event",
 plus effects on everyone with the turns left (Blackout, and in Survival Rain, Mud, Sprinklers, Fallen Branch and
-Car Alarm). Online guests see the same list. The text is on **Event Effects HUD UI** in the `MatchInterface` prefab.
+Car Alarm). Online guests see the same list. The HUD stacks the objective, the latest result and this list right under
+each other, so it only grows when there's more to show (spacing is on **Match HUD UI**). The text is on **Event Effects HUD UI** in the `MatchInterface` prefab.
 
 Moving the map pointer over a tile lifts it and shows a label above it: the event's name in Race, or
 "Good event", "Bad event" or "Surprise event" in Survival. The pointer is the **Map Pointer / Point** action in

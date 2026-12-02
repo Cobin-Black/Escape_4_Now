@@ -22,12 +22,18 @@ namespace Escape4Now.UI
         [SerializeField] private GameObject timerDivider;
         [SerializeField] private DiceDisplay dice;
         [SerializeField] private RectTransform attachedNotice;
-        [SerializeField, Tooltip("Optional. Lists the current player's event effects and how long they last.")]
+        [SerializeField, Tooltip("Optional. Lists the players' event effects and how long they last.")]
         private EventEffectsHudUI effects;
+        [Header("Stacking")]
+        [SerializeField, Min(0f), Tooltip("Space between the objective, the latest result and the effects list.")]
+        private float sectionGap = 6f;
+        [SerializeField, Min(0f), Tooltip("Space under the last section, above the Survival health or abilities.")]
+        private float bottomPadding = 8f;
+        [SerializeField, Min(1f), Tooltip("Height of the OBJECTIVE heading above the objective text.")]
+        private float objectiveHeadingHeight = 18f;
         [Header("Panel Layout")]
-        [SerializeField, Min(1f)] private float heightWithObjective = 210f;
-        [SerializeField, Min(1f)] private float heightWithoutObjective = 121f;
-        [SerializeField, Min(1f)] private float heightWithoutObjectiveWithNotice = 168f;
+        [SerializeField, Min(1f), Tooltip("Height of the turn and dice rows. The sections below stack under them.")]
+        private float heightWithoutObjective = 121f;
         [Header("Copy")]
         [SerializeField] private string turnFormat = "TURN  {0}";
         [SerializeField] private string movesFormat = "MOVES {0}";
@@ -92,28 +98,61 @@ namespace Escape4Now.UI
             bool hasObjective = !string.IsNullOrEmpty(text);
             objectiveSection.SetActive(hasObjective);
             objective.text = text;
-            float panelHeight = hasObjective ? heightWithObjective
-            : attachedNotice != null && attachedNotice.gameObject.activeSelf ? heightWithoutObjectiveWithNotice
-            : heightWithoutObjective;
+
+            // Stack the sections from the top, each one only as tall as its text, so there is no empty gap:
+            // objective, then the latest result, then the effects list.
+            var sectionRect = (RectTransform)objectiveSection.transform;
+            float y = hasObjective ? -sectionRect.anchoredPosition.y : heightWithoutObjective - bottomPadding;
+            if (hasObjective)
+            {
+                var textRect = objective.rectTransform;
+                float textHeight = Mathf.Max(textRect.sizeDelta.y, objective.preferredHeight);
+                textRect.sizeDelta = new Vector2(textRect.sizeDelta.x, textHeight);
+                // A little room under the last line, the same as the saved layout.
+                float sectionHeight = objectiveHeadingHeight + textHeight + 4f;
+                sectionRect.sizeDelta = new Vector2(sectionRect.sizeDelta.x, sectionHeight);
+                y += sectionHeight;
+            }
+            if (attachedNotice != null && attachedNotice.gameObject.activeSelf)
+            {
+                var message = attachedNotice.GetComponentInChildren<Text>();
+                float noticeHeight = message != null ? Mathf.Ceil(message.preferredHeight) + 2f : attachedNotice.sizeDelta.y;
+                PlaceBelow(attachedNotice, y + sectionGap, noticeHeight);
+                y += sectionGap + noticeHeight;
+            }
+            if (effects != null)
+            {
+                float effectsHeight = effects.Layout(y + sectionGap);
+                if (effectsHeight > 0f) y += sectionGap + effectsHeight;
+            }
+            float panelHeight = y + bottomPadding;
 
             // Add space for Health or Abilities only in Survival Mode.
             bool survivalMode = context.Session != null
                 && context.Session.Mode is Escape4Now.GameModes.SurvivalModeController;
 
-            float below = 0f;
             if (survivalMode)
             {
                 bool isMonsterTurn = monsterTurn;
 
-                below = isMonsterTurn ? 92f : 40f;
-                panelHeight += below;
+                panelHeight += isMonsterTurn ? 92f : 40f;
             }
-
-            // Event effects go just above the Survival health/abilities section, or at the bottom in Race.
-            if (effects != null) panelHeight += effects.Layout(below);
 
             ((RectTransform)panel.transform).SetSizeWithCurrentAnchors(
                 RectTransform.Axis.Vertical, panelHeight);
+        }
+
+        // Put a section at a distance from the top of the panel, keeping its side margins.
+        private static void PlaceBelow(RectTransform rect, float top, float height)
+        {
+            float left = rect.offsetMin.x, right = rect.offsetMax.x;
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(1f, 1f);
+            rect.pivot = new Vector2(0f, 1f);
+            rect.offsetMin = new Vector2(left, 0f);
+            rect.offsetMax = new Vector2(right, 0f);
+            rect.anchoredPosition = new Vector2(left, -top);
+            rect.sizeDelta = new Vector2(right - left, height);
         }
     }
 }

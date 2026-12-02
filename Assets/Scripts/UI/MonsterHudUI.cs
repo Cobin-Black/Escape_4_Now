@@ -39,7 +39,6 @@ namespace Escape4Now.UI
         private Text stompLabel;
         private Text stompStatus;
 
-        private RectTransform eventNotice;
         private Image divider;
 
         // Updates the Survival Mode HUD each frame.
@@ -130,13 +129,7 @@ namespace Escape4Now.UI
             section.sizeDelta = new Vector2(0f, sectionHeight);
 
             // Move Event Notice above Health or Abilities.
-            // When the event effects list is on the HUD, it places the notice above itself instead.
-            if (eventNotice != null && GetComponent<EventEffectsHudUI>() == null)
-            {
-                eventNotice.anchoredPosition = new Vector2(
-                    eventNotice.anchoredPosition.x,
-                    sectionHeight + 8f);
-            }
+            // MatchHudUI places the event notice, stacked under the objective.
 
             // Position the divider above the section.
             if (divider != null)
@@ -225,7 +218,6 @@ namespace Escape4Now.UI
             CreateAbilityRow("Stomp", 2,
                 out stompLabel, out stompStatus);
 
-            eventNotice = hud.Find("Event Notice") as RectTransform;
 
             var dividerObject = new GameObject(
                 "Survival Divider",

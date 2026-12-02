@@ -127,8 +127,10 @@ public static class NativeUiChecks
             if (original.IsChildOf(reference.Find("Event Notice"))) continue;
             var path = AnimationUtility.CalculateTransformPath(original, reference);
             var actual = panel.Find(path) as RectTransform;
-            Require(actual != null && actual.sizeDelta == original.sizeDelta &&
-                actual.anchoredPosition == original.anchoredPosition,
+            // The objective grows to fit its text, so only its height may differ from the prefab.
+            bool grows = path == "Objective" || path == "Objective/Description";
+            Require(actual != null && actual.anchoredPosition == original.anchoredPosition
+                && (grows ? actual.sizeDelta.x == original.sizeDelta.x && actual.sizeDelta.y >= original.sizeDelta.y - .5f : actual.sizeDelta == original.sizeDelta),
                 "Shared HUD geometry: " + path);
             var originalText = original.GetComponent<Text>();
             if (originalText == null) continue;
@@ -142,9 +144,7 @@ public static class NativeUiChecks
         var hud = new SerializedObject(context.GetComponentInChildren<MatchHudUI>(true));
         Require(panel.Find("Objective").gameObject.activeSelf == hasObjective,
             "Objective appears only when the mode provides one");
-        float expectedHeight = hud.FindProperty(hasObjective ? "heightWithObjective" : "heightWithoutObjective").floatValue;
-        expectedHeight += ModeHudHeight(context);
-        Require(panel.rect.height == expectedHeight, "HUD includes its configured objective and mode-specific sections");
+        RequireStacked(panel, "HUD sections");
         Require(panel.Find("Timer").gameObject.activeSelf == (context.Timer != null) &&
             panel.Find("Details Divider").gameObject.activeSelf == (context.Timer != null),
             "Timer and its divider are hidden together when absent");
@@ -152,11 +152,32 @@ public static class NativeUiChecks
             "HUD displays the current mode's own objective");
     }
 
-    // Room the event effects list takes on the HUD, like "Blackout: 3 turns left". 0 when it is hidden.
-    private static float EffectsHeight(Component hud)
+    // The HUD stacks its sections with no big empty gaps: objective, latest result, effects, then the Survival
+    // health or abilities at the bottom. Each one fits inside the panel and none of them overlap.
+    private static void RequireStacked(RectTransform panel, string what)
     {
-        var section = hud.transform.Find("HUD/Event Effects") as RectTransform;
-        return section != null && section.gameObject.activeSelf ? section.rect.height : 0f;
+        Canvas.ForceUpdateCanvases();
+        var sections = new System.Collections.Generic.List<(string name, float top, float bottom)>();
+        var corners = new Vector3[4];
+        foreach (string name in new[] { "Objective", "Event Notice", "Event Effects", "Survival HUD Section" })
+        {
+            var rect = panel.Find(name) as RectTransform;
+            if (rect == null || !rect.gameObject.activeSelf) continue;
+            rect.GetWorldCorners(corners);
+            float bottom = panel.InverseTransformPoint(corners[0]).y, top = panel.InverseTransformPoint(corners[1]).y;
+            sections.Add((name, top, bottom));
+        }
+        sections.Sort((a, b) => b.top.CompareTo(a.top));
+        Rect area = panel.rect;
+        for (int i = 0; i < sections.Count; i++)
+        {
+            var section = sections[i];
+            Require(section.top <= area.yMax + .5f && section.bottom >= area.yMin - .5f, what + ": " + section.name + " fits inside the panel");
+            if (i == 0) continue;
+            float gap = sections[i - 1].bottom - section.top;
+            Require(gap >= -.5f, what + ": " + section.name + " does not overlap " + sections[i - 1].name);
+            Require(gap <= 20f, what + ": no big empty gap above " + section.name + " (" + gap + ")");
+        }
     }
 
     private static float ModeHudHeight(MatchUIContext context)
@@ -816,10 +837,7 @@ public static class NativeUiChecks
                 var hudSettings = new SerializedObject(hud);
                 var objective = (Text)hudSettings.FindProperty("objective").objectReferenceValue;
                 bool hasObjective = objective.gameObject.activeInHierarchy;
-                Require(Mathf.Approximately(hudBounds.height / ((RectTransform)hud.transform.Find("HUD")).lossyScale.y,
-                    hudSettings.FindProperty(hasObjective ? "heightWithObjective" : "heightWithoutObjectiveWithNotice").floatValue + ModeHudHeight(context)
-                    + EffectsHeight(hud)),
-                    "Event feedback leaves room for the mode-specific HUD section");
+                RequireStacked((RectTransform)hud.transform.Find("HUD"), "HUD with event feedback: " + text);
                 if (hasObjective)
                 {
                     Require(!MatchUIContext.ScreenRect(objective.rectTransform).Overlaps(bounds),
