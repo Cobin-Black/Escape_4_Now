@@ -36,7 +36,7 @@ namespace Escape4Now.UI
         [SerializeField, Tooltip("{0} = the change, like +2 or -1.")] private string movesNowFormat = "{0} moves this roll";
         [SerializeField] private string secondChanceText = "Second Chance: blocks a bad event";
         [SerializeField] private string protectedText = "Safe from players until your turn";
-        [SerializeField] private string monsterSafeText = "Safe from the monster for now";
+        [SerializeField] private string monsterSafeText = "Safe from the monster this turn";
         [SerializeField, Tooltip("How other players' effects are shown. {0} = their name, {1} = the effect.")]
         private string otherPlayerFormat = "{0}: {1}";
 

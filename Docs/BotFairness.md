@@ -28,9 +28,10 @@ Guests just see the host's movement, task progress and monster warnings.
   and it always goes after the closest survivor. During a Blackout it only sees as far as Blackout Detection Tiles.
   Turn See Whole Map off to use Detection Tiles and line of sight instead. Then, when it loses a survivor,
   it searches where they were last seen.
-  When the monster hits a survivor (person or bot), the survivor is thrown away from it and is safe from it for
-  the rest of that monster turn, so they can get away. Set **Hit Knockback Tiles** (default 1) and **Hit Safe Rounds** (default 0, extra rounds of safety)
-  under **Monster Hits** in the Survival rules asset. The AI monster goes after survivors it can still hurt first.
+  Monster hits use the team's existing rules: running or charging into a survivor pushes them back up to two
+  tiles, and Stomp now uses that same push so a cornered survivor gets thrown clear. A survivor who loses two
+  hearts in one monster turn can't be hurt again until that turn ends. The AI monster goes after survivors it
+  can still hurt first.
   Under **Hunting** on the monster: it picks who to chase by distance, how close they are to escaping
   (**Escaping Priority**) and how many hearts they have left (**Health Priority**). With **Cut Off At Exits** on,
   once the exits open it goes to the exit its target is running for when it can get there first. **Cut Off At

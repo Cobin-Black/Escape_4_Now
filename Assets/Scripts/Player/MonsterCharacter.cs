@@ -602,7 +602,7 @@ namespace Escape4Now.Player
                 if (player.GridPosition != position)
                     continue;
 
-                player.TakeMonsterHit(gridPosition);
+                player.TakeMonsterCollision(monsterDirection);
                 hitPlayer = true;
             }
 
@@ -796,7 +796,8 @@ namespace Escape4Now.Player
                 {
                     Debug.Log("Stomp hit player: " + player.name);
 
-                    player.TakeMonsterHit(gridPosition);
+                    // Stomp uses the same push as running into someone, so a cornered survivor gets thrown clear.
+                    player.TakeMonsterCollision(AwayFromMonster(player.GridPosition));
                     hitPlayer = true;
                 }
             }
@@ -891,7 +892,7 @@ namespace Escape4Now.Player
                     continue;
 
                 Debug.Log("Monster hit " + player.name + " at " + position);
-                player.TakeMonsterHit(gridPosition);
+                player.TakeDamage();
                 hitPlayer = true;
             }
 
@@ -1178,13 +1179,21 @@ namespace Escape4Now.Player
             }
             Vector2Int? goal = null;
             foreach (var cell in goals)
-                if (!goal.HasValue || Steps(target.GridPosition, cell) < Steps(target.GridPosition, goal.Value)) goal = cell;
-            if (!goal.HasValue || GetDistanceToFootprint(goal.Value) > Steps(target.GridPosition, goal.Value)) return false;
+                if (!goal.HasValue || SurvivalObjectiveLayout.Distance(target.GridPosition, cell) < SurvivalObjectiveLayout.Distance(target.GridPosition, goal.Value)) goal = cell;
+            if (!goal.HasValue || GetDistanceToFootprint(goal.Value) > SurvivalObjectiveLayout.Distance(target.GridPosition, goal.Value)) return false;
             path = FindPathToCells(new List<Vector2Int> { goal.Value });
             return true;
         }
 
-        private static int Steps(Vector2Int a, Vector2Int b) => Mathf.Abs(a.x - b.x) + Mathf.Abs(a.y - b.y);
+        // The straight direction from the monster's body to a tile, for pushing a survivor away from it.
+        private Vector2Int AwayFromMonster(Vector2Int cell)
+        {
+            var nearest = new Vector2Int(Mathf.Clamp(cell.x, gridPosition.x, gridPosition.x + 1),
+                Mathf.Clamp(cell.y, gridPosition.y, gridPosition.y + 1));
+            Vector2Int away = cell - nearest;
+            if (away == Vector2Int.zero) away = cell - gridPosition;
+            return Mathf.Abs(away.x) >= Mathf.Abs(away.y) ? new Vector2Int(away.x >= 0 ? 1 : -1, 0) : new Vector2Int(0, away.y >= 0 ? 1 : -1);
+        }
 
         // The nearest unfinished task station or exit not searched yet. Once all have been checked, start over.
         private Vector2Int? NextSearchSpot()

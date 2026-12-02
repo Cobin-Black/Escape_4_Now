@@ -437,12 +437,12 @@ namespace Escape4Now.Bots
 
             Vector2Int best = start;
             int bestDistance = DistanceToMonster(start);
-            int bestGoal = goal.HasValue ? Steps(start, goal.Value) : 0;
+            int bestGoal = goal.HasValue ? SurvivalObjectiveLayout.Distance(start, goal.Value) : 0;
             foreach (var cell in cost.Keys)
             {
                 if (exitsOpen && map.IsExit(cell)) { best = cell; break; }
                 int distance = DistanceToMonster(cell);
-                int toGoal = goal.HasValue ? Steps(cell, goal.Value) : 0;
+                int toGoal = goal.HasValue ? SurvivalObjectiveLayout.Distance(cell, goal.Value) : 0;
                 if (distance > bestDistance || (distance == bestDistance && toGoal < bestGoal))
                 {
                     best = cell;
@@ -471,12 +471,9 @@ namespace Escape4Now.Bots
                     if (!task.Completed) targets.AddRange(task.InteractionCells);
             Vector2Int? best = null;
             foreach (var cell in targets)
-                if (!best.HasValue || Steps(player.GridPosition, cell) < Steps(player.GridPosition, best.Value)) best = cell;
+                if (!best.HasValue || SurvivalObjectiveLayout.Distance(player.GridPosition, cell) < SurvivalObjectiveLayout.Distance(player.GridPosition, best.Value)) best = cell;
             return best;
         }
-
-        // Tiles between two cells, ignoring walls. Only used to break ties when running away.
-        private static int Steps(Vector2Int a, Vector2Int b) => Mathf.Abs(a.x - b.x) + Mathf.Abs(a.y - b.y);
 
         // Find the safest reachable exit once enough puzzles are completed.
         private List<Vector2Int> FindExit()

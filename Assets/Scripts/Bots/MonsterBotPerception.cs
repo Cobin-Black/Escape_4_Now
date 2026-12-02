@@ -101,7 +101,7 @@ namespace Escape4Now.Bots
             if (map == null || map.Objectives == null || map.Objectives.Exits.Count == 0) return 0;
             int best = int.MaxValue;
             foreach (var exit in map.Objectives.Exits)
-                best = Mathf.Min(best, Mathf.Abs(exit.x - cell.x) + Mathf.Abs(exit.y - cell.y));
+                best = Mathf.Min(best, SurvivalObjectiveLayout.Distance(exit, cell));
             return best;
         }
 
