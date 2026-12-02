@@ -37,6 +37,8 @@ namespace Escape4Now.UI
         [SerializeField] private string secondChanceText = "Second Chance: blocks a bad event";
         [SerializeField] private string protectedText = "Safe from players until your turn";
         [SerializeField] private string monsterSafeText = "Safe from the monster for now";
+        [SerializeField, Tooltip("How other players' effects are shown. {0} = their name, {1} = the effect.")]
+        private string otherPlayerFormat = "{0}: {1}";
 
         [Header("Effects On Everyone ({0} = amount, {1} = turns left)")]
         [SerializeField] private string blackoutFormat = "Blackout: {1} turns left";
@@ -116,24 +118,36 @@ namespace Escape4Now.UI
             lines.Clear();
             shownNames.Clear();
             if (context == null || !context.Playing || context.Finished) return;
+            // The player whose turn it is goes first, then everyone else with their name in front.
             PlayerCharacter player = context.ActivePlayer;
-            if (player != null && player.EventState != null) AddPlayer(player.EventState);
-            if (player != null && player.IsSafeFromMonster) Add(monsterSafeText, "");
+            if (player != null) AddPlayer(player, "");
+            var session = context.Session;
+            if (session != null && session.Participants != null)
+                for (int i = 0; i < session.Participants.Count; i++)
+                {
+                    var other = session.Participants[i];
+                    if (other == null || other == player || !other.isActiveAndEnabled || other.Health <= 0 || other.HasReachedExit) continue;
+                    AddPlayer(other, string.Format(otherPlayerFormat, session.GetPlayerName(i), ""));
+                }
             AddEveryone();
         }
 
-        private void AddPlayer(PlayerEventState state)
+        // One player's effects. prefix is empty for the player whose turn it is, or "Name: " for everyone else.
+        private void AddPlayer(PlayerCharacter player, string prefix)
         {
-            if (state.HasPendingFreeze) Add(freezeText, freezeNames);
-            if (state.HasLuckyRoll) Add(luckyNowText, luckyNames);
-            else if (state.HasLuckyEffect) Add(luckyNextText, luckyNames);
-            if (state.HasBadRoll) Add(badNowText, badNames);
-            else if (state.HasBadRollEffect) Add(badNextText, badNames);
-            if (state.HasRollBonus) Add(rollBonusText, rollBonusNames);
-            if (state.ReadyMovementChange != 0) Add(string.Format(movesNowFormat, Signed(state.ReadyMovementChange)), movesNames);
-            if (state.NextMovementChange != 0) Add(string.Format(movesNextFormat, Signed(state.NextMovementChange)), movesNames);
-            if (state.HasSecondChance) Add(secondChanceText, secondChanceNames);
-            if (state.IsProtectedFromPlayers) Add(protectedText, "");
+            var state = player.EventState;
+            if (state == null) return;
+            if (state.HasPendingFreeze) Add(prefix + freezeText, freezeNames);
+            if (state.HasLuckyRoll) Add(prefix + luckyNowText, luckyNames);
+            else if (state.HasLuckyEffect) Add(prefix + luckyNextText, luckyNames);
+            if (state.HasBadRoll) Add(prefix + badNowText, badNames);
+            else if (state.HasBadRollEffect) Add(prefix + badNextText, badNames);
+            if (state.HasRollBonus) Add(prefix + rollBonusText, rollBonusNames);
+            if (state.ReadyMovementChange != 0) Add(prefix + string.Format(movesNowFormat, Signed(state.ReadyMovementChange)), movesNames);
+            if (state.NextMovementChange != 0) Add(prefix + string.Format(movesNextFormat, Signed(state.NextMovementChange)), movesNames);
+            if (state.HasSecondChance) Add(prefix + secondChanceText, secondChanceNames);
+            if (state.IsProtectedFromPlayers) Add(prefix + protectedText, "");
+            if (player.IsSafeFromMonster) Add(prefix + monsterSafeText, "");
         }
 
         private void AddEveryone()

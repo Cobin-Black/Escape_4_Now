@@ -77,6 +77,9 @@ namespace Escape4Now.Bots
             yield return new WaitForSeconds(Mathf.Max(.05f, timing.turnThinkSeconds));
             if (!player.IsCurrentTurn || LocalMatchEnded()) { turnRoutine = null; yield break; }
             usedEventTiles.Clear();
+            // The AI monster is spawned when the match starts, which can be after this bot was created.
+            // Look it up again so the bot always knows where it is and can run from it.
+            if (monster == null || !monster.isActiveAndEnabled) monster = FindFirstObjectByType<MonsterCharacter>();
 
             // Solve a nearby puzzle before rolling the dice.
             if (taskController != null && taskController.CanInteract(player))

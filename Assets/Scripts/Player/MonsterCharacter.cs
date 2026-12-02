@@ -1150,6 +1150,42 @@ namespace Escape4Now.Player
             return FindPathToCells(new List<Vector2Int> { aiPatrolCell.Value });
         }
 
+        // True once the survivors have unlocked the exits.
+        private bool ExitsOpen => surviving != null ? surviving.ExitsUnlocked
+            : (surviving = FindFirstObjectByType<Escape4Now.GameModes.SurvivalModeController>()) != null && surviving.ExitsUnlocked;
+        private Escape4Now.GameModes.SurvivalModeController surviving;
+
+        // Go to the place the target is heading for if the monster can get there first, instead of following
+        // behind them: the nearest exit once they're open, or the nearest unfinished task before that.
+        // Returns an empty path when it is already waiting there.
+        private bool TryCutOff(PlayerCharacter target, out List<Vector2Int> path)
+        {
+            path = null;
+            if (map == null || map.Objectives == null) return false;
+            // Right next to the target, just chase them.
+            if (GetDistanceToFootprint(target.GridPosition) <= 2) return false;
+            var goals = new List<Vector2Int>();
+            if (ExitsOpen)
+            {
+                if (!aiSettings.cutOffAtExits) return false;
+                goals.AddRange(map.Objectives.Exits);
+            }
+            else
+            {
+                if (!aiSettings.cutOffAtTasks) return false;
+                foreach (var task in map.Objectives.Tasks)
+                    if (!task.Completed) goals.Add(task.Cell);
+            }
+            Vector2Int? goal = null;
+            foreach (var cell in goals)
+                if (!goal.HasValue || Steps(target.GridPosition, cell) < Steps(target.GridPosition, goal.Value)) goal = cell;
+            if (!goal.HasValue || GetDistanceToFootprint(goal.Value) > Steps(target.GridPosition, goal.Value)) return false;
+            path = FindPathToCells(new List<Vector2Int> { goal.Value });
+            return true;
+        }
+
+        private static int Steps(Vector2Int a, Vector2Int b) => Mathf.Abs(a.x - b.x) + Mathf.Abs(a.y - b.y);
+
         // The nearest unfinished task station or exit not searched yet. Once all have been checked, start over.
         private Vector2Int? NextSearchSpot()
         {
@@ -1197,7 +1233,7 @@ namespace Escape4Now.Player
                 if (!isRolling) StartCoroutine(RollDice());
                 return;
             }
-            aiPerception.Observe(map, gridPosition, players, monsterTurn, aiSettings);
+            aiPerception.Observe(map, gridPosition, players, monsterTurn, aiSettings, ExitsOpen);
             PlayerCharacter target = aiPerception.VisibleTarget;
             // Seeing someone stops the search. After losing them it starts a new one.
             if (target != null) { aiSearchedSpots.Clear(); aiPatrolCell = null; }
@@ -1219,7 +1255,8 @@ namespace Escape4Now.Player
                 if (monsterTurn >= stompReadyTurn && inArea) { PrepareAIAbility(3, Vector2Int.zero); return; }
             }
             if (movesUsed >= rolledMoves) { EndMonsterTurn(); return; }
-            var pathToMove = lured ? FindPathToCells(new List<Vector2Int> { car }) : FindAISearchPath();
+            var pathToMove = lured ? FindPathToCells(new List<Vector2Int> { car })
+                : target != null && TryCutOff(target, out var guard) ? guard : FindAISearchPath();
             if (lured && pathToMove.Count == 0)
             {
                 reachedAlarm = map.Events.Environment.CarAlarm;

@@ -30,7 +30,8 @@ In Race each event has its own icon:
 | Star | Good Luck Day |
 
 Survival keeps which event it is secret, so its plates show only `+` (good), `!` (bad) or `?` (surprise).
-The HUD has an **EFFECTS** list for the player whose turn it is. It shows what their events do and when, like
+The HUD has an **EFFECTS** list. It shows every player's effects, the current player's first and everyone else's
+with their name in front, and what each one does and when, like
 "Lucky Roll: next turn, keep higher die", "Freeze: skip your next turn" or "Second Chance: blocks next bad event",
 plus effects on everyone with the turns left (Blackout, and in Survival Rain, Mud, Sprinklers, Fallen Branch and
 Car Alarm). Online guests see the same list. The text is on **Event Effects HUD UI** in the `MatchInterface` prefab.

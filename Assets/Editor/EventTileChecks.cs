@@ -259,6 +259,17 @@ public static class EventTileChecks
         Require(shown.Contains("Lucky Roll: next turn") && shown.Contains("Second Chance") && shown.Contains("+2 moves next turn"),
             scene + " HUD shows the player's effects and when they happen (" + shown + ")");
 
+        // Other players' effects show too, with their name in front, and the Latest Result about them is hidden.
+        int otherIndex = (local.Mode.Turns.CurrentPlayerIndex + 1) % local.Participants.Count;
+        var other = local.Participants[otherIndex];
+        other.EventState.GiveBadRoll();
+        yield return null;
+        yield return null;
+        string otherName = local.GetPlayerName(otherIndex);
+        shown = string.Join("|", hud.Lines);
+        Require(shown.Contains(otherName + ": Bad Roll"), scene + " HUD shows other players' effects with their name (" + shown + ")");
+        Require(hud.Covers(otherName + ": Bad Roll: keep the lower die next turn."), scene + " a Latest Result about another player's effect is not repeated");
+
         // Online guests unpack the same effects from the host's update.
         int packed = player.EventState.NetworkEffects;
         var copy = new Escape4Now.Player.PlayerEventState();

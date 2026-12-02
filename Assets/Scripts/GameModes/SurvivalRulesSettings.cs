@@ -70,7 +70,7 @@ namespace Escape4Now.GameModes
             OutdoorAreaKind.Courts, OutdoorAreaKind.Parking };
         [Header("Monster Hits")]
         [Min(0), Tooltip("How many tiles a survivor is thrown away from the monster when it hits them.")]
-        public int hitKnockbackTiles = 2;
+        public int hitKnockbackTiles = 1;
         [Min(0), Tooltip("After a hit the survivor can't be hurt again for the rest of that monster turn. "
             + "Each extra round here also keeps them safe through more of the monster's turns.")]
         public int hitSafeRounds = 0;

@@ -29,8 +29,12 @@ Guests just see the host's movement, task progress and monster warnings.
   Turn See Whole Map off to use Detection Tiles and line of sight instead. Then, when it loses a survivor,
   it searches where they were last seen.
   When the monster hits a survivor (person or bot), the survivor is thrown away from it and is safe from it for
-  the rest of that monster turn, so they can get away. Set **Hit Knockback Tiles** (default 2) and **Hit Safe Rounds** (default 0, extra rounds of safety)
+  the rest of that monster turn, so they can get away. Set **Hit Knockback Tiles** (default 1) and **Hit Safe Rounds** (default 0, extra rounds of safety)
   under **Monster Hits** in the Survival rules asset. The AI monster goes after survivors it can still hurt first.
+  Under **Hunting** on the monster: it picks who to chase by distance, how close they are to escaping
+  (**Escaping Priority**) and how many hearts they have left (**Health Priority**). With **Cut Off At Exits** on,
+  once the exits open it goes to the exit its target is running for when it can get there first. **Cut Off At
+  Tasks** does the same for tasks but is off by default, because survivors just picked another task.
   Survival bots run from the monster using every tile they can reach that turn, not just the next step. If no
   tile is farther away, they slip toward the nearest exit or task instead of standing still next to it.
   These settings do not change human monster controls or ability rules.
