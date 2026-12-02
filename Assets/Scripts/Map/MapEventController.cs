@@ -140,6 +140,8 @@ namespace Escape4Now.Map
 
         //The event placed on a tile. Bots only ask while event tiles are shown, the same view players get.
         public bool TryGetEvent(Vector2Int cell, out MapEventType type) => events.TryGetValue(cell, out type);
+        // Every placed event and its tile, so bots can look for helpful ones when tiles are shown.
+        public IEnumerable<KeyValuePair<Vector2Int, MapEventType>> PlacedEvents => events;
 
         //Finds the map used by the event tiles.
         private void Awake()

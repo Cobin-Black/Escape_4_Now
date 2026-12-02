@@ -791,6 +791,13 @@ public static class NativeUiChecks
                 context.Events.ApplyNetworkDisplay(text, text.Contains("Blackout") ? 3 : 0);
                 for (int frame = 0; frame < 6; frame++) yield return null;
                 Canvas.ForceUpdateCanvases();
+                // When the HUD's EFFECTS list already shows the event (like Blackout), the Latest Result is hidden.
+                var effectsList = context.GetComponentInChildren<EventEffectsHudUI>(true);
+                if (effectsList != null && effectsList.Covers(text))
+                {
+                    Require(!panel.gameObject.activeInHierarchy, "The Latest Result is hidden when EFFECTS already shows it: " + text);
+                    continue;
+                }
                 Rect bounds = MatchUIContext.ScreenRect(panel), hudBounds = hud.PanelRect;
                 Require(panel.gameObject.activeInHierarchy && bounds.xMin >= hudBounds.xMin && bounds.xMax <= hudBounds.xMax &&
                     bounds.yMin >= hudBounds.yMin && bounds.yMax <= hudBounds.yMax,

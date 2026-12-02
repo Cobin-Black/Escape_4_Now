@@ -13,6 +13,10 @@ Guests just see the host's movement, task progress and monster warnings.
   a player, its turn ends and the task stays open. Online, the host does the roll, so it's the same for everyone.
   The mistakes are in `SurvivalBotPuzzleMistakes` and the solving steps are in `SurvivalBotPuzzlePlan`.
   Bots don't open the puzzle window. They solve the task in the background and the screen stays on the map.
+  **Helpful Event Detour Tiles** (default 2): when event tiles are shown, a bot will step onto a helpful event,
+  but only if it can reach it this turn and the event is worth more than the extra walking. Extra Step and
+  Adrenaline Rush are worth their moves, and **Lucky Roll Worth** and **Second Chance Worth** set the others
+  (1 each). So winning stays the main goal and events are just a bonus. Bots skip effects they already have.
 - King of the Hill and Hot Potato: select the mode controller and expand **Bot Decisions**.
   Adjust start delay, thinking intervals, holder reaction, pass attempts, target memory, and stuck recovery.
   Under **Fairness**: during Lights Out bots think slower and only notice nearby players. Players farther away

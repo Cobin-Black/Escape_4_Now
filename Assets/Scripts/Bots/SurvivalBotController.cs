@@ -21,6 +21,8 @@ namespace Escape4Now.Bots
         private MonsterCharacter monster;
         private bool monsterVisible;
         private TurnBotSettings timing = new TurnBotSettings();
+        // Helpful event tiles already used this turn, so the bot doesn't keep walking back onto one.
+        private readonly HashSet<Vector2Int> usedEventTiles = new HashSet<Vector2Int>();
         // Picks which wrong move a bot makes when it misses a task.
         private static readonly System.Random MistakeRandom = new System.Random();
 
@@ -74,6 +76,7 @@ namespace Escape4Now.Bots
         {
             yield return new WaitForSeconds(Mathf.Max(.05f, timing.turnThinkSeconds));
             if (!player.IsCurrentTurn || LocalMatchEnded()) { turnRoutine = null; yield break; }
+            usedEventTiles.Clear();
 
             // Solve a nearby puzzle before rolling the dice.
             if (taskController != null && taskController.CanInteract(player))
@@ -104,6 +107,13 @@ namespace Escape4Now.Bots
                 List<Vector2Int> path = mode != null && mode.ExitsUnlocked
                     ? FindExit()
                     : FindDestination();
+
+                // With event tiles shown and no monster close by, grab a helpful one that's nearly on the way.
+                if (!IsMonsterNearby() && path != null && path.Count > 0 && TryDetourToHelpfulEvent(path, out var detour))
+                {
+                    usedEventTiles.Add(detour[detour.Count - 1]);
+                    path = detour;
+                }
 
                 // Check whether that route moves closer to the Monster.
                 if (IsMonsterNearby() && path != null && path.Count > 0)
@@ -346,6 +356,35 @@ namespace Escape4Now.Bots
             }
 
             return false;
+        }
+
+        // Only while event tiles are shown: a helpful event this bot can reach this turn with a short detour.
+        private bool TryDetourToHelpfulEvent(List<Vector2Int> path, out List<Vector2Int> detour)
+        {
+            detour = null;
+            var events = survivalMap != null ? survivalMap.Events : null;
+            if (events == null || !events.EventLocationsVisible) return false;
+            var helpful = new List<Vector2Int>();
+            foreach (var pair in events.Tiles)
+                if (Helps(pair.Value)) helpful.Add(pair.Key);
+            return BotEventDetour.TryPick(player.GridPosition, path[path.Count - 1], path.Count, player.MovesRemaining,
+                timing.helpfulEventDetourTiles, helpful, cell => events.Tiles.TryGetValue(cell, out var rule) ? Worth(rule) : 0,
+                (from, to) => TryFindSafePath(from, to, out List<Vector2Int> route) ? route : null,
+                cell => RevealedEventPenalty(cell) > 0, usedEventTiles, out detour);
+        }
+
+        // How many tiles an event is worth. Move boosts like Adrenaline Rush are worth their moves.
+        private int Worth(SurvivalEventRule rule)
+            => rule.type == SurvivalEventType.LuckyRoll ? timing.luckyRollWorth
+                : rule.type == SurvivalEventType.SecondChance ? timing.secondChanceWorth : rule.amount;
+
+        // A helpful event is only worth it if the bot doesn't already have that effect.
+        private bool Helps(SurvivalEventRule rule)
+        {
+            if (rule == null || rule.category != MapEventCategory.Positive) return false;
+            if (rule.type == SurvivalEventType.LuckyRoll) return !player.EventState.HasLuckyEffect;
+            if (rule.type == SurvivalEventType.SecondChance) return !player.EventState.HasSecondChance;
+            return true;
         }
 
         // While the Options page shows event tiles, harmful ones cost extra so the route goes around them,

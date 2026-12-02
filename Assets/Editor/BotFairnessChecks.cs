@@ -43,7 +43,8 @@ public static class BotFairnessChecks
             }
             Require(attempts >= 720, "All nine task definitions are covered");
             CheckNavigation();
-            Debug.Log("BOT PUZZLE FAIRNESS PASSED: " + attempts + " legal solutions and timeout checks.");
+            CheckEventDetours();
+            Debug.Log("BOT PUZZLE FAIRNESS PASSED: " + attempts + " legal solutions and timeout checks, and helpful event detours.");
             EditorApplication.Exit(0);
         }
         catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
@@ -75,6 +76,46 @@ public static class BotFairnessChecks
             || definition.type == SurvivalPuzzleType.Batteries || definition.type == SurvivalPuzzleType.ButtonSequence;
         Require(wrongMove == canGoWrong, definition.name + " bot makes a wrong move only where a person can");
         Require(!puzzle.Solved && puzzle.Failed == canGoWrong && !puzzle.TimedOut, definition.name + " missed attempt fails by the task's own rules, seed " + seed);
+    }
+
+    // Bots only step off their route for a helpful event when it gives back more than the extra walking.
+    // Uses an open grid where every path is the straight-line steps between two tiles.
+    private static void CheckEventDetours()
+    {
+        System.Func<Vector2Int, Vector2Int, System.Collections.Generic.List<Vector2Int>> walk = (from, to) =>
+        {
+            var steps = new System.Collections.Generic.List<Vector2Int>();
+            var at = from;
+            while (at != to)
+            {
+                at += at.x != to.x ? new Vector2Int(Math.Sign(to.x - at.x), 0) : new Vector2Int(0, Math.Sign(to.y - at.y));
+                steps.Add(at);
+            }
+            return steps;
+        };
+        var start = Vector2Int.zero;
+        var goal = new Vector2Int(6, 0);
+        var used = new System.Collections.Generic.List<Vector2Int>();
+        var onTheWay = new Vector2Int(2, 1);
+        var farAway = new Vector2Int(2, 5);
+        // One tile off the route costs 2 extra steps (out and back), so it must be worth more than 2.
+        bool picked = BotEventDetour.TryPick(start, goal, 6, 6, 2, new[] { onTheWay, farAway }, tile => 3, walk, null, used, out var route);
+        Require(picked && route[route.Count - 1] == onTheWay, "Bot takes a helpful event worth more than its short detour");
+        Require(!BotEventDetour.TryPick(start, goal, 6, 6, 2, new[] { onTheWay }, tile => 2, walk, null, used, out _),
+            "Bot skips an event that isn't worth the extra walking");
+        Require(BotEventDetour.TryPick(start, goal, 6, 6, 2, new[] { new Vector2Int(3, 0) }, tile => 1, walk, null, used, out _),
+            "Bot takes a helpful event right on its route");
+        Require(!BotEventDetour.TryPick(start, goal, 6, 6, 2, new[] { farAway }, tile => 5, walk, null, used, out _),
+            "Bot never goes far out of its way, even for a big event");
+        Require(!BotEventDetour.TryPick(start, goal, 6, 2, 2, new[] { new Vector2Int(3, 0) }, tile => 2, walk, null, used, out _),
+            "Bot skips an event it can't reach this turn");
+        used.Add(onTheWay);
+        Require(!BotEventDetour.TryPick(start, goal, 6, 6, 2, new[] { onTheWay }, tile => 2, walk, null, used, out _),
+            "Bot doesn't keep walking back onto a tile it used this turn");
+        Require(!BotEventDetour.TryPick(start, goal, 6, 6, 2, new[] { new Vector2Int(3, 0) }, tile => 2, walk, cell => cell == new Vector2Int(1, 0), new System.Collections.Generic.List<Vector2Int>(), out _),
+            "Bot won't cross a harmful event to reach a helpful one");
+        Require(!BotEventDetour.TryPick(start, goal, 6, 6, 0, new[] { new Vector2Int(3, 0) }, tile => 2, walk, null, new System.Collections.Generic.List<Vector2Int>(), out _),
+            "A detour limit of 0 turns it off");
     }
 
     // Stop the check with a clear message when something is wrong.

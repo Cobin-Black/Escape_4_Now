@@ -45,12 +45,28 @@ namespace Escape4Now.UI
         [SerializeField] private string branchFormat = "Branch: path blocked, {1} turns left";
         [SerializeField] private string carAlarmFormat = "Car Alarm: monster lured, {1} turns left";
 
+        [Header("Hide The Latest Result When EFFECTS Already Shows It (event names, comma separated)")]
+        [SerializeField] private string luckyNames = "Lucky Roll, Random Event";
+        [SerializeField] private string badNames = "Bad Roll, Random Event";
+        [SerializeField] private string freezeNames = "Freeze, Random Event";
+        [SerializeField] private string rollBonusNames = "Good Luck Day";
+        [SerializeField] private string movesNames = "Energy Drink, Exhausted, School Bell";
+        [SerializeField] private string secondChanceNames = "Second Chance";
+        [SerializeField] private string blackoutNames = "Blackout";
+        [SerializeField] private string rainNames = "Rain Storm";
+        [SerializeField] private string mudNames = "Mud";
+        [SerializeField] private string sprinklersNames = "Sprinklers";
+        [SerializeField] private string branchNames = "Fallen Branch";
+        [SerializeField] private string carAlarmNames = "Car Alarm";
+
         private RectTransform section;
         private RectTransform notice;
         private float noticeStart;
         private Text label;
         private Image divider;
         private readonly List<string> lines = new List<string>();
+        // Event names behind the lines being shown, used to hide a Latest Result that says the same thing.
+        private readonly List<string> shownNames = new List<string>();
 
         public IReadOnlyList<string> Lines => lines;
 
@@ -59,6 +75,15 @@ namespace Escape4Now.UI
         {
             notice = hud != null ? hud.Find("Event Notice") as RectTransform : null;
             if (notice != null) noticeStart = notice.anchoredPosition.y;
+        }
+
+        // True when the Latest Result is about an effect this list already shows, so it isn't shown twice.
+        public bool Covers(string message)
+        {
+            if (string.IsNullOrEmpty(message)) return false;
+            foreach (string name in shownNames)
+                if (message.IndexOf(name, System.StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            return false;
         }
 
         // Called by MatchHudUI every frame. bottom is how much room the sections below it use.
@@ -88,6 +113,7 @@ namespace Escape4Now.UI
         private void Collect()
         {
             lines.Clear();
+            shownNames.Clear();
             if (context == null || !context.Playing || context.Finished) return;
             PlayerCharacter player = context.ActivePlayer;
             if (player != null && player.EventState != null) AddPlayer(player.EventState);
@@ -96,26 +122,26 @@ namespace Escape4Now.UI
 
         private void AddPlayer(PlayerEventState state)
         {
-            if (state.HasPendingFreeze) lines.Add(freezeText);
-            if (state.HasLuckyRoll) lines.Add(luckyNowText);
-            else if (state.HasLuckyEffect) lines.Add(luckyNextText);
-            if (state.HasBadRoll) lines.Add(badNowText);
-            else if (state.HasBadRollEffect) lines.Add(badNextText);
-            if (state.HasRollBonus) lines.Add(rollBonusText);
-            if (state.ReadyMovementChange != 0) lines.Add(string.Format(movesNowFormat, Signed(state.ReadyMovementChange)));
-            if (state.NextMovementChange != 0) lines.Add(string.Format(movesNextFormat, Signed(state.NextMovementChange)));
-            if (state.HasSecondChance) lines.Add(secondChanceText);
-            if (state.IsProtectedFromPlayers) lines.Add(protectedText);
+            if (state.HasPendingFreeze) Add(freezeText, freezeNames);
+            if (state.HasLuckyRoll) Add(luckyNowText, luckyNames);
+            else if (state.HasLuckyEffect) Add(luckyNextText, luckyNames);
+            if (state.HasBadRoll) Add(badNowText, badNames);
+            else if (state.HasBadRollEffect) Add(badNextText, badNames);
+            if (state.HasRollBonus) Add(rollBonusText, rollBonusNames);
+            if (state.ReadyMovementChange != 0) Add(string.Format(movesNowFormat, Signed(state.ReadyMovementChange)), movesNames);
+            if (state.NextMovementChange != 0) Add(string.Format(movesNextFormat, Signed(state.NextMovementChange)), movesNames);
+            if (state.HasSecondChance) Add(secondChanceText, secondChanceNames);
+            if (state.IsProtectedFromPlayers) Add(protectedText, "");
         }
 
         private void AddEveryone()
         {
             var events = context.Events;
-            if (events != null && events.BlackoutTurns > 0) lines.Add(string.Format(blackoutFormat, 0, events.BlackoutTurns));
+            if (events != null && events.BlackoutTurns > 0) Add(string.Format(blackoutFormat, 0, events.BlackoutTurns), blackoutNames);
             if (context.Session == null || !(context.Session.Mode is SurvivalModeController survival) || survival.Events == null) return;
             var rain = survival.Events.RuleFor(SurvivalEventType.RainStorm);
             if (survival.Events.RainActive)
-                lines.Add(string.Format(rainFormat, rain != null ? rain.amount : 1, survival.Events.RainTurns));
+                Add(string.Format(rainFormat, rain != null ? rain.amount : 1, survival.Events.RainTurns), rainNames);
             if (survival.Events.Environment == null) return;
             foreach (var area in survival.Events.Environment.ActiveEffects)
             {
@@ -123,10 +149,13 @@ namespace Escape4Now.UI
                     : area.Type == SurvivalEventType.Sprinklers ? sprinklersFormat
                     : area.Type == SurvivalEventType.FallenBranch ? branchFormat
                     : area.Type == SurvivalEventType.CarAlarm ? carAlarmFormat : null;
+                string names = area.Type == SurvivalEventType.Mud ? mudNames
+                    : area.Type == SurvivalEventType.Sprinklers ? sprinklersNames
+                    : area.Type == SurvivalEventType.FallenBranch ? branchNames : carAlarmNames;
                 if (format == null || area.TurnsLeft <= 0) continue;
                 // Two patches of the same thing show as one line.
                 string line = string.Format(format, area.Amount, area.TurnsLeft);
-                if (!lines.Contains(line)) lines.Add(line);
+                if (!lines.Contains(line)) Add(line, names);
             }
         }
 
@@ -137,6 +166,15 @@ namespace Escape4Now.UI
             if (notice == null) return;
             float y = bottom > 0f ? bottom + 8f : noticeStart;
             notice.anchoredPosition = new Vector2(notice.anchoredPosition.x, y + height);
+        }
+
+        // Show a line and remember which event names it stands for.
+        private void Add(string line, string names)
+        {
+            lines.Add(line);
+            if (string.IsNullOrEmpty(names)) return;
+            foreach (string name in names.Split(','))
+                if (name.Trim().Length > 0) shownNames.Add(name.Trim());
         }
 
         private static string Signed(int value) => value > 0 ? "+" + value : value.ToString();

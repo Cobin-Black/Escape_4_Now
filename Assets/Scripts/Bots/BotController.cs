@@ -28,6 +28,8 @@ namespace Escape4Now.Bots
         }
         // Key-steal battles live in the Race gamemode; null in other gamemodes.
         private Race_Gamemode battleController => Race_Gamemode.Current;
+        // Helpful event tiles already used this turn, so the bot doesn't keep walking back onto one.
+        private readonly HashSet<Vector2Int> usedEventTiles = new HashSet<Vector2Int>();
 
         private readonly HashSet<ObstacleStorage> searchedObjects =
             new HashSet<ObstacleStorage>();
@@ -68,6 +70,7 @@ namespace Escape4Now.Bots
         {
             yield return new WaitForSeconds(Mathf.Max(.05f, timing.turnThinkSeconds));
             if (!CanContinueTurn()) { turnRoutine = null; yield break; }
+            usedEventTiles.Clear();
 
             if (!player.HasRolled)
             {
@@ -250,6 +253,14 @@ namespace Escape4Now.Bots
             if (path.Count == 0)
                 return;
 
+            // With event tiles shown, grab a helpful one that's nearly on the way.
+            if (TryDetourToHelpfulEvent(destination, path, out Vector2Int helpful))
+            {
+                usedEventTiles.Add(helpful);
+                player.MoveToGridPosition(helpful);
+                return;
+            }
+
             // With event tiles shown, step around the harmful ones one tile at a time, like a person would.
             if (TryStepAroundHarmfulEvents(destination, path, out Vector2Int step))
             {
@@ -313,6 +324,38 @@ namespace Escape4Now.Bots
             if (route.Count == 0 || route.Count > path.Count + 4)
                 return false;
             step = route[0];
+            return true;
+        }
+
+        // Only while event tiles are shown: a helpful event this bot can reach this turn with a short detour.
+        private bool TryDetourToHelpfulEvent(Vector2Int destination, List<Vector2Int> path, out Vector2Int tile)
+        {
+            tile = default;
+            var events = map.GetComponent<MapEventController>();
+            if (events == null || !events.EventLocationsVisible) return false;
+            var helpful = new List<Vector2Int>();
+            foreach (var pair in events.PlacedEvents)
+                if (Helps(pair.Value)) helpful.Add(pair.Key);
+            if (!BotEventDetour.TryPick(player.GridPosition, destination, path.Count, player.MovesRemaining, timing.helpfulEventDetourTiles,
+                helpful, cell => events.TryGetEvent(cell, out MapEventType type) ? Worth(type) : 0,
+                (from, to) => map.TryFindPath(from, to, out List<Vector2Int> route) ? route : null,
+                cell => IsHarmful(events, cell), usedEventTiles, out List<Vector2Int> way))
+                return false;
+            tile = way[way.Count - 1];
+            return true;
+        }
+
+        // How many tiles an event is worth. Extra Step gives up to two moves right away.
+        private int Worth(MapEventType type)
+            => type == MapEventType.ExtraStep ? 2 : type == MapEventType.LuckyRoll ? timing.luckyRollWorth
+                : type == MapEventType.SecondChance ? timing.secondChanceWorth : 0;
+
+        // A helpful event is only worth it if the bot doesn't already have that effect.
+        private bool Helps(MapEventType type)
+        {
+            if (MapEventController.Category(type) != MapEventCategory.Positive) return false;
+            if (type == MapEventType.LuckyRoll) return !player.EventState.HasLuckyEffect;
+            if (type == MapEventType.SecondChance) return !player.EventState.HasSecondChance;
             return true;
         }
 
