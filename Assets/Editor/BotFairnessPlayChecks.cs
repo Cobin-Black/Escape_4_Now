@@ -63,7 +63,7 @@ public static class BotFairnessPlayChecks
         }
         Debug.Log(Array.IndexOf(Environment.GetCommandLineArgs(), "-botMonsterOnly") >= 0
             ? "BOT MONSTER PLAY PASSED: sight, memory, warning snapshots and real AI turn."
-            : "BOT FAIRNESS PLAY PASSED: local and online-host arena movement, pause, pass reactions, guest authority, Race turns, Survival task pacing/timeouts, monster sight/memory and warning replication.");
+            : "BOT FAIRNESS PLAY PASSED: local and online-host arena movement, pause, pass reactions, guest authority, Race turns, Survival task pacing/timeouts/missed tasks, monster sight/memory and warning replication.");
         Finish(0);
     }
     private static void Finish(int code)
@@ -201,14 +201,38 @@ public static class BotFairnessPlayChecks
         var map = Object.FindFirstObjectByType<SurvivalMap>();
         var tasks = Object.FindFirstObjectByType<SurvivalTaskController>();
         foreach (var actor in local.Participants) actor.GetComponent<SurvivalBotController>().enabled = false;
+        var station = map.Objectives.Tasks[0];
+
+        // A bot that misses its task fails or gives up like a person: the task stays open and its turn ends.
+        int missedTurn = local.Mode.Turns.CurrentPlayerIndex;
+        var misser = local.Participants[missedTurn];
+        var missBot = misser.GetComponent<SurvivalBotController>();
+        Require(misser.SetGridPosition(station.InteractionCells[0]), "Bot reaches a real puzzle station");
+        missBot.Configure(new TurnBotSettings { turnThinkSeconds = .1f, puzzleReadSeconds = .4f, puzzleActionSeconds = .15f, codeDigitSeconds = .1f, taskSuccessChance = 0 });
+        missBot.enabled = true;
+        float end = Time.time + 3;
+        while (tasks.Puzzle == null && Time.time < end) yield return null;
+        Require(tasks.Puzzle != null && tasks.Actor == misser, "Bot opens a puzzle it will miss");
+        var missed = tasks.Puzzle;
+        end = Time.time + 14;
+        while (tasks.Puzzle == missed && Time.time < end) yield return null;
+        Require(tasks.Puzzle != missed && !station.Completed && !missed.Solved, "A missed bot attempt leaves the task open");
+        end = Time.time + 3;
+        while (local.Mode.Turns.CurrentPlayerIndex == missedTurn && Time.time < end) yield return null;
+        Require(local.Mode.Turns.CurrentPlayerIndex != missedTurn && !misser.IsInMenu(), "A missed bot attempt ends its turn");
+        missBot.enabled = false;
+
         var player = local.Participants[local.Mode.Turns.CurrentPlayerIndex];
         var bot = player.GetComponent<SurvivalBotController>();
         Require(player.IsBotControlled, "Survivor bot remains authority-controlled");
-        var station = map.Objectives.Tasks[0];
-        Require(player.SetGridPosition(station.InteractionCells[0]), "Bot reaches a real puzzle station");
-        bot.Configure(new TurnBotSettings { turnThinkSeconds = .1f, puzzleReadSeconds = .4f, puzzleActionSeconds = .15f, codeDigitSeconds = .1f });
+        bool placed = false;
+        foreach (var cell in station.InteractionCells)
+            if (cell != misser.GridPosition && player.SetGridPosition(cell)) { placed = true; break; }
+        if (!placed) placed = player.SetGridPosition(station.InteractionCells[0]);
+        Require(placed, "Next bot reaches the puzzle station");
+        bot.Configure(new TurnBotSettings { turnThinkSeconds = .1f, puzzleReadSeconds = .4f, puzzleActionSeconds = .15f, codeDigitSeconds = .1f, taskSuccessChance = 1 });
         bot.enabled = true;
-        float end = Time.time + 3;
+        end = Time.time + 3;
         while (tasks.Puzzle == null && Time.time < end) yield return null;
         Require(tasks.Puzzle != null, "Bot opens a puzzle locally/on host");
         var attempt = tasks.Puzzle;
@@ -219,7 +243,7 @@ public static class BotFairnessPlayChecks
         Require(station.Completed, "Paced bot completes through normal local/host task rules");
         bot.enabled = false;
         if (online) Require(!string.IsNullOrEmpty(onlineMode.Capture()), "Host publishes bot task completion");
-        Debug.Log("BOT SURVIVAL TASK PASSED: online=" + online);
+        Debug.Log("BOT SURVIVAL TASK PASSED (missed and completed): online=" + online);
     }
     private static IEnumerator CheckMonster()
     {

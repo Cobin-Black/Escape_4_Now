@@ -83,7 +83,6 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   eventType: 2
-  markerColor: {r: 0.3, g: 0.75, b: 0.95, a: 1}
   label: {fileID: 10200000}
   tileWidth: 1.2
   tileHeight: 0.6

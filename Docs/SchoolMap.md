@@ -153,7 +153,7 @@ The EXIT door uses the existing win logic.
 Location Switch is a global neutral event. Everyone moves to another player's old
 tile, with nobody staying put. Items and unused moves stay with their players.
 Destination events do not activate, and the current player can choose a new path.
-The turquoise tile is labeled Switch. All 13 events have separate prefabs in
+Its gold tile shows swap arrows, and hovering shows its name. All 13 events have separate prefabs in
 `Assets/Prefabs/Event Tiles/Resources/EventTiles`.
 Event rules are listed in `Docs/Events.md`.
 

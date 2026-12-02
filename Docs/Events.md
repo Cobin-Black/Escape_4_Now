@@ -9,6 +9,34 @@ The Latest Result panel names the affected player and explains what happened.
 It stays visible until the next result. Blackout also shows its remaining turns.
 Event tiles are still visible; hidden events and setup counts are not added yet.
 
+## How event tiles look
+
+Race and Survival draw event tiles the same way, as a raised plate with a soft glow. The color says who
+the event affects: green helps you, red hurts you, blue is a surprise and gold affects everyone.
+In Race each event has its own icon:
+
+| Icon | Events |
+| --- | --- |
+| Die | Lucky Roll (green), Bad Roll (red) |
+| Up arrows / down arrows | Extra Step / Stumble |
+| Heart | Second Chance |
+| Snowflake | Freeze |
+| Portal ring | Warp |
+| Question mark | Random Event |
+| Door | Wrong Room |
+| Moon | Blackout |
+| Swap arrows | Location Switch |
+| Flame | Fire Drill |
+| Star | Good Luck Day |
+
+Survival keeps which event it is secret, so its plates show only `+` (good), `!` (bad) or `?` (surprise).
+Moving the mouse over a tile lifts it and shows a label above it: the event's name in Race, or
+"Good event", "Bad event" or "Surprise event" in Survival. The **Show Event Tiles** option hides the plates
+and labels without removing the events. The plates are built in code (`EventTilePad`), so every computer
+in an online match draws them the same way from the same event data. Race names come from each prefab's
+label text. `EventTileChecks.Run` checks the plates, online copies, the option and the hover label, and
+saves pictures to `Logs/event-tiles-*.png`.
+
 ## Positive
 
 - Lucky Roll: use the higher of two dice on the next turn.

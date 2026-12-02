@@ -1,0 +1,260 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using Escape4Now.Bots;
+using Escape4Now.GameModes;
+using Escape4Now.Map;
+using Escape4Now.Multiplayer;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
+
+// Checks the Race and Survival event tiles: each plate has the right color and icon, an online guest's copy
+// looks exactly like the host's, the Options page can hide them, and the mouse shows the event's name.
+// Pictures are saved to Logs/event-tiles-*.png for review.
+// Run in a separate editor with -executeMethod EventTileChecks.Run.
+[InitializeOnLoad]
+public static class EventTileChecks
+{
+    private const string Running = "EventTileChecks.Running";
+    private static double deadline;
+    private static InputSettings.BackgroundBehavior previousBackground;
+    private static InputSettings.EditorInputBehaviorInPlayMode previousEditorInput;
+
+    static EventTileChecks()
+    {
+        EditorApplication.playModeStateChanged += state =>
+        {
+            if (state != PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool(Running, false)) return;
+            deadline = EditorApplication.timeSinceStartup + 120;
+            EditorApplication.update += Watchdog;
+            previousBackground = InputSystem.settings.backgroundBehavior;
+            previousEditorInput = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            var runner = new GameObject("Event tile checks").AddComponent<ModeOptionsCheckRunner>();
+            Object.DontDestroyOnLoad(runner.gameObject);
+            runner.StartCoroutine(Guard(Check()));
+        };
+    }
+
+    public static void Run()
+    {
+        SessionState.SetInt("EventTileChecks.Saved", PlayerPrefs.HasKey(ModeOptions.ShowEventTiles) ? PlayerPrefs.GetInt(ModeOptions.ShowEventTiles) : -1);
+        EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity");
+        SessionState.SetBool(Running, true);
+        NativeUiChecks.SetSize(1280, 720);
+        EditorApplication.isPlaying = true;
+    }
+
+    private static void Watchdog()
+    {
+        if (EditorApplication.timeSinceStartup > deadline) { Debug.LogError("Event tile checks timed out"); Finish(1); }
+    }
+
+    private static IEnumerator Guard(IEnumerator work)
+    {
+        while (true)
+        {
+            object next;
+            try { if (!work.MoveNext()) break; next = work.Current; }
+            catch (Exception e) { Debug.LogException(e); Finish(1); yield break; }
+            yield return next;
+        }
+        Debug.Log("EVENT TILE CHECKS PASSED: Race and Survival plates, colors and icons, online copies, show/hide option and hover names.");
+        Finish(0);
+    }
+
+    private static void Finish(int code)
+    {
+        int saved = SessionState.GetInt("EventTileChecks.Saved", -1);
+        if (saved < 0) PlayerPrefs.DeleteKey(ModeOptions.ShowEventTiles); else PlayerPrefs.SetInt(ModeOptions.ShowEventTiles, saved);
+        PlayerPrefs.Save();
+        InputSystem.settings.backgroundBehavior = previousBackground;
+        InputSystem.settings.editorInputBehaviorInPlayMode = previousEditorInput;
+        SessionState.SetBool(Running, false);
+        EditorApplication.update -= Watchdog;
+        EditorApplication.Exit(code);
+    }
+
+    private static IEnumerator Check()
+    {
+        string tag = "now";
+        string[] arguments = Environment.GetCommandLineArgs();
+        for (int i = 0; i < arguments.Length - 1; i++)
+            if (arguments[i] == "-captureTag") tag = arguments[i + 1];
+        foreach (string scene in new[] { "Race_Gamemode", "SurvivalMode" })
+        {
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+            yield return null;
+            ModeOptions.SetBool(ModeOptions.ShowEventTiles, true);
+            var local = Object.FindFirstObjectByType<LocalMultiplayerSession>();
+            local.SetPlayerCount(2);
+            local.SetBotPlayer(0, true);
+            local.SetBotPlayer(1, true);
+            Require(local.TryStartLocalMatch(2), scene + " starts: " + local.Status);
+            foreach (var player in local.Participants)
+            {
+                var race = player.GetComponent<BotController>();
+                if (race != null) race.enabled = false;
+                var survivor = player.GetComponent<SurvivalBotController>();
+                if (survivor != null) survivor.enabled = false;
+            }
+            for (int i = 0; i < 10; i++) yield return null;
+
+            var pads = new List<EventTilePad>();
+            if (local.Mode is SurvivalModeController survival) CheckSurvival(survival, pads);
+            else yield return CheckRace(pads);
+            Require(pads.Count > 0, scene + " has event tiles");
+            yield return CheckHover(pads[0], scene);
+            Capture(pads, scene, tag);
+            Debug.Log("EVENT TILES " + scene + ": " + pads.Count + " plates checked");
+        }
+    }
+
+    // Each Race tile shows its own icon, and an online guest's copy is drawn exactly like the host's.
+    private static IEnumerator CheckRace(List<EventTilePad> pads)
+    {
+        var events = Object.FindFirstObjectByType<MapEventController>();
+        var map = Object.FindFirstObjectByType<IsometricMapTemplate>();
+        foreach (var marker in Object.FindObjectsByType<EventTileMarker>(FindObjectsSortMode.None))
+        {
+            var pad = marker.GetComponent<EventTilePad>();
+            Require(pad != null, marker.EventType + " draws the event plate");
+            Require(pad.Category == MapEventController.Category(marker.EventType), marker.EventType + " plate uses its category color");
+            Require(pad.Icon == EventTileArt.IconFor(marker.EventType), marker.EventType + " plate uses its icon");
+            Require(!string.IsNullOrEmpty(pad.HoverName), marker.EventType + " has a name to show");
+            Require(marker.GetComponentsInChildren<TextMesh>(false).Length == 0, marker.EventType + " no longer draws the old flat label");
+            pads.Add(pad);
+        }
+
+        // Build a guest copy the way LanWorldView does, on the same tile, and compare the drawings.
+        EventTileMarker host = Object.FindFirstObjectByType<EventTileMarker>();
+        Vector2Int cell = events.GetEventCell(host);
+        EventTileMarker guest = Object.Instantiate(events.GetNetworkPrefab((int)host.EventType), map.GridToWorld(cell), Quaternion.identity, map.transform);
+        guest.Configure(map.TileWidth, map.TileHeight);
+        yield return null;
+        yield return null;
+        Mesh hostMesh = host.GetComponent<MeshFilter>().sharedMesh, guestMesh = guest.GetComponent<MeshFilter>().sharedMesh;
+        Require(hostMesh != guestMesh && hostMesh.vertexCount == guestMesh.vertexCount, "Online copy draws the same plate");
+        Vector3[] hv = hostMesh.vertices, gv = guestMesh.vertices;
+        Color[] hc = hostMesh.colors, gc = guestMesh.colors;
+        for (int i = 0; i < hv.Length; i++)
+            Require((hv[i] - gv[i]).sqrMagnitude < 1e-8f && ((Vector4)(hc[i] - gc[i])).sqrMagnitude < 1e-6f, "Online copy matches the host's plate exactly");
+        Require(guest.GetComponent<EventTilePad>().HoverName == host.GetComponent<EventTilePad>().HoverName, "Online copy shows the same name");
+        Object.Destroy(guest.gameObject);
+        yield return null;
+
+        events.SetEventLocationsVisible(false);
+        yield return null;
+        foreach (var pad in pads) Require(!pad.GetComponent<MeshRenderer>().enabled, "Race event plates hide with the Options choice");
+        events.SetEventLocationsVisible(true);
+        yield return null;
+        foreach (var pad in pads) Require(pad.GetComponent<MeshRenderer>().enabled, "Race event plates show with the Options choice");
+    }
+
+    // Survival tiles only show whether the event helps or hurts, using the same plate as Race.
+    private static void CheckSurvival(SurvivalModeController mode, List<EventTilePad> pads)
+    {
+        var markers = (List<SurvivalWorldMarker>)typeof(SurvivalEventController)
+            .GetField("markers", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(mode.Events);
+        Require(markers.Count == mode.Events.Tiles.Count, "Every Survival event tile has a marker");
+        var map = (SurvivalMap)mode.GridMap;
+        foreach (var pair in mode.Events.Tiles)
+        {
+            SurvivalWorldMarker marker = markers.Find(m => Vector2.Distance(m.transform.position, map.GridToWorld(pair.Key)) < .01f);
+            Require(marker != null, "Survival event at " + pair.Key + " has a marker");
+            var pad = marker.GetComponentInChildren<EventTilePad>();
+            Require(pad != null, pair.Value.title + " draws the event plate");
+            Require(pad.Category == pair.Value.category && pad.Icon == EventTileArt.CategoryIcon(pair.Value.category),
+                pair.Value.title + " plate shows only whether it helps or hurts");
+            Require(pad.HoverName != pair.Value.title, pair.Value.title + " keeps its name secret");
+            Require(marker.GetComponentsInChildren<SpriteRenderer>(false).Length == 0, pair.Value.title + " no longer draws the old sticker");
+            pads.Add(pad);
+        }
+        mode.Events.SetEventLocationsVisible(false);
+        foreach (var marker in markers)
+            foreach (var renderer in marker.GetComponentsInChildren<Renderer>())
+                Require(!renderer.enabled, "Survival event plates hide with the Options choice");
+        mode.Events.SetEventLocationsVisible(true);
+        foreach (var marker in markers)
+            foreach (var renderer in marker.GetComponentsInChildren<Renderer>())
+                Require(renderer.enabled, "Survival event plates show with the Options choice");
+    }
+
+    // Moving the mouse over a tile shows its name; moving away or hiding the tiles removes it.
+    private static IEnumerator CheckHover(EventTilePad pad, string scene)
+    {
+        Mouse mouse = Mouse.current ?? InputSystem.AddDevice<Mouse>();
+        Camera camera = Camera.main;
+        Vector3 screen = camera.WorldToScreenPoint(pad.transform.position);
+        InputSystem.QueueStateEvent(mouse, new MouseState { position = new Vector2(screen.x, screen.y) });
+        yield return null;
+        yield return null;
+        Require(pad.Hovered && pad.Caption != null && pad.Caption.activeSelf, scene + " shows the event name under the mouse");
+        Require(pad.Caption.GetComponentInChildren<TextMesh>().text == pad.HoverName, scene + " hover label shows the event name");
+        pad.GetComponent<MeshRenderer>().enabled = false;
+        yield return null;
+        Require(!pad.Caption.activeSelf, scene + " hidden tiles never show a name");
+        pad.GetComponent<MeshRenderer>().enabled = true;
+        InputSystem.QueueStateEvent(mouse, new MouseState { position = new Vector2(screen.x + 400, screen.y + 300) });
+        yield return null;
+        yield return null;
+        Require(!pad.Hovered && !pad.Caption.activeSelf, scene + " name goes away when the mouse leaves");
+    }
+
+    // Saves the whole map and close-ups of three tiles, the first with its name showing.
+    private static void Capture(List<EventTilePad> pads, string scene, string tag)
+    {
+        Camera camera = Camera.main;
+        Save(camera, "Logs/event-tiles-" + tag + "-" + scene + "-full.png");
+        Vector3 position = camera.transform.position;
+        float size = camera.orthographicSize;
+        for (int i = 0; i < Mathf.Min(3, pads.Count); i++)
+        {
+            Vector3 spot = pads[i].transform.position;
+            camera.transform.position = new Vector3(spot.x, spot.y, position.z);
+            camera.orthographicSize = 1.6f;
+            if (i == 0)
+                typeof(EventTilePad).GetMethod("ShowCaption", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                    .Invoke(pads[i], new object[] { true });
+            Save(camera, "Logs/event-tiles-" + tag + "-" + scene + "-close" + i + ".png");
+        }
+        camera.transform.position = position;
+        camera.orthographicSize = size;
+    }
+
+    private static void Save(Camera camera, string path)
+    {
+        var target = new RenderTexture(1280, 720, 24);
+        RenderTexture previousTarget = camera.targetTexture, previousActive = RenderTexture.active;
+        try
+        {
+            camera.targetTexture = target;
+            camera.Render();
+            RenderTexture.active = target;
+            var image = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+            image.Apply();
+            File.WriteAllBytes(path, image.EncodeToPNG());
+            Object.DestroyImmediate(image);
+        }
+        finally
+        {
+            camera.targetTexture = previousTarget;
+            RenderTexture.active = previousActive;
+            Object.DestroyImmediate(target);
+        }
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException("FAIL: " + message);
+    }
+}

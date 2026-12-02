@@ -141,6 +141,10 @@ public static class LanAuthorityChecks
             guest.Send(LanMessageCodec.Serialize(new LanMessage { kind = "command", sequence = 13, action = "battleClose", turn = 0, round = 1 }));
             for (int i = 0; i < 15; i++) { guest.Pump(_ => { }); yield return null; }
             Require(second.IsInMenu(), "Battle results reject a forged turn owner");
+            // The result can only be closed after the battle dice stop rolling, as on screen.
+            var keyBattle = UnityEngine.Object.FindFirstObjectByType<Escape4Now.GameModes.RaceKeyBattle>();
+            float diceLimit = Time.time + 10;
+            while (keyBattle != null && keyBattle.IsRollingDice && Time.time < diceLimit) yield return null;
             guest.Send(LanMessageCodec.Serialize(new LanMessage { kind = "command", sequence = 14, action = "battleClose", turn = 1, round = 1 }));
             for (int i = 0; i < 15; i++) { guest.Pump(_ => { }); yield return null; }
             Require(!second.IsInMenu() && string.IsNullOrEmpty(lan.LatestState.battleMessage), "Guest can close its confirmed battle result");

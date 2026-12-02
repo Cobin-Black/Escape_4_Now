@@ -21,6 +21,8 @@ namespace Escape4Now.Bots
         private MonsterCharacter monster;
         private bool monsterVisible;
         private TurnBotSettings timing = new TurnBotSettings();
+        // Picks which wrong move a bot makes when it misses a task.
+        private static readonly System.Random MistakeRandom = new System.Random();
 
         // Read bot timing from the session rather than giving online bots separate rules.
         public void Configure(TurnBotSettings settings) => timing = settings ?? new TurnBotSettings();
@@ -223,6 +225,11 @@ namespace Escape4Now.Bots
                 yield break;
             }
 
+            // Like a person, a bot does not always manage a task. Decide before starting whether this attempt
+            // goes wrong, and after how many correct actions. Online, only the host runs bots, so it rolls once.
+            bool missesTask = Random.value >= timing.taskSuccessChance;
+            int mistakeStep = missesTask ? SurvivalBotPuzzlePlan.MistakeStep(puzzle, MistakeRandom) : -1;
+            int step = 0;
             foreach (var action in SurvivalBotPuzzlePlan.Actions(puzzle))
             {
                 while (CanSolve(puzzle) && puzzle.Definition.type == SurvivalPuzzleType.ButtonSequence && !puzzle.SequenceReady)
@@ -232,6 +239,14 @@ namespace Escape4Now.Bots
                     ? timing.codeDigitSeconds * puzzle.Code.Length : timing.puzzleActionSeconds;
                 yield return new WaitForSeconds(Mathf.Max(.05f, delay));
                 if (!CanSolve(puzzle)) break;
+                if (step++ == mistakeStep)
+                {
+                    // A wrong move fails the attempt by the puzzle's own rules; without one the bot gives up.
+                    SurvivalBotPuzzlePlan.Mistake(puzzle, MistakeRandom)?.Invoke();
+                    // Leave the result on screen briefly, as a person would see it, before closing.
+                    yield return new WaitForSeconds(Mathf.Max(.05f, timing.puzzleActionSeconds));
+                    break;
+                }
                 action();
             }
 

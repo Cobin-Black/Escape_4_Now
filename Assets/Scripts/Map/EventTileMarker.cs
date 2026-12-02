@@ -4,14 +4,13 @@ using UnityEngine;
 
 namespace Escape4Now.Map
 {
-    //Draws the event tile's shape and label. MapEventController applies the effect.
+    //Draws the event tile's plate and icon. MapEventController applies the effect.
     [ExecuteAlways]
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public sealed class EventTileMarker : MonoBehaviour
     {
         [SerializeField] private MapEventType eventType;
-        [SerializeField] private Color markerColor = Color.white;
-        [SerializeField] private TextMesh label;
+        [SerializeField, Tooltip("The event's name. The tile shows it while the mouse is over it.")] private TextMesh label;
         [SerializeField, Min(0.1f)] private float tileWidth = 1.2f;
         [SerializeField, Min(0.1f)] private float tileHeight = 0.6f;
 
@@ -65,28 +64,34 @@ namespace Escape4Now.Map
             }
         }
 
-        //Makes the colored diamond and draws its text on top.
+        //Draws the shared event plate: colored by who the event affects, with this event's icon.
+        //In a match the event's name appears above the tile while the mouse is over it.
         private void DrawMarker()
         {
+            var size = new Vector2(Mathf.Max(0.1f, tileWidth), Mathf.Max(0.1f, tileHeight));
+            MapEventCategory category = MapEventController.Category(eventType);
+            EventTileIcon icon = EventTileArt.IconFor(eventType);
+            MeshRenderer renderer = GetComponent<MeshRenderer>();
+            if (Application.isPlaying)
+            {
+                EventTilePad pad = GetComponent<EventTilePad>();
+                if (pad == null) pad = gameObject.AddComponent<EventTilePad>();
+                pad.Setup(size, category, icon, label != null ? label.text : eventType.ToString(), -900);
+                renderer.enabled = isVisible;
+                //The name is shown by the plate on hover, so the old flat label stays hidden.
+                if (label != null) label.gameObject.SetActive(false);
+                return;
+            }
+
             if (markerMaterial == null)
             {
-                Shader shader = Shader.Find("Sprites/Default");
-                if (shader == null) return;
-                markerMaterial = new Material(shader) { hideFlags = HideFlags.DontSave };
+                markerMaterial = EventTileArt.NewMaterial();
+                if (markerMaterial == null) return;
             }
             if (markerMesh == null)
-                markerMesh = new Mesh { name = "Event Diamond", hideFlags = HideFlags.DontSave };
-
-            float halfWidth = Mathf.Max(0.1f, tileWidth) * 0.42f;
-            float halfHeight = Mathf.Max(0.1f, tileHeight) * 0.42f;
-            markerMesh.Clear();
-            markerMesh.vertices = new[] { new Vector3(0f, halfHeight), new Vector3(halfWidth, 0f),
-                new Vector3(0f, -halfHeight), new Vector3(-halfWidth, 0f) };
-            markerMesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
-            markerMesh.colors = new[] { markerColor, markerColor, markerColor, markerColor };
-            markerMesh.RecalculateBounds();
+                markerMesh = new Mesh { name = "Event plate", hideFlags = HideFlags.DontSave };
+            EventTileArt.Build(markerMesh, size, category, icon, .5f, false);
             GetComponent<MeshFilter>().sharedMesh = markerMesh;
-            MeshRenderer renderer = GetComponent<MeshRenderer>();
             renderer.sharedMaterial = markerMaterial;
             renderer.sortingOrder = -900;
             renderer.enabled = isVisible;

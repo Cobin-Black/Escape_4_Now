@@ -35,6 +35,7 @@ public static class BotFairnessChecks
                     expired.Tick(definition.timeLimitSeconds + 1);
                     foreach (var action in SurvivalBotPuzzlePlan.Actions(expired)) action();
                     Require(expired.Failed && expired.TimedOut && !expired.Solved, "Bot cannot bypass task timeout");
+                    CheckMistake(definition, seed);
                     attempts++;
                 }
             }
@@ -44,6 +45,34 @@ public static class BotFairnessChecks
             EditorApplication.Exit(0);
         }
         catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+    }
+
+    // A bot that misses a task makes a wrong move partway through, or gives up when the task has none.
+    // Either way the attempt is never solved.
+    private static void CheckMistake(SurvivalPuzzleDefinition definition, int seed)
+    {
+        var puzzle = new PuzzleSession(definition, seed);
+        if (definition.type == SurvivalPuzzleType.ButtonSequence)
+            puzzle.Tick(puzzle.Sequence.Length * (definition.sequenceFlashSeconds + definition.sequenceGapSeconds) + .01f);
+        var random = new System.Random(seed);
+        int mistakeStep = SurvivalBotPuzzlePlan.MistakeStep(puzzle, random), step = 0;
+        bool wrongMove = false;
+        foreach (var action in SurvivalBotPuzzlePlan.Actions(puzzle))
+        {
+            if (step++ == mistakeStep)
+            {
+                var mistake = SurvivalBotPuzzlePlan.Mistake(puzzle, random);
+                wrongMove = mistake != null;
+                mistake?.Invoke();
+                break;
+            }
+            action();
+        }
+        Require(step == mistakeStep + 1, definition.name + " bot reaches its mistake before finishing, seed " + seed);
+        bool canGoWrong = definition.type == SurvivalPuzzleType.EnterCode || definition.type == SurvivalPuzzleType.MatchWires
+            || definition.type == SurvivalPuzzleType.Batteries || definition.type == SurvivalPuzzleType.ButtonSequence;
+        Require(wrongMove == canGoWrong, definition.name + " bot makes a wrong move only where a person can");
+        Require(!puzzle.Solved && puzzle.Failed == canGoWrong && !puzzle.TimedOut, definition.name + " missed attempt fails by the task's own rules, seed " + seed);
     }
 
     private static void Require(bool value, string message)

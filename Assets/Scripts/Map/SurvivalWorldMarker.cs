@@ -75,6 +75,17 @@ namespace Escape4Now.Map
             captionBackground.transform.localPosition = new Vector3(bounds.center.x, bounds.center.y, 0f);
         }
 
+        // Event tiles use the same raised plate as Race instead of the authored sprite and symbol.
+        // Survival keeps which event it is secret, so the plate shows only whether it helps or hurts.
+        public void ShowAsEventTile(SurvivalMap map, Vector2Int cell, MapEventCategory category)
+        {
+            if (indicator != null && indicator.gameObject != gameObject) indicator.gameObject.SetActive(false);
+            if (caption != null && caption.gameObject != gameObject) caption.gameObject.SetActive(false);
+            if (captionBackground != null && captionBackground.gameObject != gameObject) captionBackground.gameObject.SetActive(false);
+            EventTilePad.Create(transform, map.TileSize, category, EventTileArt.CategoryIcon(category),
+                EventTileArt.CategoryName(category), 500 - (cell.x + cell.y) * 10 - 1);
+        }
+
         // Hiding a marker changes drawing only, so reveal toggles cannot remove its gameplay effect.
         public void SetVisible(bool visible)
         {

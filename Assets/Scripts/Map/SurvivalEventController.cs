@@ -69,6 +69,7 @@ namespace Escape4Now.Map
                 tiles.Add(pair.Key, pair.Value);
                 var marker = Instantiate(pair.Value.prefab, transform);
                 marker.Configure(map, pair.Key, pair.Value.title);
+                marker.ShowAsEventTile(map, pair.Key, pair.Value.category);
                 marker.SetVisible(EventLocationsVisible);
                 markers.Add(marker);
             }

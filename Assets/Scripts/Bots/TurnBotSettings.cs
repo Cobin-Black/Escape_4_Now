@@ -17,6 +17,9 @@ namespace Escape4Now.Bots
         public float puzzleActionSeconds = .55f;
         [Min(.05f), Tooltip("Time to enter each digit before submitting a code.")]
         public float codeDigitSeconds = .4f;
+        [Range(0f, 1f), Tooltip("Chance a Survival bot completes a task it starts. On a miss it makes a wrong move a person could make "
+            + "(wrong pair, button or code), or gives up on tasks with no wrong move. Its turn ends and the task stays open, as for a person.")]
+        public float taskSuccessChance = .8f;
         [Min(1), Tooltip("Survival bots notice the monster within this many tiles, with a clear sight line.")]
         public int monsterAwarenessTiles = 8;
     }

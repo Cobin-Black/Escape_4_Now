@@ -24,6 +24,7 @@ public static class TutorialGameplayChecks
     private static Keyboard keyboard;
     private static int expectedSection, sceneHandle;
     private static double deadline;
+    private static string afterTutorial;
     private static InputSettings.BackgroundBehavior background;
     private static InputSettings.EditorInputBehaviorInPlayMode editorInput;
 
@@ -65,12 +66,14 @@ public static class TutorialGameplayChecks
         {
             if (EditorApplication.timeSinceStartup > deadline) throw new Exception("Tutorial checks timed out.");
             Scene scene = SceneManager.GetActiveScene();
-            if (expectedSection == 6 && scene.name == "Race_Gamemode")
+            // Finishing opens the scene set in the tutorial's Inspector (Race lobby or main menu).
+            if (expectedSection == 6 && !string.IsNullOrEmpty(afterTutorial) && scene.name == afterTutorial)
             {
                 var session = Object.FindFirstObjectByType<LocalMultiplayerSession>();
-                if (session == null) return;
-                Require(!session.MatchStarted && Time.timeScale == 1f, "Finish opens the Race lobby without auto-starting or leaving it paused");
-                Debug.Log("TUTORIAL GAMEPLAY CHECKS PASSED: five real lessons, configured actions, locker search, Warp, exit, and Race handoff.");
+                if (scene.name == "Race_Gamemode" && session == null) return;
+                Require((session == null || !session.MatchStarted) && Time.timeScale == 1f,
+                    "Finish opens " + afterTutorial + " without auto-starting a match or leaving it paused");
+                Debug.Log("TUTORIAL GAMEPLAY CHECKS PASSED: five real lessons, configured actions, locker search, Warp, exit, and " + afterTutorial + " handoff.");
                 Finish(0);
                 return;
             }
@@ -78,6 +81,7 @@ public static class TutorialGameplayChecks
             var tutorial = Object.FindFirstObjectByType<Tutorial_Functionality>();
             if (tutorial == null) return;
             Require((int)tutorial.CurrentSection == expectedSection, "Scene reload reaches the expected lesson");
+            afterTutorial = new SerializedObject(tutorial).FindProperty("sceneAfterTutorial").stringValue;
             sceneHandle = scene.handle;
             InputSystem.QueueStateEvent(keyboard, new KeyboardState());
             tutorial.StartCoroutine(Execute(tutorial));
