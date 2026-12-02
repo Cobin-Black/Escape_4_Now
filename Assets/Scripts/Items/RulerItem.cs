@@ -13,6 +13,7 @@ namespace Escape4Now.Items
 
         // Bot aiming reads the same Inspector values used by the actual attack.
         public float AttackRange => attackRange;
+        // Width of the swing arc in degrees, so bots aim the same way players do.
         public float SwingAngle => swingAngle;
 
         [Header("Swing Visual")]

@@ -9,8 +9,10 @@ using Escape4Now.Player;
 
 namespace Escape4Now.Multiplayer.RelayTesting
 {
+    // One per online Survival match. The host uses Host and Capture; guests use Join and Apply.
     public sealed class OnlineSurvivalFeedback
     {
+        // One burst: its number, the event type and which player it happened to.
         [Serializable]
         public struct Cue
         {
@@ -43,6 +45,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             guestStarted = false;
         }
 
+        // The latest bursts, sent with each host update.
         public Cue[] Capture() => recent.ToArray();
 
         // Guest: play bursts newer than the last one played. The first update only sets the starting point,
@@ -62,6 +65,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             guestStarted = true;
         }
 
+        // Host: remember a burst that just played, keeping only the newest few.
         private void Record(SurvivalEventType type, PlayerCharacter player)
         {
             int index = -1;

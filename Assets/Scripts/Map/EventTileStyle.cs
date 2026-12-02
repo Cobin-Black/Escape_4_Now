@@ -5,6 +5,7 @@ using UnityEngine;
 
 namespace Escape4Now.Map
 {
+    // Linked from each Race event prefab and from Survival Event Settings.
     [CreateAssetMenu(menuName = "Escape 4 Now/Events/Event Tile Style")]
     public sealed class EventTileStyle : ScriptableObject
     {
@@ -41,8 +42,8 @@ namespace Escape4Now.Map
         public float topHighlight = .4f;
 
         [Header("Glow")]
-        [Range(0f, 1f)] public float glowMinimum = .18f;
-        [Range(0f, 1f)] public float glowPulse = .3f;
+        [Range(0f, 1f), Tooltip("Glow strength at the quietest point of the pulse.")] public float glowMinimum = .18f;
+        [Range(0f, 1f), Tooltip("Extra glow strength at the brightest point of the pulse.")] public float glowPulse = .3f;
         [Tooltip("How far the glow reaches past the plate, from its smallest to its largest.")]
         public Vector2 glowReach = new Vector2(1.06f, 1.22f);
         [Min(0f), Tooltip("Pulses per second times 2π. 0 stops the pulse.")]
@@ -76,6 +77,7 @@ namespace Escape4Now.Map
             }
         }
 
+        // Plate color for who the event affects.
         public Color ColorFor(MapEventCategory category)
         {
             switch (category)
@@ -87,9 +89,11 @@ namespace Escape4Now.Map
             }
         }
 
+        // Survival symbol for who the event affects.
         public EventTileIcon IconFor(MapEventCategory category)
             => category == MapEventCategory.Positive ? positiveIcon : category == MapEventCategory.Negative ? negativeIcon : neutralIcon;
 
+        // Survival hover name for who the event affects.
         public string NameFor(MapEventCategory category)
         {
             switch (category)

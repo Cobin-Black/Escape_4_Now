@@ -1,3 +1,5 @@
+// Play Mode checks that bots in every mode act like people: paced turns, shared controls rules, fair passes, tasks and monster sight.
+
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -22,6 +24,7 @@ public static class BotFairnessPlayChecks
 {
     private const string Running = "BotFairnessPlayChecks.Running";
     private static double deadline;
+    // Unity reloads scripts when Play starts, so the checks resume from here once Play Mode is running.
     static BotFairnessPlayChecks()
     {
         EditorApplication.playModeStateChanged += state =>
@@ -34,16 +37,19 @@ public static class BotFairnessPlayChecks
             runner.StartCoroutine(Guard(Check()));
         };
     }
+    // Run in a separate editor with -executeMethod BotFairnessPlayChecks.Run. Unity closes when it finishes.
     public static void Run()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/FreeForAll.unity");
         SessionState.SetBool(Running, true);
         EditorApplication.isPlaying = true;
     }
+    // Fail instead of waiting forever if a check gets stuck.
     private static void Watchdog()
     {
         if (EditorApplication.timeSinceStartup > deadline) { Debug.LogError("Bot fairness checks timed out"); Finish(1); }
     }
+    // Run the checks, turning any exception into a failed exit code.
     private static IEnumerator Guard(IEnumerator check)
     {
         // Flatten nested checks so an exception in any coroutine reports a failing exit code.
@@ -66,6 +72,7 @@ public static class BotFairnessPlayChecks
             : "BOT FAIRNESS PLAY PASSED: local and online-host arena movement, pause, pass reactions, guest authority, Race turns, Survival task pacing/timeouts/missed tasks, monster sight/memory and warning replication.");
         Finish(0);
     }
+    // Put the editor back as it was and close Unity with the result (0 passed, 1 failed).
     private static void Finish(int code)
     {
         SessionState.SetBool(Running, false);
@@ -73,6 +80,7 @@ public static class BotFairnessPlayChecks
         Time.timeScale = 1;
         EditorApplication.Exit(code);
     }
+    // Every bot check, local and online.
     private static IEnumerator Check()
     {
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-botMonsterOnly") >= 0)
@@ -85,6 +93,7 @@ public static class BotFairnessPlayChecks
         yield return CheckSurvival(true);
         yield return CheckMonster();
     }
+    // Arena bots move, respect pause and controls, and pass the potato fairly. role: 0 local, 1 online host, 2 online guest.
     private static IEnumerator CheckArena(string scene, int role)
     {
         yield return SceneManager.LoadSceneAsync(scene);
@@ -149,6 +158,7 @@ public static class BotFairnessPlayChecks
         match.ReturnToSetup();
         Debug.Log("BOT ARENA ROLE PASSED: " + scene + " role " + role);
     }
+    // A Race bot takes a whole turn by itself, locally or for an online host.
     private static IEnumerator CheckRace(bool online)
     {
         yield return SceneManager.LoadSceneAsync("Race_Gamemode");
@@ -180,6 +190,7 @@ public static class BotFairnessPlayChecks
         Require(local.Mode.Turns.CurrentPlayerIndex != turn || LocalMultiplayerSession.MatchHasEnded, "Race bot finishes its turn");
         Debug.Log("BOT RACE TURN PASSED: online=" + online);
     }
+    // A Survival bot misses a task like a person (task stays open, turn ends), then another bot completes one at a human pace.
     private static IEnumerator CheckSurvival(bool online)
     {
         yield return SceneManager.LoadSceneAsync(online ? "OnlineSurvival" : "SurvivalMode");
@@ -245,6 +256,7 @@ public static class BotFairnessPlayChecks
         if (online) Require(!string.IsNullOrEmpty(onlineMode.Capture()), "Host publishes bot task completion");
         Debug.Log("BOT SURVIVAL TASK PASSED (missed and completed): online=" + online);
     }
+    // The AI monster only reacts to survivors it can see, and online guests get its attack warnings.
     private static IEnumerator CheckMonster()
     {
         yield return SceneManager.LoadSceneAsync("OnlineSurvival");
@@ -315,6 +327,7 @@ public static class BotFairnessPlayChecks
         Debug.Log("BOT MONSTER PERCEPTION AND SNAPSHOT PASSED");
     }
 
+    // Change a private setting for the test only.
     private static void Set(object owner, string name, object value)
     {
         for (var type = owner.GetType(); type != null; type = type.BaseType)
@@ -324,9 +337,11 @@ public static class BotFairnessPlayChecks
         }
         throw new MissingFieldException(name);
     }
+    // Stop the check with a clear message when something is wrong.
     private static void Require(bool value, string message)
     {
         if (!value) throw new InvalidOperationException("FAIL: " + message);
     }
 }
+// An empty object that runs the check coroutines during Play Mode.
 public sealed class BotFairnessCheckRunner : MonoBehaviour { }

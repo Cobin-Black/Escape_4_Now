@@ -6,6 +6,7 @@ using UnityEngine;
 
 namespace Escape4Now.Map
 {
+    // Race adds it to each event prefab at runtime; Survival adds it as a child of each event marker.
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public sealed class EventTilePad : MonoBehaviour
     {
@@ -20,11 +21,17 @@ namespace Escape4Now.Map
         private EventTileLabel label;
         private float phase;
 
+        // True while this computer's map pointer is over the tile.
         public bool Hovered { get; private set; }
+        // Who the event affects, which picks the plate's color.
         public MapEventCategory Category => category;
+        // The symbol drawn on the plate.
         public EventTileIcon Icon => icon;
+        // The name shown while hovering: the event's name in Race, its category in Survival.
         public string HoverName => hoverName;
+        // The style asset the plate is drawn with.
         public EventTileStyle Style => style;
+        // The hover label, or null until the tile is first hovered.
         public GameObject Caption => label != null ? label.gameObject : null;
 
         // Adds a plate as a child, for markers that do not draw one themselves.
@@ -38,6 +45,7 @@ namespace Escape4Now.Map
             return pad;
         }
 
+        // Choose what the plate shows and draw it. Can be called again to change it.
         public void Setup(EventTileStyle tileStyle, Vector2 size, MapEventCategory eventCategory, EventTileIcon eventIcon, string name, int sortingOrder)
         {
             style = tileStyle != null ? tileStyle : EventTileStyle.Fallback;
@@ -57,6 +65,7 @@ namespace Escape4Now.Map
             EventTileArt.Build(mesh, style, tileSize, category, icon, .5f, false);
         }
 
+        // Each frame: redraw the pulse and lift, and show the name while hovered.
         private void Update()
         {
             if (padRenderer == null) return;
@@ -79,12 +88,14 @@ namespace Escape4Now.Map
             if (!label.gameObject.activeSelf) label.gameObject.SetActive(true);
         }
 
+        // Free the plate's mesh and material with the tile.
         private void OnDestroy()
         {
             Release(mesh);
             Release(material);
         }
 
+        // Destroy a generated mesh or material, in play or edit mode.
         private static void Release(Object drawing)
         {
             if (drawing == null) return;

@@ -204,6 +204,7 @@ namespace Escape4Now.Bots
             return true;
         }
 
+        // True once the match is over, so a bot stops whatever it was doing.
         private bool LocalMatchEnded() => Escape4Now.Multiplayer.LocalMultiplayerSession.MatchHasEnded;
 
         // Stop working as soon as the real attempt closes, fails, or belongs to someone else.
@@ -211,6 +212,7 @@ namespace Escape4Now.Bots
             && player.IsCurrentTurn && player.Health > 0 && !LocalMatchEnded()
             && puzzle != null && taskController.Puzzle == puzzle && taskController.Actor == player;
 
+        // The bot still owns this attempt and the puzzle is neither solved nor failed.
         private bool CanSolve(PuzzleSession puzzle) => OwnsAttempt(puzzle) && !puzzle.Solved && !puzzle.Failed;
 
         // Bots read the same visible clues, but take time for every physical action.

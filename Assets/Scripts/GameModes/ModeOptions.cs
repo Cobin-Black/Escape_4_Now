@@ -24,6 +24,7 @@ namespace Escape4Now.GameModes
         // A display choice as the Options page shows it: the room's while in an online room, otherwise this
         // computer's. Unsaved choices use the scenes' defaults: Survival task names on, everything else off.
         public static bool GetDisplay(string key) => roomOwner != null ? (roomDisplay & DisplayBit(key)) != 0 : GetLocalDisplay(key);
+        // This computer's saved display choice, ignoring any online room.
         public static bool GetLocalDisplay(string key) => GetBool(key, key == ShowTaskNames);
 
         private static readonly string[] DisplayKeys = { ShowEventTiles, ShowItemObstacles, ShowKeyLocation, ShowTaskNames };
@@ -76,6 +77,7 @@ namespace Escape4Now.GameModes
 
         //0 = Easy, 1 = Normal (uses the Inspector values), 2 = Hard.
         public static int LocalDifficulty => Mathf.Clamp(PlayerPrefs.GetInt(Difficulty, 1), 0, 2);
+        // The difficulty to play: the online room's while in a room, otherwise this computer's.
         public static int GetDifficulty() => roomOwner != null ? roomDifficulty : LocalDifficulty;
 
         // Online rules belong to this room, not to the guest's saved same-device settings.
@@ -117,6 +119,7 @@ namespace Escape4Now.GameModes
         // Option cards preview the exact values used by gameplay without changing the selected difficulty.
         public static float PickForDifficulty(int level, float easy, float normal, float hard)
             => level == 0 ? easy : level == 2 ? hard : normal;
+        // Whole-number version of the pick above, for scores.
         public static int PickForDifficulty(int level, int easy, int normal, int hard)
             => level == 0 ? easy : level == 2 ? hard : normal;
     }

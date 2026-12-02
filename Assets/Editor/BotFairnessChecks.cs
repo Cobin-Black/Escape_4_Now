@@ -1,3 +1,5 @@
+// Editor checks that bots solve every puzzle legally, miss tasks fairly, respect timeouts and can reach arena spaces.
+
 using System;
 using Escape4Now.Bots;
 using Escape4Now.Puzzles;
@@ -75,6 +77,7 @@ public static class BotFairnessChecks
         Require(!puzzle.Solved && puzzle.Failed == canGoWrong && !puzzle.TimedOut, definition.name + " missed attempt fails by the task's own rules, seed " + seed);
     }
 
+    // Stop the check with a clear message when something is wrong.
     private static void Require(bool value, string message)
     {
         if (!value) throw new InvalidOperationException("FAIL: " + message);

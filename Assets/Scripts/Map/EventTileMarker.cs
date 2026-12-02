@@ -27,6 +27,7 @@ namespace Escape4Now.Map
         private bool isVisible = true;
 
         public MapEventType EventType => eventType;
+        // The symbol picked on this event's prefab.
         public EventTileIcon Icon => icon;
 
         //Shows the event tile in the game and while editing its reusable template.

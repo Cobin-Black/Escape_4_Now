@@ -1,3 +1,5 @@
+// The correct steps a Survival bot takes to solve each kind of puzzle, one action at a time.
+
 using System;
 using System.Collections.Generic;
 using Escape4Now.Puzzles;

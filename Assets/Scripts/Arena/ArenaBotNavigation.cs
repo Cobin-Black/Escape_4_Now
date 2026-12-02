@@ -1,3 +1,5 @@
+// Finds walkable routes across an arena for bots, remembering the last search so routes are cheap to reuse.
+
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -10,6 +12,7 @@ namespace Escape4Now.Arena
     {
         private readonly Dictionary<Vector2Int, int> distance = new Dictionary<Vector2Int, int>();
         private readonly Dictionary<Vector2Int, Vector2Int> previous = new Dictionary<Vector2Int, Vector2Int>();
+        // Every floor tile the last search could reach.
         public IEnumerable<Vector2Int> Reachable => distance.Keys;
         private ArenaLayout layout;
         private Vector2Int start;

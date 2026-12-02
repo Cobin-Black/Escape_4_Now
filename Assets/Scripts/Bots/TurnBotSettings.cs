@@ -1,3 +1,5 @@
+// Inspector timing for Race and Survival bots, so they take about as long as a person to act.
+
 using System;
 using UnityEngine;
 

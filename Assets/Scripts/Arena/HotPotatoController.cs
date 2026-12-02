@@ -20,8 +20,8 @@ namespace Escape4Now.Arena
         [SerializeField]
         private bool repositionBetweenRounds = true;
         [Header("Difficulty (Options page)")]
-        [SerializeField, Min(1)] private float easyRoundSeconds = 35;
-        [SerializeField, Min(1)] private float hardRoundSeconds = 15;
+        [SerializeField, Min(1), Tooltip("Round length on Easy, in seconds.")] private float easyRoundSeconds = 35;
+        [SerializeField, Min(1), Tooltip("Round length on Hard, in seconds.")] private float hardRoundSeconds = 15;
         [Header("Presentation")]
         [SerializeField, TextArea]
         private string objective = "Pass the potato before it explodes. Last player standing wins.";
@@ -40,6 +40,7 @@ namespace Escape4Now.Arena
         public float RemainingSeconds { get; private set; }
         // The Options page shows these same values, so what players pick is what they get.
         public float RoundSecondsFor(int level) => ModeOptions.PickForDifficulty(level, easyRoundSeconds, roundSeconds, hardRoundSeconds);
+        // Round length for the difficulty being played (the room's choice online).
         public float RoundSeconds => RoundSecondsFor(ModeOptions.GetDifficulty());
 
 

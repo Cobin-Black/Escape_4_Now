@@ -1,3 +1,5 @@
+// The Options page in online lobbies: the host picks difficulty and display options for the whole room.
+
 using System.Collections.Generic;
 using Escape4Now.Arena;
 using Escape4Now.GameModes;
@@ -26,9 +28,12 @@ namespace Escape4Now.Multiplayer.RelayTesting
         private bool savedInteractable, savedRaycasts;
         // The room's display options. Like difficulty, the host picks them so everyone sees the same help.
         private readonly List<(string key, Button button, Image box, Text label)> displayRows = new List<(string, Button, Image, Text)>();
+        // True while the Options page is showing.
         public bool IsOpen => modal != null && modal.activeSelf;
+        // The lobby's OPTIONS button.
         public Button OptionsButton => options;
 
+        // Connect the page to the room and build it next to the lobby's existing buttons.
         public void Bind(OnlineRaceSession room, Button menuTemplate, Button connectionButton, CanvasGroup mainControls)
         {
             session = room;
@@ -55,6 +60,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             BuildPage(menuTemplate.transform.parent);
         }
 
+        // Create the Options page: difficulty cards, rules, display options and a back button.
         private void BuildPage(Transform parent)
         {
             var root = Rect(parent, "Match Options Overlay", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
@@ -157,6 +163,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             displayRows.Add((key, button, box, label));
         }
 
+        // Show the page and lock the lobby controls behind it.
         public void Open()
         {
             if (IsOpen || session.Playing) return;
@@ -168,6 +175,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             EventSystem.current?.SetSelectedGameObject(session.CanEditMatchOptions ? choices[session.MatchDifficulty].gameObject : close.gameObject);
         }
 
+        // Hide the page and give the lobby controls back.
         public void Close()
         {
             if (!IsOpen) return;
@@ -177,6 +185,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             EventSystem.current?.SetSelectedGameObject(options.gameObject);
         }
 
+        // Keep the cards, display rows and notes in step with the room, which may change at any time.
         private void Update()
         {
             if (session == null || options == null) return;
@@ -202,6 +211,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             }
         }
 
+        // Never leave the lobby locked if the page is turned off while open.
         private void OnDisable() => Close();
 
         // Use the same difficulty values as the existing local modes, including Inspector values for Normal.
@@ -217,6 +227,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             return "MATCH TIMER " + seconds / 60 + ":" + (seconds % 60).ToString("00");
         }
 
+        // Short explanation shown on a difficulty card.
         private string Description(int level)
         {
             if (FindFirstObjectByType<KingOfTheHillController>(FindObjectsInactive.Include) != null)
@@ -224,12 +235,14 @@ namespace Escape4Now.Multiplayer.RelayTesting
             return level == 0 ? "More time to complete the objective. A good choice for learning."
                 : level == 2 ? "Less time to complete the objective. Every decision counts." : "The standard rules and time limit.";
         }
+        // The mode's rules, shown under the cards.
         private string Rules() => FindFirstObjectByType<KingOfTheHillController>(FindObjectsInactive.Include) != null
             ? "Control the hill and reach the selected target score. Eliminated players respawn after the selected delay."
             : FindFirstObjectByType<ArenaMatch>(FindObjectsInactive.Include)?.Objective
             ?? (session.HasMonsterRole ? "Solve puzzles together, unlock the exits, and escape before time runs out."
                 : "Find the hidden key, battle for it, and carry it through the exit before time runs out.");
 
+        // Add a UI rectangle stretched between anchors, with the given insets.
         private static RectTransform Rect(Transform parent, string name, Vector2 min, Vector2 max, Vector2 insetMin, Vector2 insetMax)
         {
             var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
@@ -237,6 +250,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             rect.anchorMin = min; rect.anchorMax = max; rect.offsetMin = insetMin; rect.offsetMax = insetMax;
             return rect;
         }
+        // Add a text label in the lobby's fonts and colors.
         private static Text Label(Transform parent, string name, string value, int size, bool heading, float x, float y, float width, float height)
         {
             var rect = Rect(parent, name, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, -y - height), new Vector2(x + width, -y));

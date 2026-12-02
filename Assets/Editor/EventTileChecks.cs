@@ -1,3 +1,5 @@
+// Play Mode checks for the Race and Survival event tiles, their online copies and the online Survival event bursts.
+
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -27,6 +29,7 @@ public static class EventTileChecks
     private static InputSettings.BackgroundBehavior previousBackground;
     private static InputSettings.EditorInputBehaviorInPlayMode previousEditorInput;
 
+    // Unity reloads scripts when Play starts, so the checks resume from here once Play Mode is running.
     static EventTileChecks()
     {
         EditorApplication.playModeStateChanged += state =>
@@ -44,6 +47,7 @@ public static class EventTileChecks
         };
     }
 
+    // Remember this computer's event tile choice, then open the menu and start Play Mode.
     public static void Run()
     {
         SessionState.SetInt("EventTileChecks.Saved", PlayerPrefs.HasKey(ModeOptions.ShowEventTiles) ? PlayerPrefs.GetInt(ModeOptions.ShowEventTiles) : -1);
@@ -53,11 +57,13 @@ public static class EventTileChecks
         EditorApplication.isPlaying = true;
     }
 
+    // Fail instead of waiting forever if a check gets stuck.
     private static void Watchdog()
     {
         if (EditorApplication.timeSinceStartup > deadline) { Debug.LogError("Event tile checks timed out"); Finish(1); }
     }
 
+    // Run the checks, turning any exception into a failed exit code.
     private static IEnumerator Guard(IEnumerator work)
     {
         while (true)
@@ -71,6 +77,7 @@ public static class EventTileChecks
         Finish(0);
     }
 
+    // Restore the saved choice and input settings, then close Unity with the result (0 passed, 1 failed).
     private static void Finish(int code)
     {
         int saved = SessionState.GetInt("EventTileChecks.Saved", -1);
@@ -83,6 +90,7 @@ public static class EventTileChecks
         EditorApplication.Exit(code);
     }
 
+    // Start a Race and a Survival match with still bots, then check and photograph their event tiles.
     private static IEnumerator Check()
     {
         string tag = "now";
@@ -277,6 +285,7 @@ public static class EventTileChecks
         camera.orthographicSize = size;
     }
 
+    // Render the camera into a 1280x720 picture and save it as a PNG.
     private static void Save(Camera camera, string path)
     {
         var target = new RenderTexture(1280, 720, 24);
@@ -300,8 +309,10 @@ public static class EventTileChecks
         }
     }
 
+    // The one style asset both modes must use.
     private static EventTileStyle SharedStyle() => AssetDatabase.LoadAssetAtPath<EventTileStyle>("Assets/Settings/Event Tile Style.asset");
 
+    // Stop the check with a clear message when something is wrong.
     private static void Require(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException("FAIL: " + message);

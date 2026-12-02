@@ -1,3 +1,5 @@
+// Editor tool that creates the shared Event Tile Style asset and links it to the Race event prefabs and Survival settings.
+
 using System;
 using System.Collections.Generic;
 using Escape4Now.Map;
@@ -25,6 +27,7 @@ public static class EventTileAuthoring
         { MapEventType.GoodLuckDay, EventTileIcon.Star }
     };
 
+    // Also in the menu: Escape 4 Now > Events > Set Up Event Tile Look.
     [MenuItem("Escape 4 Now/Events/Set Up Event Tile Look")]
     public static void Apply()
     {

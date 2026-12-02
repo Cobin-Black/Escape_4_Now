@@ -44,6 +44,7 @@ namespace Escape4Now.Arena
         private bool knowsHill;
         private float hillNoticeAt;
         private readonly Dictionary<FreeForAllItem, float> itemNoticeAt = new Dictionary<FreeForAllItem, float>();
+        // True while Lights Out is on; bots then see less, like the players do.
         private bool Dark => player.Match.Events != null && player.Match.Events.BlackoutActive;
 
         // Use the mode controller's Inspector settings for both local and online-host bots.
@@ -77,6 +78,7 @@ namespace Escape4Now.Arena
             return lastSeen.TryGetValue(other, out position);
         }
 
+        // Forget the current route so the next update plans a new one.
         private void RebuildNavigation()
         {
             // A fresh search also replaces the old route after a blocker moves or disappears.
@@ -340,6 +342,7 @@ namespace Escape4Now.Arena
             pathTimer = stuckTimer = 0;
         }
 
+        // Walk toward the next tile of the planned route, re-planning when stuck or blocked.
         private void FollowPath()
         {
             if (!hasTarget)
@@ -418,6 +421,7 @@ namespace Escape4Now.Arena
         }
 
 
+        // Route to a tile from the cached search of the bot's reachable floor.
         private List<Vector2Int> FindPath(Vector2Int start, Vector2Int goal) => navigation.PathTo(goal);
 
         // Find the closest reachable item on the arena floor.

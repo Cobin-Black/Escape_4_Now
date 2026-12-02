@@ -4,6 +4,7 @@ using UnityEngine;
 
 namespace Escape4Now.Map
 {
+    // Created by EventTilePad the first time its tile is hovered, then shown and hidden as needed.
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public sealed class EventTileLabel : MonoBehaviour
     {
@@ -13,6 +14,7 @@ namespace Escape4Now.Map
         private TextMesh text;
         private Mesh mesh;
 
+        // Builds the label above a tile: background mesh plus bold white text, drawn over everything.
         public static EventTileLabel Create(Transform tile, EventTileStyle style, float tileHeight, MapEventCategory category, string name, Material material)
         {
             var root = new GameObject("Event name");
@@ -49,6 +51,7 @@ namespace Escape4Now.Map
         // Fit the background to the text each frame it is shown, as text bounds can update a frame late.
         private void LateUpdate() => Fit();
 
+        // Resize the background around the text.
         private void Fit()
         {
             if (text == null || mesh == null) return;
@@ -56,6 +59,7 @@ namespace Escape4Now.Map
             EventTileArt.BuildLabel(mesh, style, bounds.size, tileHeight, category);
         }
 
+        // Free the label's mesh with the label.
         private void OnDestroy()
         {
             if (mesh == null) return;

@@ -6,6 +6,7 @@ using Escape4Now.Puzzles;
 
 namespace Escape4Now.Bots
 {
+    // Plans the mistake for a missed task. SurvivalBotController decides when a task is missed.
     public static class SurvivalBotPuzzleMistakes
     {
         // When a bot will miss this attempt: the number of correct actions it makes first.

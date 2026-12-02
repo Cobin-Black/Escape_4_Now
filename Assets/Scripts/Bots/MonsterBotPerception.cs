@@ -1,3 +1,5 @@
+// What the AI monster can see and remember, so it only chases survivors it could fairly know about.
+
 using System;
 using Escape4Now.Map;
 using Escape4Now.Player;
@@ -10,21 +12,23 @@ namespace Escape4Now.Bots
     public sealed class MonsterBotSettings
     {
         [Min(1), Tooltip("How far the AI monster can see survivors, in tiles.")] public int detectionTiles = 10;
-        [Min(1)] public int blackoutDetectionTiles = 3;
+        [Min(1), Tooltip("How far the AI monster can see during a Blackout, in tiles.")] public int blackoutDetectionTiles = 3;
         [Min(0), Tooltip("How many monster turns it keeps searching where it last saw a survivor.")] public int memoryTurns = 2;
         [Min(0), Tooltip("Keep chasing the same survivor unless another one is at least this many tiles closer.")]
         public int targetSwitchTiles = 3;
-        [Min(.1f)] public float decisionSeconds = .4f;
-        [Min(.1f)] public float abilityWarningSeconds = .65f;
-        public Color warningColor = new Color(1f, .55f, .15f);
+        [Min(.1f), Tooltip("Thinking time before each AI monster move.")] public float decisionSeconds = .4f;
+        [Min(.1f), Tooltip("How long the warning shows before an AI monster attack, so survivors can see it coming.")] public float abilityWarningSeconds = .65f;
+        [Tooltip("Color of the attack warning.")] public Color warningColor = new Color(1f, .55f, .15f);
     }
 
     // The AI remembers a seen tile, not a hidden survivor's live position.
     public sealed class MonsterBotPerception
     {
+        // The survivor the monster is chasing this decision, or null when it sees nobody.
         public PlayerCharacter VisibleTarget { get; private set; }
         // Every survivor in sight this decision, so the monster can attack whoever is in reach.
         public System.Collections.Generic.List<PlayerCharacter> Visible { get; } = new System.Collections.Generic.List<PlayerCharacter>();
+        // Where a chased survivor was last seen, searched for a few turns after losing sight.
         public Vector2Int? LastKnownCell { get; private set; }
         private int lastSeenTurn;
         // The survivor being chased, kept between decisions so the target doesn't flip every step.

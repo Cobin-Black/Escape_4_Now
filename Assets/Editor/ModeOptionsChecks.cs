@@ -1,3 +1,5 @@
+// Play Mode checks that every local Options setting changes the match it promises, in all four modes.
+
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -27,6 +29,7 @@ public static class ModeOptionsChecks
     };
     private static double deadline;
 
+    // Unity reloads scripts when Play starts, so the checks resume from here once Play Mode is running.
     static ModeOptionsChecks()
     {
         EditorApplication.playModeStateChanged += state =>
@@ -40,6 +43,7 @@ public static class ModeOptionsChecks
         };
     }
 
+    // Run in a separate editor with -executeMethod ModeOptionsChecks.Run. This computer's saved choices are restored afterwards.
     public static void Run()
     {
         foreach (string key in SavedKeys)
@@ -50,6 +54,7 @@ public static class ModeOptionsChecks
         EditorApplication.isPlaying = true;
     }
 
+    // Fail instead of waiting forever if a check gets stuck.
     private static void Watchdog()
     {
         if (EditorApplication.timeSinceStartup > deadline) { Debug.LogError("Mode options checks timed out"); Finish(1); }
@@ -75,6 +80,7 @@ public static class ModeOptionsChecks
         Finish(0);
     }
 
+    // Restore this computer's saved choices and close Unity with the result (0 passed, 1 failed).
     private static void Finish(int code)
     {
         foreach (string key in SavedKeys)
@@ -89,6 +95,7 @@ public static class ModeOptionsChecks
         EditorApplication.Exit(code);
     }
 
+    // Every mode at Easy, Normal and Hard, with the display options flipped between runs.
     private static IEnumerator Check()
     {
         foreach (string scene in new[] { "Race_Gamemode", "SurvivalMode", "FreeForAll", "HotPotato" })
@@ -216,10 +223,12 @@ public static class ModeOptionsChecks
         Require(!match.Playing && match.WinnerSlot == leader.Slot, scene + " ends at the shown target of " + target + " points");
     }
 
+    // Stop the check with a clear message when something is wrong.
     private static void Require(bool value, string message)
     {
         if (!value) throw new InvalidOperationException("FAIL: " + message);
     }
 }
 
+// An empty object that runs the check coroutines during Play Mode; other checks reuse it.
 public sealed class ModeOptionsCheckRunner : MonoBehaviour { }

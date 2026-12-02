@@ -5,12 +5,14 @@ using UnityEngine;
 
 namespace Escape4Now.Map
 {
+    // Shared by all event tiles; each drawing clears it, adds shapes, then copies them into a mesh.
     internal sealed class EventTileMeshBuilder
     {
         private readonly List<Vector3> vertices = new List<Vector3>();
         private readonly List<Color> colors = new List<Color>();
         private readonly List<int> triangles = new List<int>();
 
+        // Start a new drawing.
         public void Clear()
         {
             vertices.Clear();
@@ -18,6 +20,7 @@ namespace Escape4Now.Map
             triangles.Clear();
         }
 
+        // Copy the collected triangles and colors into the mesh.
         public void Apply(Mesh mesh)
         {
             // Sprite colors are converted for linear rendering, mesh colors are not. Convert them here
@@ -36,6 +39,7 @@ namespace Escape4Now.Map
             mesh.RecalculateBounds();
         }
 
+        // Add one corner of a triangle.
         private void Add(Vector2 point, Color color)
         {
             triangles.Add(vertices.Count);
@@ -43,6 +47,7 @@ namespace Escape4Now.Map
             colors.Add(color);
         }
 
+        // A triangle whose color blends between its three corners.
         public void Tri(Vector2 a, Vector2 b, Vector2 c, Color ca, Color cb, Color cc)
         {
             Add(a, ca);
@@ -50,17 +55,21 @@ namespace Escape4Now.Map
             Add(c, cc);
         }
 
+        // A triangle in one color.
         public void Tri(Vector2 a, Vector2 b, Vector2 c, Color color) => Tri(a, b, c, color, color, color);
 
+        // A four-sided shape, corners in order around the edge.
         public void Quad(Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color color)
         {
             Tri(a, b, c, color);
             Tri(a, c, d, color);
         }
 
+        // An upright rectangle from its lower-left to upper-right corner.
         public void Rect(Vector2 min, Vector2 max, Color color)
             => Quad(min, new Vector2(max.x, min.y), max, new Vector2(min.x, max.y), color);
 
+        // A flat diamond the shape of a map tile; hw and hh are half its width and height.
         public void Diamond(Vector2 center, float hw, float hh, Color color)
             => Quad(center + new Vector2(0, hh), center + new Vector2(hw, 0), center + new Vector2(0, -hh), center + new Vector2(-hw, 0), color);
 
@@ -73,6 +82,7 @@ namespace Escape4Now.Map
             Tri(t, d, l, top, bottom, middle);
         }
 
+        // A diamond outline from an inner to an outer size, fading between the two colors.
         public void DiamondRing(Vector2 center, float innerHw, float innerHh, float outerHw, float outerHh, Color inner, Color outer)
         {
             var a = new[] { new Vector2(0, innerHh), new Vector2(innerHw, 0), new Vector2(0, -innerHh), new Vector2(-innerHw, 0) };
@@ -85,14 +95,17 @@ namespace Escape4Now.Map
             }
         }
 
+        // A filled shape from a center point to each point around its edge (used for the star).
         public void Fan(Vector2 center, IList<Vector2> ring, Color color)
         {
             for (int i = 0; i < ring.Count; i++) Tri(center, ring[i], ring[(i + 1) % ring.Count], color);
         }
 
+        // A filled circle in one color.
         public void Circle(Vector2 center, float radius, Color color, int segments = 18)
             => Circle(center, radius, _ => color, segments);
 
+        // A filled circle whose color is picked per point, used for cut-outs that match the plate's shading.
         public void Circle(Vector2 center, float radius, System.Func<Vector2, Color> color, int segments = 18)
         {
             for (int i = 0; i < segments; i++)
@@ -104,6 +117,7 @@ namespace Escape4Now.Map
             }
         }
 
+        // A straight bar of the given width between two points.
         public void Line(Vector2 a, Vector2 b, float width, Color color)
         {
             Vector2 side = (b - a).normalized;
@@ -132,6 +146,7 @@ namespace Escape4Now.Map
             }
         }
 
+        // A rectangle with rounded corners; corner is the corner radius.
         public void RoundedRect(Vector2 center, float halfWidth, float halfHeight, float corner, Color color)
         {
             corner = Mathf.Clamp(corner, 0, Mathf.Min(halfWidth, halfHeight));
@@ -143,6 +158,7 @@ namespace Escape4Now.Map
                 QuarterCircle(center + new Vector2(sign.x * (halfWidth - corner), sign.y * (halfHeight - corner)), corner, sign, color);
         }
 
+        // One rounded corner; sign says which corner (-1 or 1 on each axis).
         private void QuarterCircle(Vector2 center, float radius, Vector2 sign, Color color)
         {
             const int segments = 5;

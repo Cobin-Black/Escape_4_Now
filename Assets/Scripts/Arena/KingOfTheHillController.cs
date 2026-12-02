@@ -18,10 +18,10 @@ namespace Escape4Now.Arena
         [SerializeField, Tooltip("Respawn wait on Normal, in seconds.")] private float respawnDuration = 10f;
 
         [Header("Difficulty (Options page)")]
-        [SerializeField, Min(1)] private int easyScoreToWin = 50;
-        [SerializeField, Min(1)] private int hardScoreToWin = 150;
-        [SerializeField, Min(0)] private float easyRespawnSeconds = 5f;
-        [SerializeField, Min(0)] private float hardRespawnSeconds = 15f;
+        [SerializeField, Min(1), Tooltip("Points to win on Easy.")] private int easyScoreToWin = 50;
+        [SerializeField, Min(1), Tooltip("Points to win on Hard.")] private int hardScoreToWin = 150;
+        [SerializeField, Min(0), Tooltip("Respawn wait on Easy, in seconds.")] private float easyRespawnSeconds = 5f;
+        [SerializeField, Min(0), Tooltip("Respawn wait on Hard, in seconds.")] private float hardRespawnSeconds = 15f;
 
         [Header("Item Spawning")]
         [SerializeField] private FreeForAllItemSpawner itemSpawner;
@@ -40,8 +40,11 @@ namespace Escape4Now.Arena
         
         // The Options page shows these same values, so what players pick is what they get.
         public int ScoreToWinFor(int level) => ModeOptions.PickForDifficulty(level, easyScoreToWin, scoreToWin, hardScoreToWin);
+        // Respawn wait for a difficulty level (0 Easy, 1 Normal, 2 Hard).
         public float RespawnSecondsFor(int level) => ModeOptions.PickForDifficulty(level, easyRespawnSeconds, respawnDuration, hardRespawnSeconds);
+        // How long the hill stays in one place; the Options page rules quote it.
         public float HillSeconds => hillDuration;
+        // Points to win for the difficulty being played (the room's choice online).
         public int ScoreToWin => ScoreToWinFor(ModeOptions.GetDifficulty());
 
         public override string Objective => objective;

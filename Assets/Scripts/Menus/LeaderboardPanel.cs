@@ -94,6 +94,7 @@ namespace Escape4Now.Menus
             Label(new Rect(inner.x, noteY, inner.width, 18f), Note, Text(MonoFont, 11), Muted);
         }
 
+        // Rectangle for one table cell, using the shared column positions.
         private static Rect Cell(float left, float top, float height, int column) =>
             new Rect(left + ColumnX[column], top, ColumnWidth[column], height);
 
@@ -120,6 +121,7 @@ namespace Escape4Now.Menus
             Fill(new Rect(r.x + 4f, r.yMax - 2f, r.width - 8f, 1f), WithAlpha(color, 0.6f));
         }
 
+        // Win rate as a whole percentage, or a dash when no games were played.
         private static string Rate(int wins, int losses)
         {
             int played = wins + losses;

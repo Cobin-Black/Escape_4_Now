@@ -42,9 +42,13 @@ namespace Escape4Now.Multiplayer.RelayTesting
         // difficulty so every player in the room gets the same information. ownDisplay works like ownDifficulty.
         private int selectedDisplay;
         private int ownDisplay = -1;
+        // The room's display options as bits (see ModeOptions.DisplayBit).
         public int MatchDisplay => selectedDisplay;
+        // The room's difficulty: 0 Easy, 1 Normal, 2 Hard.
         public int MatchDifficulty => ModeOptions.GetDifficulty();
+        // The Options page can be shown: offline, hosting, or once the host's choices have arrived.
         public bool OptionsAvailable => !relay.Active || IsHost || optionsReceived;
+        // Only the host can change options, and never during a match.
         public bool CanEditMatchOptions => !Playing && !relay.Busy && (!relay.Active || IsHost);
 
         // Only a room's host can change its rules. Everyone confirms Ready again after a change.

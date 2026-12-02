@@ -7,18 +7,21 @@ using UnityEngine;
 
 namespace Escape4Now.Map
 {
+    // Used by every EventTilePad; the pointer is only read once a frame however many tiles there are.
     public static class EventTilePointer
     {
         private static int checkedFrame = -1;
         private static bool hasPoint;
         private static Vector3 world;
 
+        // True when the pointer is inside this tile's diamond.
         public static bool IsOver(Vector3 tileCenter, Vector2 tileSize)
         {
             if (!TryGetWorldPoint(out Vector3 point)) return false;
             return Mathf.Abs(point.x - tileCenter.x) / (tileSize.x * .5f) + Mathf.Abs(point.y - tileCenter.y) / (tileSize.y * .5f) <= 1f;
         }
 
+        // The pointer's position on the map this frame, if it is on screen and not over a menu.
         private static bool TryGetWorldPoint(out Vector3 point)
         {
             if (checkedFrame != Time.frameCount)

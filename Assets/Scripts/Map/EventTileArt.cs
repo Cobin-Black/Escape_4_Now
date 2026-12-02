@@ -5,10 +5,12 @@ using UnityEngine;
 
 namespace Escape4Now.Map
 {
+    // Draws event tiles for EventTilePad and the Race prefab preview.
     public static class EventTileArt
     {
         private static readonly EventTileMeshBuilder Shared = new EventTileMeshBuilder();
 
+        // A plain material that shows the mesh's own colors, made per tile and cleaned up with it.
         public static Material NewMaterial()
         {
             Shader shader = Shader.Find("Sprites/Default");
@@ -67,6 +69,7 @@ namespace Escape4Now.Map
             b.Apply(mesh);
         }
 
+        // Darker version of a color, for rims and the sides of the plate.
         private static Color Shade(Color color, float amount) => new Color(color.r * amount, color.g * amount, color.b * amount, color.a);
 
         // Icon shapes in units of the icon's height, centered on the plate.

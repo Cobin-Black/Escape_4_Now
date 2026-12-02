@@ -34,7 +34,9 @@ namespace Escape4Now.Player
         private Vector2Int? aiPatrolCell;
         // Task stations and exits already searched since the monster last saw anyone.
         private readonly HashSet<Vector2Int> aiSearchedSpots = new HashSet<Vector2Int>();
+        // The attack the AI monster is about to make, so online guests see the same warning.
         public int AIWarning => aiWarning;
+        // Which way a warned charge will go.
         public Vector2Int AIChargeDirection => aiChargeDirection;
 
         // Guests show the host's warning without making any AI decisions.

@@ -1,3 +1,5 @@
+// Play Mode checks that online rooms use the host's Options for everyone, at every difficulty, without changing guests' saved choices.
+
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -21,6 +23,7 @@ public static class OnlineDifficultyChecks
 {
     private const string Running = "OnlineDifficultyChecks.Running";
     private static double deadline;
+    // Unity reloads scripts when Play starts, so the checks resume from here once Play Mode is running.
     static OnlineDifficultyChecks()
     {
         EditorApplication.playModeStateChanged += state =>
@@ -33,6 +36,7 @@ public static class OnlineDifficultyChecks
             runner.StartCoroutine(Guard(Check()));
         };
     }
+    // Run in a separate editor with -executeMethod OnlineDifficultyChecks.Run. Saved choices are restored afterwards.
     public static void Run()
     {
         SessionState.SetBool("OnlineDifficulty.HadPreference", PlayerPrefs.HasKey(ModeOptions.Difficulty));
@@ -45,10 +49,12 @@ public static class OnlineDifficultyChecks
         NativeUiChecks.SetSize(1280, 720);
         EditorApplication.isPlaying = true;
     }
+    // Fail instead of waiting forever if a check gets stuck.
     private static void Watchdog()
     {
         if (EditorApplication.timeSinceStartup > deadline) { Debug.LogError("Online difficulty checks timed out"); Finish(1); }
     }
+    // Run the checks, turning any exception into a failed exit code.
     private static IEnumerator Guard(IEnumerator check)
     {
         var stack = new Stack<IEnumerator>(); stack.Push(check);
@@ -66,6 +72,7 @@ public static class OnlineDifficultyChecks
         Debug.Log("ONLINE DIFFICULTY PASSED: four mode option pages at Easy, Normal and Hard on host and guest, host authority, guest settings, Ready reset, snapshot rules, rematch carry, local preference isolation and the host's display options for everyone.");
         Finish(0);
     }
+    // Restore this computer's saved choices and close Unity with the result (0 passed, 1 failed).
     private static void Finish(int code)
     {
         if (SessionState.GetBool("OnlineDifficulty.HadPreference", false))
@@ -79,6 +86,7 @@ public static class OnlineDifficultyChecks
         PlayerPrefs.Save();
         SessionState.SetBool(Running, false); EditorApplication.update -= Watchdog; Time.timeScale = 1; EditorApplication.Exit(code);
     }
+    // Each online mode at each level: the host picks it, plays by it, and a guest with other saved choices plays by it too.
     private static IEnumerator Check()
     {
         foreach (string scene in new[] { "OnlineRace", "OnlineSurvival", "OnlineFreeForAll", "OnlineHotPotato" })
@@ -277,8 +285,12 @@ public static class OnlineDifficultyChecks
         Require(LocalMultiplayerSession.ShowKeyLocation == key, who + " Race key location follows the Options page");
     }
 
+    // Read a private field for the test.
     private static object Field(object owner, string name) => owner.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(owner);
+    // Call a private method for the test.
     private static object Call(object owner, string name, params object[] args) => owner.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(owner, args);
+    // Stop the check with a clear message when something is wrong.
     private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException("FAIL: " + message); }
 }
+// An empty object that runs the check coroutines during Play Mode.
 public sealed class OnlineDifficultyCheckRunner : MonoBehaviour { }
