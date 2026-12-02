@@ -69,7 +69,7 @@ public static class BotFairnessPlayChecks
         }
         Debug.Log(Array.IndexOf(Environment.GetCommandLineArgs(), "-botMonsterOnly") >= 0
             ? "BOT MONSTER PLAY PASSED: sight, memory, warning snapshots and real AI turn."
-            : "BOT FAIRNESS PLAY PASSED: local and online-host arena movement, pause, pass reactions, guest authority, Race turns, Survival task pacing/timeouts/missed tasks, monster sight/memory and warning replication.");
+            : "BOT FAIRNESS PLAY PASSED: local and online-host arena movement, pause, pass reactions, guest authority, Race turns, Survival task pacing/timeouts/missed tasks, monster hunting, knockback and warning replication.");
         Finish(0);
     }
     // Put the editor back as it was and close Unity with the result. 0 = passed, 1 = failed.
@@ -262,7 +262,7 @@ public static class BotFairnessPlayChecks
         if (online) Require(!string.IsNullOrEmpty(onlineMode.Capture()), "Host publishes bot task completion");
         Debug.Log("BOT SURVIVAL TASK PASSED (missed and completed): online=" + online);
     }
-    // The AI monster only reacts to survivors it can see, and online guests get its attack warnings.
+    // The AI monster pushes survivors it hits, hunts the closest one, and online guests get its attack warnings.
     private static IEnumerator CheckMonster()
     {
         yield return SceneManager.LoadSceneAsync("OnlineSurvival");
@@ -276,47 +276,6 @@ public static class BotFairnessPlayChecks
         monster.enabled = false;
         var map = Object.FindFirstObjectByType<SurvivalMap>();
         var survivor = local.Participants[0];
-        var brain = new MonsterBotPerception();
-        // These sight tests use limited sight (See Whole Map off). Whole-map hunting is checked below.
-        var settings = new MonsterBotSettings { seeWholeMap = false, detectionTiles = 100, memoryTurns = 2 };
-        Vector2Int visible = default;
-        bool found = false;
-        for (int x = 0; x < map.Width && !found; x++)
-            for (int y = 0; y < map.Height && !found; y++)
-            {
-                var cell = new Vector2Int(x, y);
-                if (!map.IsWalkable(cell) || !survivor.SetGridPosition(cell)) continue;
-                brain.Observe(map, monster.GridPosition, new[] { survivor }, 1, settings);
-                if (brain.VisibleTarget == survivor) { visible = cell; found = true; }
-            }
-        Require(found, "Monster detects a survivor with a clear sight line");
-        var known = brain.LastKnownCell;
-        brain.Observe(map, monster.GridPosition, Array.Empty<PlayerCharacter>(), 2, settings);
-        Require(brain.VisibleTarget == null && brain.LastKnownCell == known, "Lost survivor leaves only a remembered tile");
-        brain.Observe(map, monster.GridPosition, Array.Empty<PlayerCharacter>(), 4, settings);
-        Require(!brain.LastKnownCell.HasValue, "Monster eventually forgets a lost survivor");
-        // Find a real map obstacle between the monster and another walkable tile.
-        bool hidden = false;
-        for (int x = 0; x < map.Width && !hidden; x++)
-            for (int y = 0; y < map.Height && !hidden; y++)
-            {
-                var cell = new Vector2Int(x, y);
-                if (!map.IsWalkable(cell) || !survivor.SetGridPosition(cell)) continue;
-                brain.Observe(map, monster.GridPosition, new[] { survivor }, 5, settings);
-                hidden = brain.VisibleTarget == null;
-            }
-        Require(hidden, "Map obstacles block AI sight");
-        // With See Whole Map on (the default), the monster finds that same hidden survivor, like a player would.
-        var hunter = new MonsterBotSettings();
-        Require(hunter.seeWholeMap, "The AI monster sees the whole map by default");
-        brain.Observe(map, monster.GridPosition, new[] { survivor }, 6, hunter);
-        Require(brain.VisibleTarget == survivor, "The AI monster hunts survivors anywhere on the map");
-        // A Blackout limits everyone's sight, the monster's too.
-        map.Events.ApplyNetworkDisplay("", 3);
-        survivor.SetGridPosition(FarCell(map, monster.GridPosition, hunter.blackoutDetectionTiles));
-        brain.Observe(map, monster.GridPosition, new[] { survivor }, 7, hunter);
-        Require(brain.VisibleTarget == null, "A Blackout limits the AI monster's sight");
-        map.Events.ApplyNetworkDisplay("", 0);
         // A monster hit uses the team's push: the survivor loses a heart and is pushed away so they can escape.
         Vector2Int hitCell = default, away = default;
         foreach (var direction in new[] { Vector2Int.left, Vector2Int.down })
@@ -354,9 +313,9 @@ public static class BotFairnessPlayChecks
             acted |= monster.IsMoving || monster.GridPosition != start || monster.AIWarning > 0;
             yield return null;
         }
-        Require(acted, "AI monster still searches, moves or warns before an attack");
-        Require(ClosestSurvivor(monster, local) < before || monster.AIWarning > 0, "The AI monster moves toward a survivor it can't see up close");
-        Debug.Log("BOT MONSTER PERCEPTION AND SNAPSHOT PASSED");
+        Require(acted, "AI monster moves or warns before an attack");
+        Require(ClosestSurvivor(monster, local) < before || monster.AIWarning > 0, "The AI monster moves toward a far away survivor");
+        Debug.Log("BOT MONSTER HUNTING AND SNAPSHOT PASSED");
     }
 
     // Change a private setting for the test only.
