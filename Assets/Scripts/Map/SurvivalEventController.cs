@@ -25,7 +25,30 @@ namespace Escape4Now.Map
         public SurvivalWorldFeedback WorldFeedback => worldFeedback;
         public bool RainActive => replicaRain || temporary.Exists(effect => effect.type == SurvivalEventType.RainStorm);
         private bool replicaRain;
+        private int replicaRainTurns;
         private GameObject replicaRainVisual;
+        // Turns of rain left, for the HUD. Guests get it from the host.
+        public int RainTurns
+        {
+            get
+            {
+                if (replicaRain) return replicaRainTurns;
+                var rain = temporary.Find(effect => effect.type == SurvivalEventType.RainStorm);
+                return rain != null ? rain.turns : 0;
+            }
+        }
+
+        // The Inspector rule for an event type, so the HUD can show its real amount.
+        public SurvivalEventRule RuleFor(SurvivalEventType type)
+            => settings != null && settings.events != null ? Array.Find(settings.events, rule => rule != null && rule.type == type) : null;
+
+        // Guests: copy the host's rain and how many turns it has left.
+        public void ApplyOnlineRain(bool raining, int turns)
+        {
+            replicaRainTurns = turns;
+            ApplyOnlineRain(raining);
+        }
+
         // Create or remove rain presentation when the host changes the weather.
         public void ApplyOnlineRain(bool raining)
         {
@@ -69,6 +92,7 @@ namespace Escape4Now.Map
                 tiles.Add(pair.Key, pair.Value);
                 var marker = Instantiate(pair.Value.prefab, transform);
                 marker.Configure(map, pair.Key, pair.Value.title);
+                marker.ShowAsEventTile(map, pair.Key, pair.Value.category, settings.tileStyle);
                 marker.SetVisible(EventLocationsVisible);
                 markers.Add(marker);
             }
@@ -386,6 +410,14 @@ namespace Escape4Now.Map
             temporary.Add(new TemporaryEffect { type = rule.type, turns = rule.durationTurns, amount = rule.amount,
                 visual = SpawnAmbient(settings.rainEffectPrefab, map.GridToWorld(center)) });
             return true;
+        }
+
+        // Online guests: show an event's burst and sound the host showed, without applying its effect again.
+        public void ShowOnlineBurst(SurvivalEventType type, PlayerCharacter player)
+        {
+            if (player == null) return;
+            worldFeedback?.Emit(type, player);
+            if (type == SurvivalEventType.SchoolBell) SpawnAmbient(settings.schoolBellEffectPrefab, player.transform.position);
         }
 
         // Create the assigned sound or particle prefab; its controller handles fitting and Pause.

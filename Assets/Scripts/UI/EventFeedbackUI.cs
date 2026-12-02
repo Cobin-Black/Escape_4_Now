@@ -18,6 +18,8 @@ namespace Escape4Now.UI
         [SerializeField, Range(0f, 0.99f)] private float clearRadiusRatio = 0.7f;
         [SerializeField] private string remainingFormat = "\nLights return in {0} player turns.";
         private Material instance;
+        // The HUD's EFFECTS list. When it already shows this event, the Latest Result is hidden so it isn't said twice.
+        private EventEffectsHudUI effects;
         private static readonly int Center = Shader.PropertyToID("_Center");
         private static readonly int Radius = Shader.PropertyToID("_Radius");
         private static readonly int ClearRatio = Shader.PropertyToID("_ClearRatio");
@@ -35,7 +37,9 @@ namespace Escape4Now.UI
         {
             var events = context.Events;
             bool playing = context.Playing && !context.Finished && events != null;
-            panel.SetActive(playing && !string.IsNullOrEmpty(events.CurrentMessage));
+            if (effects == null) effects = transform.root.GetComponentInChildren<EventEffectsHudUI>(true);
+            bool repeated = playing && effects != null && effects.Covers(events.CurrentMessage);
+            panel.SetActive(playing && !string.IsNullOrEmpty(events.CurrentMessage) && !repeated);
             if (panel.activeSelf)
                 message.text = events.CurrentMessage + (events.BlackoutTurns > 0 ? string.Format(remainingFormat, events.BlackoutTurns) : "");
             bool dark = playing && events.BlackoutTurns > 0;

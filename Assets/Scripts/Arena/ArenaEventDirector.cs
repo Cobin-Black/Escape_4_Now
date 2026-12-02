@@ -15,8 +15,10 @@ namespace Escape4Now.Arena
         [Header("Map Assistance / Indicators Only")]
         [SerializeField]
         private bool eventLocationsVisible;
+        // King of the Hill and Hot Potato have no display options, so this stays on the Inspector value.
         public bool EventLocationsVisible => eventLocationsVisible;
 
+        // Shows or hides where events will happen. Arenas keep this off since it isn't an option there.
         public void SetEventLocationsVisible(bool visible) => eventLocationsVisible = visible;
         private readonly List<ArenaEventEntry> selected = new List<ArenaEventEntry>();
         private readonly List<ArenaEventState> active = new List<ArenaEventState>();

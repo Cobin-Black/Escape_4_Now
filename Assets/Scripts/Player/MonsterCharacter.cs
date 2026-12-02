@@ -759,7 +759,8 @@ namespace Escape4Now.Player
                 {
                     Debug.Log("Stomp hit player: " + player.name);
 
-                    player.TakeDamage();
+                    // Stomp uses the same push as running into someone, so a cornered survivor gets thrown clear.
+                    player.TakeMonsterCollision(AwayFromMonster(player.GridPosition));
                     hitPlayer = true;
                 }
             }
@@ -924,7 +925,8 @@ namespace Escape4Now.Player
             isRolling = true;
             yield return new WaitForSecondsRealtime(0.6f);
 
-            SetMovementFromRoll(Random.Range(1, 5));
+            // The die goes from 1 to Maximum Moves, which is set on this component in the scene.
+            SetMovementFromRoll(Random.Range(1, maximumMoves + 1));
             isRolling = false;
 
             Debug.Log("Monster rolled " + rolledMoves);
@@ -1107,6 +1109,16 @@ namespace Escape4Now.Player
             }
 
             return bestDirection;
+        }
+
+        // The straight direction from the monster's body to a tile, for pushing a survivor away from it.
+        private Vector2Int AwayFromMonster(Vector2Int cell)
+        {
+            var nearest = new Vector2Int(Mathf.Clamp(cell.x, gridPosition.x, gridPosition.x + 1),
+                Mathf.Clamp(cell.y, gridPosition.y, gridPosition.y + 1));
+            Vector2Int away = cell - nearest;
+            if (away == Vector2Int.zero) away = cell - gridPosition;
+            return Mathf.Abs(away.x) >= Mathf.Abs(away.y) ? new Vector2Int(away.x >= 0 ? 1 : -1, 0) : new Vector2Int(0, away.y >= 0 ? 1 : -1);
         }
 
         // Lets the AI move toward the closest player during its turn.

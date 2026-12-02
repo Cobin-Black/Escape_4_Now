@@ -345,6 +345,9 @@ namespace Escape4Now.Player
             hasReachedExit = state.won;
             networkHasKey = state.hasKey;
             eventState.SetPlayerProtection(state.protectedFromPlayers);
+            eventState.ApplyNetworkEffects(state.effects);
+            // Bit 7 says the host has this survivor safe from the monster (two hearts lost this monster turn).
+            networkMonsterSafe = (state.effects & 128) != 0;
             if (updateOccupancy) UpdateMapOccupancy(gridPosition);
             else registeredPosition = gridPosition;
             transform.position = new Vector3(state.worldX, state.worldY, -1f);
@@ -902,6 +905,14 @@ namespace Escape4Now.Player
         public int Health => health;
 
         internal void ApplyReplicatedHealth(int value) => health = Mathf.Max(0, value);
+
+        // Online guests get this from the host instead of working it out.
+        private bool networkMonsterSafe;
+
+        // Uses the existing rule: after losing two hearts in one monster turn, the survivor can't be hurt again
+        // until that monster turn ends. The AI monster and the HUD read this.
+        public bool IsSafeFromMonster => Escape4Now.Multiplayer.LanMultiplayerSession.IsClient
+            ? networkMonsterSafe : monsterTurnDamage >= 2;
 
         // Removes one heart and eliminates the player when health reaches zero.
         public void TakeDamage()

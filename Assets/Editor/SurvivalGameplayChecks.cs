@@ -103,7 +103,10 @@ public static class SurvivalGameplayChecks
             "Inspector input references resolve to real Input System actions");
         Require(GameMode.Current == session.Mode, "Survival uses the same GameMode base contract as Race");
         session.SetBotPlayer(0, true);
-        Require(!session.Mode.SupportsBots && !session.IsBotPlayer(0), "Race bots are not offered in Survival");
+        // Survival has bots now. The rest of this check uses human players.
+        Require(session.Mode.SupportsBots && session.IsBotPlayer(0), "Survival offers bot players");
+        session.SetBotPlayer(0, false);
+        Require(!session.IsBotPlayer(0), "A bot slot can be switched back to a person");
         var map = UnityEngine.Object.FindFirstObjectByType<SurvivalMap>();
         var timer = UnityEngine.Object.FindFirstObjectByType<GameTimer>();
         Require(timer != null && !timer.enabled && !timer.HasExpired, "Countdown waits in the lobby");
@@ -116,7 +119,8 @@ public static class SurvivalGameplayChecks
         for (int i = 0; i < 10; i++) yield return null;
         NativeUiChecks.CheckPlayerBodies(session);
         Require(session.Participants.Count == count && map.LayoutSeed == 42, "Chosen player count and fixed seed are respected");
-        float timeLimit = new SerializedObject(timer).FindProperty("timeLimit").floatValue;
+        // The countdown follows the difficulty. Easy is longer and Hard is shorter.
+        float timeLimit = timer.LimitForDifficulty(Escape4Now.GameModes.ModeOptions.GetDifficulty());
         Require(timer.enabled && !timer.ExpirationIsWin && timer.TimeRemaining > 0f && timer.TimeRemaining < timeLimit,
             "Survival starts its configured countdown; expiry is not a win");
         float runningTime = timer.TimeRemaining;
@@ -131,8 +135,11 @@ public static class SurvivalGameplayChecks
         var spawner = map.GetComponent<SurvivalObstacleSpawner>();
         Require(spawner.HasSpawnedObstacles && spawner.SpawnedObstacleCount == map.Layout.Props.Count && spawner.SpawnedObstacleCount > 0,
             "Dedicated obstacle spawner survives Play Mode reload and creates every planned prop");
-        Require(new List<SurvivalPropVisual>(spawner.GetAllPrefabs()).Count == Enum.GetValues(typeof(OutdoorPropKind)).Length,
-            "Play Mode reload preserves every outdoor prefab assignment");
+        // Every prop type needs at least one prefab. Some types have more than one.
+        var coveredKinds = new HashSet<OutdoorPropKind>();
+        foreach (var prefab in spawner.GetAllPrefabs()) coveredKinds.Add(prefab.Kind);
+        foreach (OutdoorPropKind kind in Enum.GetValues(typeof(OutdoorPropKind)))
+            Require(coveredKinds.Contains(kind), "Play Mode reload preserves the outdoor prefab for " + kind);
         var cells = new HashSet<Vector2Int>();
         foreach (PlayerCharacter player in session.Participants)
         {

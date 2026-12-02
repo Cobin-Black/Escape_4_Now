@@ -28,6 +28,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
         private int RoomSlot(int survivor) => survivor >= 0 && MonsterSlot >= 0 && survivor >= MonsterSlot ? survivor + 1 : survivor;
         private SurvivalMap Map => (SurvivalMap)mode.GridMap;
         private SurvivalTaskController Tasks => mode.Tasks;
+        private readonly OnlineSurvivalFeedback feedback = new OnlineSurvivalFeedback();
         public override bool UsesTurnSystem => true;
         public override bool Started => local.MatchStarted;
         public override bool Finished => Started && (connectionError != null || mode.TryGetResult(local.Participants, out _));
@@ -60,6 +61,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
         {
             public int seed, round, slot, completed, blackout, actor = -1, revision, station, attemptSeed;
             public int monsterRoll, monsterMoves;
+            public bool hasOptions;
+            public int difficulty, display;
             public int monsterSlot = -1, chargeCooldown, roarCooldown, stompCooldown;
             public Vector2Int monsterCell;
             public Vector3 monsterPosition;
@@ -71,7 +74,10 @@ namespace Escape4Now.Multiplayer.RelayTesting
             public string[] names;
             public int[] skins;
             public bool rain;
+            public int rainTurns;
             public SurvivalEnvironmentController.OnlineArea[] areas;
+            // Event bursts the host showed recently, so guests show them too.
+            public OnlineSurvivalFeedback.Cue[] cues;
             public Vector2Int[] pickups;
             public PuzzleSession.Progress puzzle;
         }
@@ -84,6 +90,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
             if (!local.StartOnlineSurvival(count, seed)) return false;
             if (mode.Monster != null) mode.Monster.OnlinePlayerControlled = MonsterSlot >= 0 && !mode.Monster.IsAIControlled;
             Tasks.OnlineHost = !seed.HasValue;
+            if (seed.HasValue) feedback.Join();
+            else feedback.Host(mode.Events.WorldFeedback, local.Participants);
             Tasks.IsLocalPuzzlePlayer = player =>
                 transport.LocalPlayerIndex != MonsterSlot && Array.IndexOf(local.Participants.ToArray(), player) == SurvivorIndex(transport.LocalPlayerIndex);
             Tasks.OnlineInteract = player =>
@@ -93,7 +101,12 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 Send("interact");
                 return true;
             };
-            Tasks.OnlineClose = () => Send("close");
+            // Bots run on the host, so the host closes a bot's puzzle directly. Players send a command instead.
+            Tasks.OnlineClose = () =>
+            {
+                if (Tasks.OnlineHost && Tasks.Actor != null && Tasks.Actor.IsBotControlled) Tasks.CloseOnlineAttempt();
+                else Send("close");
+            };
             return true;
         }
 
@@ -116,13 +129,16 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 order = mode.Turns.CopyTurnOrder(), enemyTurn = mode.Turns.CurrentTurnOwner == TurnOwner.Enemy,
                 time = mode.Timer.TimeRemaining, paused = LocalMultiplayerSession.GameplayPaused,
                 completed = mode.CompletedPuzzles, notice = mode.Events.CurrentMessage, blackout = mode.Events.BlackoutTurns,
-                rain = mode.Events.RainActive, areas = mode.Events.Environment.CaptureOnlineAreas(),
+                rain = mode.Events.RainActive, rainTurns = mode.Events.RainTurns, areas = mode.Events.Environment.CaptureOnlineAreas(),
                 pickups = mode.Events.Environment.CaptureOnlinePickups(),
+                cues = feedback.Capture(),
                 completedStations = Enumerable.Range(0, mode.Objectives.Tasks.Count).Where(i => mode.Objectives.Tasks[i].Completed).ToArray(),
                 actor = Array.IndexOf(local.Participants.ToArray(), Tasks.Actor), revision = Tasks.Revision,
                 station = Array.IndexOf(mode.Objectives.Tasks.ToArray(), Tasks.CurrentTask),
                 attemptSeed = Tasks.AttemptSeed, puzzle = Tasks.Puzzle?.CaptureProgress(),
                 monsterSlot = MonsterSlot,
+                hasOptions = true, difficulty = Escape4Now.GameModes.ModeOptions.GetDifficulty(),
+                display = Escape4Now.GameModes.ModeOptions.CurrentDisplayMask,
                 names = Enumerable.Range(0, local.Participants.Count + (MonsterSlot >= 0 ? 1 : 0)).Select(SlotName).ToArray(),
                 skins = Enumerable.Range(0, local.Participants.Count + (MonsterSlot >= 0 ? 1 : 0))
                     .Select(slot => ProfileSkins != null ? ProfileSkins.GetSkinIndex(slot) : -1).ToArray(),
@@ -140,7 +156,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
                     {
                         x = p.GridPosition.x, y = p.GridPosition.y, roll = p.LastRoll, firstDie = p.FirstDie, secondDie = p.SecondDie,
                         moves = p.MovesRemaining, rolled = p.HasRolled, rolling = p.IsRollAnimating, moving = p.IsMoving,
-                        worldX = p.transform.position.x, worldY = p.transform.position.y, won = p.HasReachedExit
+                        worldX = p.transform.position.x, worldY = p.transform.position.y, won = p.HasReachedExit,
+                        effects = p.EventState.NetworkEffects | (p.IsSafeFromMonster ? 128 : 0)
                     }
                 }).ToArray()
             });
@@ -154,6 +171,14 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 || state.survivors.Length != count - (state.monsterSlot >= 0 ? 1 : 0) || state.order == null
                 || state.completedStations == null || state.actor < -1 || state.actor >= state.survivors.Length
                 || state.survivors.Any(value => value?.player == null)) return false;
+            if (state.hasOptions && (state.difficulty < 0 || state.difficulty > 2
+                || state.display < 0 || state.display > Escape4Now.GameModes.ModeOptions.AllDisplayBits)) return false;
+            if (state.hasOptions)
+            {
+                Escape4Now.GameModes.ModeOptions.ApplyRoomDifficulty(state.difficulty);
+                // Task names and event markers must use the same help settings on every computer.
+                Escape4Now.GameModes.ModeOptions.ApplyRoomDisplay(state.display);
+            }
             if (!Started)
             {
                 if (state.names?.Length != count || state.skins?.Length != count) return false;
@@ -183,8 +208,9 @@ namespace Escape4Now.Multiplayer.RelayTesting
             mode.Timer.ApplyNetworkTime(state.time);
             mode.ApplyOnlineObjectives(state.completed, state.completedStations);
             mode.Events.ApplyNetworkDisplay(state.notice, state.blackout);
-            mode.Events.ApplyOnlineRain(state.rain);
+            mode.Events.ApplyOnlineRain(state.rain, state.rainTurns);
             mode.Events.Environment.ApplyOnlineAreas(state.areas, state.pickups);
+            feedback.Apply(state.cues, mode.Events.ShowOnlineBurst, local.Participants);
             bool localPuzzle = state.actor >= 0 && RoomSlot(state.actor) == transport.LocalPlayerIndex;
             if (localPuzzle && (state.station < 0 || state.station >= mode.Objectives.Tasks.Count)) return false;
             Tasks.ApplyOnlineAttempt(localPuzzle ? local.Participants[state.actor] : null, state.revision,

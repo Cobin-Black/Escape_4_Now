@@ -16,6 +16,9 @@ namespace Escape4Now.Map
         public HashSet<Vector2Int> Cells { get; } = new HashSet<Vector2Int>();
         internal int turns, amount;
         internal Vector2Int carCell;
+        // Turns left and the effect's amount, for the HUD.
+        public int TurnsLeft => turns;
+        public int Amount => amount;
         public Vector2Int CarCell => carCell;
         internal readonly List<GameObject> visuals = new List<GameObject>();
     }
@@ -46,11 +49,13 @@ namespace Escape4Now.Map
             public SurvivalEventType type;
             public Vector2Int[] cells;
             public Vector2Int carCell;
+            // Turns left, so guests' HUDs count down with the host's.
+            public int turns;
         }
 
         public OnlineArea[] CaptureOnlineAreas() => active.Select(effect => new OnlineArea
         {
-            type = effect.Type, cells = effect.Cells.ToArray(), carCell = effect.carCell
+            type = effect.Type, cells = effect.Cells.ToArray(), carCell = effect.carCell, turns = effect.turns
         }).ToArray();
         public Vector2Int[] CaptureOnlinePickups() => pickups.Where(p => p.Value != null && p.Value.IsAtPosition(p.Key))
             .Select(p => p.Key).ToArray();
@@ -63,7 +68,8 @@ namespace Escape4Now.Map
                 if (pickup.Value != null && !remainingPickups.Contains(pickup.Key)) Destroy(pickup.Value.gameObject);
             foreach (var effect in active.ToArray())
             {
-                if (areas.Any(area => SameArea(effect, area))) continue;
+                var same = areas.FirstOrDefault(area => SameArea(effect, area));
+                if (same != null) { effect.turns = same.turns; continue; }
                 foreach (var visual in effect.visuals) if (visual != null) Destroy(visual);
                 active.Remove(effect);
             }
@@ -72,7 +78,7 @@ namespace Escape4Now.Map
                 if (area?.cells == null || area.cells.Length > map.Width * map.Height || active.Any(effect => SameArea(effect, area))) continue;
                 var rule = Rule(area.type);
                 if (rule == null) continue;
-                var effect = new SurvivalEnvironmentalArea { Type = area.type, carCell = area.carCell };
+                var effect = new SurvivalEnvironmentalArea { Type = area.type, carCell = area.carCell, turns = area.turns, amount = rule.amount };
                 effect.Cells.UnionWith(area.cells);
                 if (area.type == SurvivalEventType.CarAlarm)
                 {

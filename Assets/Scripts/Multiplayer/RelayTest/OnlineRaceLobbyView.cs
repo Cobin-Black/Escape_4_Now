@@ -101,6 +101,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
         private Image monsterGlow;
         private Text monsterPlayer;
         private int selectedCapacity = 2;
+        private OnlineModeOptionsView matchOptions;
 
         // Enable the configured lobby cancellation input when this view becomes active.
         private void OnEnable()
@@ -149,6 +150,9 @@ namespace Escape4Now.Multiplayer.RelayTesting
             export.onClick.AddListener(Export);
             openDiagnostics.onClick.AddListener(() => ShowDiagnostics(true));
             closeDiagnostics.onClick.AddListener(() => ShowDiagnostics(false));
+            // Add the same difficulty choice to every online mode without rebuilding saved scenes.
+            matchOptions = gameObject.AddComponent<OnlineModeOptionsView>();
+            matchOptions.Bind(session, back, openDiagnostics, mainControls);
             diagnosticsPanel.SetActive(false);
             EventSystem.current?.SetSelectedGameObject(host.gameObject);
         }
@@ -257,7 +261,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
             if (session.Playing) return;
             if (cancelAction?.WasPressedThisFrame() == true)
             {
-                if (diagnosticsPanel.activeSelf) ShowDiagnostics(false);
+                if (matchOptions != null && matchOptions.IsOpen) matchOptions.Close();
+                else if (diagnosticsPanel.activeSelf) ShowDiagnostics(false);
                 else session.MainMenu();
                 return;
             }
@@ -293,7 +298,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 fillBots.gameObject.SetActive(inRoom && session.IsHost && session.CanFillWithBots);
                 fillBots.GetComponentInChildren<Text>().text = session.FillWithBots ? "FILL BOTS / ON" : "FILL BOTS / OFF";
             }
-            if (previousRoom != inRoom && !diagnosticsPanel.activeSelf)
+            if (previousRoom != inRoom && !diagnosticsPanel.activeSelf && (matchOptions == null || !matchOptions.IsOpen))
                 EventSystem.current?.SetSelectedGameObject(inRoom ? ready.gameObject : host.gameObject);
             previousRoom = inRoom;
             bool canConnect = connection.CanStart;
@@ -307,7 +312,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 Escape4Now.UI.ArcadeChip.Paint(roomSizes[index].transform, roomSizes[index].isOn);
             }
             join.interactable = canConnect && canPlayOnline && !string.IsNullOrWhiteSpace(joinCode.text);
-            ready.interactable = inRoom && session.CanEditProfile && !session.ProfileUpdating;
+            ready.interactable = inRoom && session.CanEditProfile && !session.ProfileUpdating && session.OptionsAvailable;
             readyLabel.text = session.Ready ? notReadyText : readyText;
             start.gameObject.SetActive(inRoom && session.IsHost);
             start.interactable = session.CanStart;

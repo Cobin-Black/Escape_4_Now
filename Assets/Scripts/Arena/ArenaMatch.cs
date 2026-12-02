@@ -29,6 +29,9 @@ namespace Escape4Now.Arena
         private InputActionAsset gamepadActions;
         [SerializeField]
         private InputActionReference pause;
+        [Header("Bot Decisions")]
+        // Bots get these settings. Human players keep their own controls.
+        [SerializeField] private ArenaBotSettings botSettings = new ArenaBotSettings();
         [Header("Player Identity")]
         [SerializeField]
         private PlayerColorPalette playerPalette;
@@ -228,7 +231,7 @@ namespace Escape4Now.Arena
                 player.Initialize(this, i, names[i], GetPlayerColor(i), spawns[i], bot);
                 // Only the game that runs the rules (local play or the online host) drives bots.
                 if (bot && !Replica)
-                    player.gameObject.AddComponent<ArenaBotController>();
+                    player.gameObject.AddComponent<ArenaBotController>().Configure(botSettings);
                 player.Eliminated += ParticipantEliminated;
                 Players.Add(player);
                 if (skins != null && skinIndices[i] >= 0)

@@ -8,8 +8,11 @@ namespace Escape4Now.TurnSystem
     public sealed class GameTimer : MonoBehaviour
     {
         [Header("Match Settings")]
-        [SerializeField, Min(1)] private float timeLimit = 300f;
+        [SerializeField, Min(1), Tooltip("Match time on Normal, in seconds.")] private float timeLimit = 300f;
         [SerializeField] private Escape4Now.GameModes.GameModeController gameMode;
+        [Header("Difficulty (Options page)")]
+        [SerializeField, Min(.1f), Tooltip("Easy match time = Time Limit x this.")] private float easyTimeMultiplier = 1.5f;
+        [SerializeField, Min(.1f), Tooltip("Hard match time = Time Limit x this.")] private float hardTimeMultiplier = .6f;
 
         private float timeRemaining;
         
@@ -19,6 +22,9 @@ namespace Escape4Now.TurnSystem
         public float TimeRemaining => timeRemaining;
 
         public float BaseLimit => timeLimit;
+        // The Options page shows these same values, so what players pick is what they get.
+        public float LimitForDifficulty(int level) => Escape4Now.GameModes.ModeOptions.PickForDifficulty(level,
+            timeLimit * easyTimeMultiplier, timeLimit, timeLimit * hardTimeMultiplier);
         //How long the match has been running, not counting pauses.
         public float Elapsed => activeLimit - timeRemaining;
         
@@ -31,7 +37,7 @@ namespace Escape4Now.TurnSystem
         //Starts the timer at the selected time limit.
         private void Start()
         {
-             activeLimit = Escape4Now.GameModes.ModeOptions.Pick(timeLimit * 1.5f, timeLimit, timeLimit * 0.6f);
+             activeLimit = LimitForDifficulty(Escape4Now.GameModes.ModeOptions.GetDifficulty());
             if (Escape4Now.Multiplayer.LanMultiplayerSession.IsClient) return;
             timeRemaining = activeLimit;
             timerRunning = true;
@@ -64,6 +70,8 @@ namespace Escape4Now.TurnSystem
         public void ApplyNetworkTime(float seconds)
         {
             if (!Escape4Now.Multiplayer.LanMultiplayerSession.IsClient) return;
+            // A guest's elapsed-time display must use the host's selected difficulty too.
+            activeLimit = LimitForDifficulty(Escape4Now.GameModes.ModeOptions.GetDifficulty());
             timeRemaining = seconds;
             hasStarted = true;
             if (seconds <= 0f) Time.timeScale = 0f;

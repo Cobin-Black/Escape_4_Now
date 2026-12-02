@@ -78,8 +78,19 @@ public static class OnlineMenuChecks
         yield return null;
         InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Enter));
         float limit = Time.realtimeSinceStartup + 10;
-        while (SceneManager.GetActiveScene().name != "OnlineRace" && Time.realtimeSinceStartup < limit) yield return null;
-        Require(SceneManager.GetActiveScene().name == "OnlineRace", "Submit opens the enabled OnlineRace scene");
+        if (!Escape4Now.Accounts.AccountService.IsSignedIn)
+        {
+            // Online play needs a signed-in account, so without one Submit returns to the sign-in screen.
+            while (!Escape4Now.Accounts.AccountService.LoginRequested && Time.realtimeSinceStartup < limit) yield return null;
+            Require(Escape4Now.Accounts.AccountService.LoginRequested && SceneManager.GetActiveScene().name != "OnlineRace",
+                "Submit asks a signed-out player to sign in before opening OnlineRace");
+            Escape4Now.Accounts.AccountService.LoginRequested = false;
+        }
+        else
+        {
+            while (SceneManager.GetActiveScene().name != "OnlineRace" && Time.realtimeSinceStartup < limit) yield return null;
+            Require(SceneManager.GetActiveScene().name == "OnlineRace", "Submit opens the enabled OnlineRace scene");
+        }
         yield return null;
         Debug.Log("ONLINE MENU CHECKS PASSED: keyboard, gamepad, seven sections, online scene route.");
     }

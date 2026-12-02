@@ -260,9 +260,10 @@ private void DrawOptions(Rect r)
     Label(new Rect(r.x + 28f, r.y + 116f, 800f, 26f), "Pick how tough the match is. Normal keeps the standard rules.", Text(MonoFont, 14, TextAnchor.MiddleLeft), OffText);
 
     if (timer == null) timer = FindFirstObjectByType<Escape4Now.TurnSystem.GameTimer>(FindObjectsInactive.Include);
-    float b = timer != null ? timer.BaseLimit : 300f;
+    // Get each level's time from the timer so it matches the game. Set on the scene's Game Timer.
     string[] names = { "EASY", "NORMAL", "HARD" };
-    string[] times = { Clock(b * 1.5f), Clock(b), Clock(b * 0.6f) };
+    string[] times = new string[3];
+    for (int n = 0; n < 3; n++) times[n] = Clock(timer != null ? timer.LimitForDifficulty(n) : 300f);
     string[] blurbs = IsSurvival
         ? new[] { "Extra time to solve the puzzles and reach an exit. A good pick for learning the map.", "The standard rules. Solve the puzzles, unlock the exits, and escape before time runs out.", "Much less time. Rush the puzzles and run for the exit before the clock hits zero." }
         : new[] { "Extra time to find the hidden key and reach the exit. A good pick for learning the map.", "The standard rules. Find the key, battle for it, and carry it to the exit first.", "Much less time to search. Grab the key fast and get out before the clock hits zero." };
@@ -283,7 +284,21 @@ private void DrawOptions(Rect r)
         if (Hit(card)) ModeOptions.SetDifficulty(i);
     }
 
-    Rect rules = new Rect(r.x + 28f, r.y + 350f, r.width - 56f, 100f);
+    // Rules on the left, display options on the right. These used to be in the pause menu.
+    float rulesWidth = (r.width - 56f) * .6f;
+    Rect rules = new Rect(r.x + 28f, r.y + 350f, rulesWidth, 100f);
+    Rect display = new Rect(rules.xMax + 20f, rules.y, r.width - 56f - rulesWidth - 20f, 100f);
+    Block(display, BoxNavy, EdgeBlue, 3f, Color.clear, 0f);
+    Label(new Rect(display.x + 18f, display.y + 8f, 300f, 22f), "DISPLAY", Text(Bungee, 16, TextAnchor.MiddleLeft), PaleBlue);
+    float rowY = display.y + 32f;
+    DisplayToggle(new Rect(display.x + 18f, rowY, display.width - 36f, 20f), "Show Event Tiles", ModeOptions.ShowEventTiles);
+    if (IsSurvival)
+        DisplayToggle(new Rect(display.x + 18f, rowY + 20f, display.width - 36f, 20f), "Show Task Names", ModeOptions.ShowTaskNames);
+    else
+    {
+        DisplayToggle(new Rect(display.x + 18f, rowY + 20f, display.width - 36f, 20f), "Show Item Obstacles", ModeOptions.ShowItemObstacles);
+        DisplayToggle(new Rect(display.x + 18f, rowY + 40f, display.width - 36f, 20f), "Show Key Location", ModeOptions.ShowKeyLocation);
+    }
     Block(rules, BoxNavy, EdgeBlue, 3f, Color.clear, 0f);
     Label(new Rect(rules.x + 18f, rules.y + 10f, 300f, 24f), "RULES", Text(Bungee, 16, TextAnchor.MiddleLeft), PaleBlue);
     string ruleText = IsSurvival
@@ -294,6 +309,18 @@ private void DrawOptions(Rect r)
        
 
 
+
+// One display option: a box that fills in when it's on, and its name. Saved on this computer and used
+// when the match starts.
+private void DisplayToggle(Rect row, string label, string key)
+{
+    bool on = ModeOptions.GetDisplay(key);
+    bool hover = Hover(row);
+    Rect box = new Rect(row.x, row.center.y - 8f, 16f, 16f);
+    Block(box, on ? accent : DeepNavy, hover ? Color.white : on ? accent : EdgeBlue, 2f, Color.clear, 0f);
+    Label(new Rect(row.x + 26f, row.y, row.width - 26f, row.height), label, Text(MonoFont, 13, TextAnchor.MiddleLeft), on ? Color.white : OffText);
+    if (Hit(row)) ModeOptions.SetBool(key, !on);
+}
 
 private static string Clock(float seconds)
         {

@@ -11,8 +11,9 @@ namespace Escape4Now.Puzzles
     public sealed class SurvivalTaskController : MonoBehaviour
     {
         public System.Func<PlayerCharacter, bool> IsLocalPuzzlePlayer { get; set; }
+        // Only people get the puzzle window. Bots solve their tasks without it, so the screen stays on the map.
         public bool CanShowLocalPuzzle(PlayerCharacter player) =>
-            player != null && (IsLocalPuzzlePlayer == null || IsLocalPuzzlePlayer(player));
+            player != null && !player.IsBotControlled && (IsLocalPuzzlePlayer == null || IsLocalPuzzlePlayer(player));
         [Header("Scene References")]
         [SerializeField]
         private SurvivalModeController mode;

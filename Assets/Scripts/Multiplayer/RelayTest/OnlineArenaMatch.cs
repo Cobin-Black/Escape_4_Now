@@ -99,6 +99,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
         protected class Snapshot
         {
             public int seed;
+            public bool hasOptions;
+            public int difficulty;
             public bool playing, paused;
             public string notice, result;
             //Lobby slot of the winner, so each guest can save their own win or loss.
@@ -191,6 +193,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
         {
             var state = CaptureMode();
             state.seed = arena.Map.Seed;
+            state.hasOptions = true;
+            state.difficulty = Escape4Now.GameModes.ModeOptions.GetDifficulty();
             state.names = arena.Players.Select(p => SlotName(p.Slot)).ToArray();
             state.skins = arena.Players.Select(p => ProfileSkins != null ? ProfileSkins.GetSkinIndex(p.Slot) : -1).ToArray();
             state.bots = arena.Players.Select(p => p.IsBot).ToArray();
@@ -234,6 +238,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
                     || float.IsNaN(p.inputAge) || p.inputAge < 0
                     || float.IsNaN(p.speedMultiplier) || float.IsInfinity(p.speedMultiplier) || p.speedMultiplier < 0
                     || float.IsNaN(p.invincibility) || float.IsInfinity(p.invincibility) || p.invincibility < 0)) return false;
+            if (state.hasOptions && (state.difficulty < 0 || state.difficulty > 2)) return false;
+            if (state.hasOptions) Escape4Now.GameModes.ModeOptions.ApplyRoomDifficulty(state.difficulty);
             if (!started)
             {
                 if (state.names?.Length != count || state.skins?.Length != count) return false;

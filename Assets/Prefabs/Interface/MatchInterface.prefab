@@ -3060,6 +3060,7 @@ GameObject:
   - component: {fileID: 454081892868818392}
   - component: {fileID: 7869179402150078766}
   - component: {fileID: 7012345678901234570}
+  - component: {fileID: 6658734439759099506}
   m_Layer: 5
   m_Name: HUD View
   m_TagString: Untagged
@@ -3111,6 +3112,7 @@ MonoBehaviour:
   timerDivider: {fileID: 2129924667486757346}
   dice: {fileID: 465970778839677884}
   attachedNotice: {fileID: 1924469112999698202}
+  effects: {fileID: 6658734439759099506}
   heightWithObjective: 210
   heightWithoutObjective: 121
   heightWithoutObjectiveWithNotice: 168
@@ -3142,6 +3144,42 @@ MonoBehaviour:
   lostHeartColor: '#4A5058'
   readyText: READY
   cooldownFormat: '{0} TURNS'
+--- !u!114 &6658734439759099506
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1500615035576739439}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 20fa352d77e823c4c9e3b35ff33f8db4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Escape4Now.UI.EventEffectsHudUI
+  context: {fileID: 9142338912037470105}
+  hud: {fileID: 7842392547410371157}
+  styleSource: {fileID: 1579274052003486382}
+  padding: 14
+  lineHeight: 18
+  fontSize: 13
+  heading: EFFECTS
+  headingColor: {r: 1, g: 0.78, b: 0.2, a: 1}
+  freezeText: 'Freeze: skip your next turn'
+  luckyNextText: 'Lucky Roll: next turn, keep higher die'
+  luckyNowText: 'Lucky Roll: this roll keeps higher die'
+  badNextText: 'Bad Roll: next turn, keep lower die'
+  badNowText: 'Bad Roll: this roll keeps lower die'
+  rollBonusText: +1 on your next roll
+  movesNextFormat: '{0} moves next turn'
+  movesNowFormat: '{0} moves this roll'
+  secondChanceText: 'Second Chance: blocks a bad event'
+  protectedText: Safe from players until your turn
+  blackoutFormat: 'Blackout: {1} turns left'
+  rainFormat: 'Rain: -{0} per roll, {1} turns left'
+  mudFormat: 'Mud: +{0} move cost, {1} turns left'
+  sprinklersFormat: 'Sprinklers: +{0} moves, {1} turns left'
+  branchFormat: 'Branch: path blocked, {1} turns left'
+  carAlarmFormat: 'Car Alarm: monster lured, {1} turns left'
 --- !u!1 &1507660413132803761
 GameObject:
   m_ObjectHideFlags: 0
@@ -7607,6 +7645,7 @@ MonoBehaviour:
     loserAlpha: 0.45
     popInSeconds: 0.18
     landPopSeconds: 0.25
+    screenPadding: 12
 --- !u!1 &3532930849126389651
 GameObject:
   m_ObjectHideFlags: 0
@@ -17006,10 +17045,6 @@ MonoBehaviour:
   pauseButton: {fileID: 9165408090778957397}
   panel: {fileID: 6872601846433677633}
   displayOptions: {fileID: 7693901462186908030}
-  events: {fileID: 7984280234754879840}
-  items: {fileID: 6054106739050782007}
-  key: {fileID: 2835271979445343058}
-  tasks: {fileID: 0}
 --- !u!1 &8133139220495210748
 GameObject:
   m_ObjectHideFlags: 0

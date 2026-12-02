@@ -24,6 +24,9 @@ namespace Escape4Now.Multiplayer
     public sealed class LanSnapshot
     {
         public int seed, exitX, exitY, turn, round, blackout;
+        public bool hasOptions;
+        // Display is the host's packed reveal flags, applied with difficulty before the guest builds its board.
+        public int difficulty, display;
         public bool paused;
         public SchoolMapGenerationSettings mapSettings;
         public SchoolFurnitureSettings furnitureSettings;
@@ -50,6 +53,8 @@ namespace Escape4Now.Multiplayer
         public int skin;
         public float worldX, worldY;
         public bool rolled, rolling, moving, won, protectedFromPlayers, hasKey;
+        // The player's event effects (Lucky Roll, Freeze, move changes...) so guests can show them on the HUD.
+        public int effects;
     }
 
     [Serializable]

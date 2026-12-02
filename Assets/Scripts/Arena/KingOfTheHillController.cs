@@ -11,11 +11,17 @@ namespace Escape4Now.Arena
     {
         [Header("King of the Hill Rules")]
         [SerializeField, TextArea]
-        private string objective = "Control the hill and reach 100 points to win.";
+        private string objective = "Control the moving hill and reach the score target first.";
 
-        [SerializeField] private int scoreToWin = 100;
-        [SerializeField] private float hillDuration = 30f;
-        [SerializeField] private float respawnDuration = 10f;
+        [SerializeField, Tooltip("Points to win on Normal.")] private int scoreToWin = 100;
+        [SerializeField, Tooltip("Seconds before the hill moves.")] private float hillDuration = 30f;
+        [SerializeField, Tooltip("Respawn wait on Normal, in seconds.")] private float respawnDuration = 10f;
+
+        [Header("Difficulty (Options page)")]
+        [SerializeField, Min(1), Tooltip("Points to win on Easy.")] private int easyScoreToWin = 50;
+        [SerializeField, Min(1), Tooltip("Points to win on Hard.")] private int hardScoreToWin = 150;
+        [SerializeField, Min(0), Tooltip("Respawn wait on Easy, in seconds.")] private float easyRespawnSeconds = 5f;
+        [SerializeField, Min(0), Tooltip("Respawn wait on Hard, in seconds.")] private float hardRespawnSeconds = 15f;
 
         [Header("Item Spawning")]
         [SerializeField] private FreeForAllItemSpawner itemSpawner;
@@ -32,7 +38,14 @@ namespace Escape4Now.Arena
         // Temporarily retain the existing enum value until we update GameModeType.
         public override GameModeType Type => GameModeType.FreeForAll;
         
-        public int ScoreToWin => ModeOptions.Pick(50, scoreToWin, 150);
+        // The Options page shows these same values, so what players pick is what they get.
+        public int ScoreToWinFor(int level) => ModeOptions.PickForDifficulty(level, easyScoreToWin, scoreToWin, hardScoreToWin);
+        // Respawn wait for a difficulty. 0 = Easy, 1 = Normal, 2 = Hard.
+        public float RespawnSecondsFor(int level) => ModeOptions.PickForDifficulty(level, easyRespawnSeconds, respawnDuration, hardRespawnSeconds);
+        // How long the hill stays in one spot. The Options page shows this too.
+        public float HillSeconds => hillDuration;
+        // Points to win for the current difficulty. Online this is the host's pick.
+        public int ScoreToWin => ScoreToWinFor(ModeOptions.GetDifficulty());
 
         public override string Objective => objective;
 
@@ -96,7 +109,7 @@ namespace Escape4Now.Arena
         // Start the respawn countdown when a player is eliminated.
         protected override void ParticipantEliminated(ArenaParticipant player)
         {
-            respawnTimers[player] = ModeOptions.Pick(5f, respawnDuration, 15f);
+            respawnTimers[player] = RespawnSecondsFor(ModeOptions.GetDifficulty());
             scoringTimers[player] = 0f;
 
             var inventory = player.GetComponent<PlayerInventory>();
@@ -217,7 +230,8 @@ namespace Escape4Now.Arena
 
                     Debug.Log(participant.name + " Score: " + scores[participant]);
 
-                    if (scores[participant] >= scoreToWin)
+                    // Use the difficulty's target, the same number the HUD shows, not the Inspector value.
+                    if (scores[participant] >= ScoreToWin)
                     {
                         EndMatch(participant.name + " wins King of the Hill!", participant);
                         return;

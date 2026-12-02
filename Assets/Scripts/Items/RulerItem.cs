@@ -11,6 +11,11 @@ namespace Escape4Now.Items
         [SerializeField] private float knockback = 1.5f;
         [SerializeField] private int damage = 1;
 
+        // Bot aiming reads the same Inspector values used by the actual attack.
+        public float AttackRange => attackRange;
+        // Width of the swing arc in degrees, so bots aim the same way players do.
+        public float SwingAngle => swingAngle;
+
         [Header("Swing Visual")]
         [SerializeField] private GameObject swingEffectPrefab;
 

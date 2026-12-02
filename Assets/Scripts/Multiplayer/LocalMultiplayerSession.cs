@@ -50,8 +50,11 @@ namespace Escape4Now.Multiplayer
         [SerializeField, Range(1, 4)] private int playerCount = 2;
         [SerializeField] private string[] playerNames = { "Player 1", "Player 2", "Player 3", "Player 4" };
         [Header("Local Player Controllers")]
-        [SerializeField, Tooltip("Default Human/Bot choices for the four lobby slots. Bots are supported in Race Mode only.")]
+        [SerializeField, Tooltip("Default Human/Bot choices for the four lobby slots in Race and Survival.")]
         private bool[] playerIsBot = new bool[4];
+        [Header("Bot Thinking and Puzzle Timing")]
+        // Shared pacing settings for the Race and Survival bots created by this session.
+        [SerializeField] private TurnBotSettings botTiming = new TurnBotSettings();
         [Header("Optional Network Component")]
         [SerializeField] private LanMultiplayerSession lan;
 
@@ -433,7 +436,10 @@ namespace Escape4Now.Multiplayer
                     SurvivalBotController survivalBot = player.GetComponent<SurvivalBotController>();
 
                     if (survivalBot != null)
+                    {
+                        survivalBot.Configure(botTiming);
                         survivalBot.enabled = isBot;
+                    }
                 }
                 else
                 {
@@ -441,6 +447,7 @@ namespace Escape4Now.Multiplayer
 
                     if (isBot)
                     {
+                        bot.Configure(botTiming);
                         bot.enabled = true;
                         bot.ResetSearchMemory();
                     }
@@ -461,7 +468,7 @@ namespace Escape4Now.Multiplayer
 
             gameMode.BeginMatch(participants);
 
-            if (survival != null) showEventTiles = survival.Events.EventLocationsVisible;
+            ApplyDisplayOptions();
 
             turns.ConfigureEnemyTurn(
                 matchMonster != null,
@@ -589,6 +596,17 @@ namespace Escape4Now.Multiplayer
 
         public void SetItemObstaclesVisible(bool value) { showItemObstacles = value; }
         public void SetKeyLocationVisible(bool value) { showKeyLocation = value; }
+
+        // Use the display choices from the Options page, exactly as the page shows them (including its
+        // defaults when nothing is saved yet), so the match always matches the page.
+        public void ApplyDisplayOptions()
+        {
+            SetEventTilesVisible(ModeOptions.GetDisplay(ModeOptions.ShowEventTiles));
+            SetItemObstaclesVisible(ModeOptions.GetDisplay(ModeOptions.ShowItemObstacles));
+            SetKeyLocationVisible(ModeOptions.GetDisplay(ModeOptions.ShowKeyLocation));
+            if (gameMode is SurvivalModeController survival)
+                survival.Tasks.SetTaskNamesVisible(ModeOptions.GetDisplay(ModeOptions.ShowTaskNames));
+        }
 
         //Keeps a finished match stopped if the pause menu is opened after the result.
         private bool HasMatchFinished()

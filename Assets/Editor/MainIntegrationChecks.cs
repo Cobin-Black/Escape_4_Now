@@ -129,7 +129,13 @@ public static class MainIntegrationChecks
         typeof(MonsterCharacter).GetMethod("TryStomp", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(monster, null);
         Require(victim.Health == health - 1, "Incoming Stomp still damages the survivor");
         var owner = mode.Turns.CurrentTurnOwner;
-        while (victim.Health > 0) victim.TakeDamage();
+        // A survivor loses at most two hearts per monster turn, so clear that count between hits.
+        var turnDamage = typeof(PlayerCharacter).GetField("monsterTurnDamage", BindingFlags.NonPublic | BindingFlags.Instance);
+        for (int hits = 0; victim.Health > 0 && hits < 20; hits++)
+        {
+            turnDamage.SetValue(victim, 0);
+            victim.TakeDamage();
+        }
         yield return null; yield return null;
         Require(mode.OutcomeOf(victim) == SurvivorOutcome.Dead && !victim.gameObject.activeSelf, "Incoming health elimination retires a survivor in shared puzzle rules");
         Require(mode.CompletedPuzzles == 0 && !mode.ExitsUnlocked, "Monster damage cannot complete objectives or unlock exits");

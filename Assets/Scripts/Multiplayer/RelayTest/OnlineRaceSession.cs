@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Escape4Now.Accounts;
+using Escape4Now.GameModes;
 using Escape4Now.Player;
 using Unity.Collections;
 using Unity.Netcode;
@@ -31,6 +32,53 @@ namespace Escape4Now.Multiplayer.RelayTesting
         public bool Playing => modeMatch != null ? modeMatch.Started : local.MatchStarted;
         public bool IsHost => relay.Hosting;
         public bool Ready { get; private set; }
+        private int selectedDifficulty;
+        private int optionsRevision;
+        private bool optionsReceived;
+        // This computer's difficulty from before joining someone's room. -1 when hosting or not in a room.
+        // If that room drops, the guest's own choice comes back instead of the old host's.
+        private int ownDifficulty = -1;
+        // The room's display options stored as bits. The host picks these like difficulty, so everyone
+        // sees the same things. ownDisplay works like ownDifficulty.
+        private int selectedDisplay;
+        private int ownDisplay = -1;
+        // The room's display options as bits (see ModeOptions.DisplayBit).
+        public int MatchDisplay => selectedDisplay;
+        // The room's difficulty: 0 Easy, 1 Normal, 2 Hard.
+        public int MatchDifficulty => ModeOptions.GetDifficulty();
+        // The Options page can be shown: offline, hosting, or once the host's choices have arrived.
+        public bool OptionsAvailable => !relay.Active || IsHost || optionsReceived;
+        // Only the host can change options, and never during a match.
+        public bool CanEditMatchOptions => !Playing && !relay.Busy && (!relay.Active || IsHost);
+
+        // Only a room's host can change its rules. Everyone confirms Ready again after a change.
+        public void SetMatchDifficulty(int level)
+        {
+            if (!CanEditMatchOptions || level < 0 || level > 2 || MatchDifficulty == level) return;
+            selectedDifficulty = level;
+            ModeOptions.SetRoomDifficulty(this, level);
+            OptionsChanged();
+        }
+
+        // The host turns one display option on or off for the whole room.
+        public void SetMatchDisplay(string key, bool on)
+        {
+            // Change just this option and keep the other room display choices as they are.
+            int mask = on ? selectedDisplay | ModeOptions.DisplayBit(key) : selectedDisplay & ~ModeOptions.DisplayBit(key);
+            if (!CanEditMatchOptions || mask == selectedDisplay) return;
+            selectedDisplay = mask;
+            ModeOptions.SetRoomDisplay(this, mask);
+            OptionsChanged();
+        }
+
+        // A rules change means everyone confirms Ready again for the new choice.
+        private void OptionsChanged()
+        {
+            optionsRevision++;
+            ready.Clear();
+            Ready = false;
+            nextLobby = 0;
+        }
         public bool ProfileUpdating => profilePending || profileRevision == 0;
         public string Status { get; private set; } = "Host a private room or join with a room code.";
         // Counts occupied seats, so a guest's summary agrees with the rows it shows.
@@ -145,6 +193,10 @@ namespace Escape4Now.Multiplayer.RelayTesting
         private sealed class LobbyMessage
         {
             public bool request, ready, profile, fillWithBots;
+            // Ready requests include the rules revision they were made for.
+            public bool hasOptions;
+            // display holds the four reveal choices. revision is which rules players pressed Ready for.
+            public int difficulty, optionsRevision, display;
             public string name;
             public int skin, monsterSlot = -1;
             public int profileRevision;
@@ -158,6 +210,10 @@ namespace Escape4Now.Multiplayer.RelayTesting
 
         private void Awake()
         {
+            selectedDifficulty = ModeOptions.LocalDifficulty;
+            ModeOptions.SetRoomDifficulty(this, selectedDifficulty);
+            selectedDisplay = ModeOptions.LocalDisplayMask;
+            ModeOptions.SetRoomDisplay(this, selectedDisplay);
             relay.ModeId = gameObject.scene.name;
             relay.RequiresAccount = true;
             if (modeMatch != null) match.InitializeOnlineMode(modeMatch, local);
@@ -175,6 +231,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             public string[] names;
             public int[] skins;
             public bool fillWithBots;
+            public int difficulty, optionsRevision, display;
             public int monsterSlot = -1, preferredSkin = Skin_Handler.NoSkin;
         }
         private static CarriedRoom carried;
@@ -188,6 +245,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             var room = new CarriedRoom
             {
                 scene = gameObject.scene.name, fillWithBots = FillWithBots, monsterSlot = MonsterSlot, preferredSkin = preferredSkin,
+                difficulty = MatchDifficulty, optionsRevision = optionsRevision, display = selectedDisplay,
                 names = Enumerable.Range(0, Skin_Handler.MaxPlayers).Select(SlotName).ToArray(),
                 skins = Enumerable.Range(0, Skin_Handler.MaxPlayers).Select(ProfileSkinIndex).ToArray()
             };
@@ -230,9 +288,17 @@ namespace Escape4Now.Multiplayer.RelayTesting
             var room = resumeRoom;
             resumeRoom = null;
             preferredSkin = room.preferredSkin;
+            selectedDifficulty = room.difficulty;
+            selectedDisplay = room.display;
+            optionsRevision = room.optionsRevision;
+            ModeOptions.SetRoomDifficulty(this, selectedDifficulty);
+            ModeOptions.SetRoomDisplay(this, selectedDisplay);
             FillWithBots = room.fillWithBots && CanFillWithBots;
             if (!IsHost)
             {
+                // A rematch reloads the scene, so the guest's own choice is their saved local preference.
+                ownDifficulty = ModeOptions.LocalDifficulty;
+                ownDisplay = ModeOptions.LocalDisplayMask;
                 // The host channel is added in Update; the guest keeps asking for its seat until the host is back.
                 Listen();
                 Status = "Back in the room. Waiting for the host.";
@@ -382,7 +448,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
                     var result = AcceptProfile(slot, message);
                     if (result != null) SendLobby(sender, result);
                 }
-                else if (message.ready) ready.Add(slot);
+                else if (message.ready && message.optionsRevision == optionsRevision) ready.Add(slot);
                 else ready.Remove(slot);
                 nextLobby = 0;
             }
@@ -464,6 +530,22 @@ namespace Escape4Now.Multiplayer.RelayTesting
         // Copy accepted seats, names, skins and Ready states, then acknowledge the local profile revision.
         private void ApplyLobbyState(LobbyMessage message)
         {
+            if (message.hasOptions)
+            {
+                if (message.difficulty < 0 || message.difficulty > 2 || message.optionsRevision < 0
+                    || message.display < 0 || message.display > ModeOptions.AllDisplayBits) return;
+                // Ignore an old lobby update after a newer difficulty choice.
+                if (optionsReceived && message.optionsRevision < optionsRevision) return;
+                if (ownDifficulty < 0) ownDifficulty = selectedDifficulty;
+                // Remember the guest's original choice only once, before applying the host's updates.
+                if (ownDisplay < 0) ownDisplay = selectedDisplay;
+                selectedDifficulty = message.difficulty;
+                selectedDisplay = message.display;
+                ModeOptions.SetRoomDisplay(this, selectedDisplay);
+                optionsRevision = message.optionsRevision;
+                optionsReceived = true;
+                ModeOptions.SetRoomDifficulty(this, selectedDifficulty);
+            }
             ready.Clear();
             foreach (int slot in message.readySlots) if (slot >= 0 && slot < Capacity) ready.Add(slot);
             Ready = ready.Contains(LocalSlot);
@@ -493,6 +575,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
         private LobbyMessage CaptureLobby() => new LobbyMessage
         {
             readySlots = ready.ToArray(), monsterSlot = MonsterSlot, fillWithBots = FillWithBots,
+            hasOptions = true, difficulty = MatchDifficulty, optionsRevision = optionsRevision, display = selectedDisplay,
             names = Enumerable.Range(0, Capacity).Select(SlotName).ToArray(),
             skins = Enumerable.Range(0, Capacity).Select(ProfileSkinIndex).ToArray(),
             profileRevisions = acceptedProfiles.Take(Capacity).ToArray(),
@@ -542,10 +625,10 @@ namespace Escape4Now.Multiplayer.RelayTesting
         // Send the Ready choice only after the local profile has finished updating.
         public void ToggleReady()
         {
-            if (!relay.Active || Playing || match.LocalPlayerIndex < 0 || ProfileUpdating) return;
+            if (!relay.Active || Playing || match.LocalPlayerIndex < 0 || ProfileUpdating || !OptionsAvailable) return;
             Ready = !Ready;
             if (IsHost) { if (Ready) ready.Add(0); else ready.Remove(0); nextLobby = 0; }
-            else SendLobby(NetworkManager.ServerClientId, new LobbyMessage { request = true, ready = Ready });
+            else SendLobby(NetworkManager.ServerClientId, new LobbyMessage { request = true, ready = Ready, optionsRevision = optionsRevision });
         }
 
         // Send lobby data reliably through the existing Relay messaging manager.
@@ -668,6 +751,16 @@ namespace Escape4Now.Multiplayer.RelayTesting
             match.Disconnect();
             ready.Clear();
             Ready = FillWithBots = profilePending = false;
+            optionsReceived = false;
+            optionsRevision = 0;
+            // A guest goes back to its difficulty from before joining. A host keeps its own.
+            if (ownDifficulty >= 0) selectedDifficulty = ownDifficulty;
+            ownDifficulty = -1;
+            // A dropped room restores the guest's own display help, rather than keeping the old host's.
+            if (ownDisplay >= 0) selectedDisplay = ownDisplay;
+            ownDisplay = -1;
+            ModeOptions.SetRoomDifficulty(this, selectedDifficulty);
+            ModeOptions.SetRoomDisplay(this, selectedDisplay);
             Array.Clear(acceptedProfiles, 0, acceptedProfiles.Length);
             Array.Clear(profileConnections, 0, profileConnections.Length);
             Array.Clear(seatOwners, 0, seatOwners.Length);
@@ -687,6 +780,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
         // Close the room connection and return this mode to its setup screen.
         public void Leave()
         {
+            ModeOptions.ClearRoomDifficulty(this);
             relay.Leave();
             match.Disconnect();
             if (local != null) local.ReturnToSetup();
@@ -696,6 +790,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
         // Close networking and restore normal time before loading the main menu.
         public void MainMenu()
         {
+            ModeOptions.ClearRoomDifficulty(this);
             relay.Leave();
             match.Disconnect();
             Time.timeScale = 1;
@@ -705,6 +800,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
         // Remove Relay callbacks and message handlers, then dispose the scene's peer channels.
         private void OnDestroy()
         {
+            // An old scene cannot clear the settings owned by its replacement after a rematch.
+            ModeOptions.ClearRoomDifficulty(this);
             relay.PeerConnected -= AddPeer;
             relay.PeerDisconnected -= RemovePeer;
             if (listening && relay.Network != null && relay.Network.CustomMessagingManager != null)

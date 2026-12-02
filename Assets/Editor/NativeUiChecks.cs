@@ -127,8 +127,10 @@ public static class NativeUiChecks
             if (original.IsChildOf(reference.Find("Event Notice"))) continue;
             var path = AnimationUtility.CalculateTransformPath(original, reference);
             var actual = panel.Find(path) as RectTransform;
-            Require(actual != null && actual.sizeDelta == original.sizeDelta &&
-                actual.anchoredPosition == original.anchoredPosition,
+            // The objective grows to fit its text, so only its height may differ from the prefab.
+            bool grows = path == "Objective" || path == "Objective/Description";
+            Require(actual != null && actual.anchoredPosition == original.anchoredPosition
+                && (grows ? actual.sizeDelta.x == original.sizeDelta.x && actual.sizeDelta.y >= original.sizeDelta.y - .5f : actual.sizeDelta == original.sizeDelta),
                 "Shared HUD geometry: " + path);
             var originalText = original.GetComponent<Text>();
             if (originalText == null) continue;
@@ -142,14 +144,40 @@ public static class NativeUiChecks
         var hud = new SerializedObject(context.GetComponentInChildren<MatchHudUI>(true));
         Require(panel.Find("Objective").gameObject.activeSelf == hasObjective,
             "Objective appears only when the mode provides one");
-        float expectedHeight = hud.FindProperty(hasObjective ? "heightWithObjective" : "heightWithoutObjective").floatValue;
-        expectedHeight += ModeHudHeight(context);
-        Require(panel.rect.height == expectedHeight, "HUD includes its configured objective and mode-specific sections");
+        RequireStacked(panel, "HUD sections");
         Require(panel.Find("Timer").gameObject.activeSelf == (context.Timer != null) &&
             panel.Find("Details Divider").gameObject.activeSelf == (context.Timer != null),
             "Timer and its divider are hidden together when absent");
         Require(((Text)hud.FindProperty("objective").objectReferenceValue).text == objective,
             "HUD displays the current mode's own objective");
+    }
+
+    // The HUD stacks its sections with no big empty gaps: objective, latest result, effects, then the Survival
+    // health or abilities at the bottom. Each one fits inside the panel and none of them overlap.
+    private static void RequireStacked(RectTransform panel, string what)
+    {
+        Canvas.ForceUpdateCanvases();
+        var sections = new System.Collections.Generic.List<(string name, float top, float bottom)>();
+        var corners = new Vector3[4];
+        foreach (string name in new[] { "Objective", "Event Notice", "Event Effects", "Survival HUD Section" })
+        {
+            var rect = panel.Find(name) as RectTransform;
+            if (rect == null || !rect.gameObject.activeSelf) continue;
+            rect.GetWorldCorners(corners);
+            float bottom = panel.InverseTransformPoint(corners[0]).y, top = panel.InverseTransformPoint(corners[1]).y;
+            sections.Add((name, top, bottom));
+        }
+        sections.Sort((a, b) => b.top.CompareTo(a.top));
+        Rect area = panel.rect;
+        for (int i = 0; i < sections.Count; i++)
+        {
+            var section = sections[i];
+            Require(section.top <= area.yMax + .5f && section.bottom >= area.yMin - .5f, what + ": " + section.name + " fits inside the panel");
+            if (i == 0) continue;
+            float gap = sections[i - 1].bottom - section.top;
+            Require(gap >= -.5f, what + ": " + section.name + " does not overlap " + sections[i - 1].name);
+            Require(gap <= 20f, what + ": no big empty gap above " + section.name + " (" + gap + ")");
+        }
     }
 
     private static float ModeHudHeight(MatchUIContext context)
@@ -198,6 +226,9 @@ public static class NativeUiChecks
             if (type == null || type.Assembly != typeof(MatchUIContext).Assembly) continue;
             //Main's standalone menu screens have their own UI implementation; this checks gameplay views.
             if (type.Namespace == "Escape4Now.Menus") continue;
+            // The arena setup screen's OPTIONS page is drawn the same way as those menu screens. It only
+            // shows before a match, never during gameplay.
+            if (type == typeof(Escape4Now.Arena.ArenaOptionsOverlay)) continue;
             Require(type.GetMethod("OnGUI", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly) == null,
                 type.Name + " has no immediate-mode gameplay UI");
         }
@@ -565,24 +596,23 @@ public static class NativeUiChecks
     // Verify Survival's task and event visibility controls change assistance without changing gameplay.
     private static IEnumerator CheckSurvivalVisibility(MatchUIContext context, SurvivalModeController mode)
     {
+        // Display choices moved to the lobby's OPTIONS page, so the pause menu no longer shows them.
         var view = new SerializedObject(context.GetComponentInChildren<PauseMenuUI>(true));
-        var events = (Toggle)view.FindProperty("events").objectReferenceValue;
-        var tasks = (Toggle)view.FindProperty("tasks").objectReferenceValue;
-        Require(events.gameObject.activeInHierarchy && tasks != null && tasks.gameObject.activeInHierarchy,
-            "Survival Pause exposes native event and task toggles");
-        Require(!((Toggle)view.FindProperty("items").objectReferenceValue).gameObject.activeInHierarchy &&
-            !((Toggle)view.FindProperty("key").objectReferenceValue).gameObject.activeInHierarchy,
-            "Survival omits Race-only reveal options");
+        var displayOptions = (GameObject)view.FindProperty("displayOptions").objectReferenceValue;
+        Require(displayOptions == null || !displayOptions.activeInHierarchy, "Survival Pause no longer shows display options");
+        var session = context.Session;
         bool originalEvents = mode.Events.EventLocationsVisible;
         int eventCount = mode.Events.Tiles.Count;
-        yield return Click(events);
-        Require(mode.Events.EventLocationsVisible != originalEvents, "Input System pointer toggles event markers");
+        session.SetEventTilesVisible(!originalEvents);
+        yield return null;
+        Require(mode.Events.EventLocationsVisible != originalEvents, "The event tile option toggles event markers");
         var markers = (System.Collections.Generic.List<SurvivalWorldMarker>)typeof(SurvivalEventController)
             .GetField("markers", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(mode.Events);
         foreach (var marker in markers)
             foreach (var renderer in marker.GetComponentsInChildren<Renderer>())
                 Require(renderer.enabled == mode.Events.EventLocationsVisible, "Event marker visibility follows toggle");
-        yield return Click(events);
+        session.SetEventTilesVisible(originalEvents);
+        yield return null;
         Require(mode.Events.Tiles.Count == eventCount, "Hiding events preserves placed gameplay events");
         bool originalTasks = mode.Tasks.TaskNamesVisible;
         var stations = (System.Collections.Generic.List<SurvivalWorldMarker>)typeof(Escape4Now.Puzzles.SurvivalTaskController)
@@ -597,8 +627,9 @@ public static class NativeUiChecks
             Require(background != null && background.enabled && background.size.x > 0 && background.size.y > 0,
                 "Task names have fitted contrast backgrounds");
         }
-        yield return Click(tasks);
-        Require(mode.Tasks.TaskNamesVisible != originalTasks, "Input System pointer toggles task names");
+        mode.Tasks.SetTaskNamesVisible(!originalTasks);
+        yield return null;
+        Require(mode.Tasks.TaskNamesVisible != originalTasks, "The task name option toggles task names");
         foreach (var caption in captions)
             if (caption.text != mode.Rules.exitLabel)
             {
@@ -609,28 +640,34 @@ public static class NativeUiChecks
             }
         foreach (var collider in mode.Tasks.GetComponentsInChildren<Collider2D>())
             Require(collider.enabled, "Reveal toggles retain station interaction colliders");
-        yield return Click(tasks);
+        mode.Tasks.SetTaskNamesVisible(originalTasks);
+        yield return null;
         Require(mode.Tasks.TaskNamesVisible == originalTasks && mode.Events.EventLocationsVisible == originalEvents,
             "Visibility toggles restore independently while paused");
-        Debug.Log("SURVIVAL VISIBILITY CHECKS PASSED: native event/task toggles, named stations, preserved gameplay and shared Pause.");
+        Debug.Log("SURVIVAL VISIBILITY CHECKS PASSED: event/task display options, named stations, preserved gameplay, Pause without display options.");
     }
 
     // Verify storage interaction hints remain readable and follow the configured controls.
     private static IEnumerator CheckStorageHints(MatchUIContext context)
     {
+        // The saved OPTIONS page choice may be on for this computer, so start from a known state.
+        var session = context.Session;
+        session.SetItemObstaclesVisible(false);
+        session.SetKeyLocationVisible(false);
         Require(!LocalMultiplayerSession.ShowItemObstacles && !LocalMultiplayerSession.ShowKeyLocation,
-            "Item/key reveal markers are off by default");
+            "Item/key reveal markers can be turned off");
         var pause = context.transform.Find("Pause View/Pause").GetComponent<Button>();
         var resume = context.transform.Find("Pause View/Pause Backdrop/Pause Menu/Resume Game").GetComponent<Button>();
         var view = new SerializedObject(context.transform.Find("Pause View").GetComponent<PauseMenuUI>());
-        var items = (Toggle)view.FindProperty("items").objectReferenceValue;
-        var key = (Toggle)view.FindProperty("key").objectReferenceValue;
+        var displayOptions = (GameObject)view.FindProperty("displayOptions").objectReferenceValue;
         yield return Click(pause);
-        yield return Click(items);
-        yield return Click(key);
+        Require(displayOptions == null || !displayOptions.activeInHierarchy, "Race Pause no longer shows display options");
         yield return Click(resume);
+        session.SetItemObstaclesVisible(true);
+        session.SetKeyLocationVisible(true);
+        yield return null;
         Require(LocalMultiplayerSession.ShowItemObstacles && LocalMultiplayerSession.ShowKeyLocation,
-            "Existing native pause toggles enable the optional reveal hints");
+            "The item and key options enable the optional reveal hints");
 
         int expected = 0;
         foreach (var obstacle in Object.FindObjectsByType<ObstacleStorage>(FindObjectsSortMode.None))
@@ -670,10 +707,9 @@ public static class NativeUiChecks
             SetSize(1280, 720);
             for (int frame = 0; frame < 15; frame++) yield return null;
         }
-        yield return Click(pause);
-        yield return Click(items);
-        yield return Click(key);
-        yield return Click(resume);
+        session.SetItemObstaclesVisible(false);
+        session.SetKeyLocationVisible(false);
+        yield return null;
         foreach (var marker in context.GetComponentsInChildren<WorldMarkerUI>(true))
             if (marker.name.StartsWith("StorageAssist")) Require(!marker.gameObject.activeSelf, "Switching reveal options off clears every storage hint");
     }
@@ -776,6 +812,13 @@ public static class NativeUiChecks
                 context.Events.ApplyNetworkDisplay(text, text.Contains("Blackout") ? 3 : 0);
                 for (int frame = 0; frame < 6; frame++) yield return null;
                 Canvas.ForceUpdateCanvases();
+                // When the HUD's EFFECTS list already shows the event (like Blackout), the Latest Result is hidden.
+                var effectsList = context.GetComponentInChildren<EventEffectsHudUI>(true);
+                if (effectsList != null && effectsList.Covers(text))
+                {
+                    Require(!panel.gameObject.activeInHierarchy, "The Latest Result is hidden when EFFECTS already shows it: " + text);
+                    continue;
+                }
                 Rect bounds = MatchUIContext.ScreenRect(panel), hudBounds = hud.PanelRect;
                 Require(panel.gameObject.activeInHierarchy && bounds.xMin >= hudBounds.xMin && bounds.xMax <= hudBounds.xMax &&
                     bounds.yMin >= hudBounds.yMin && bounds.yMax <= hudBounds.yMax,
@@ -794,9 +837,7 @@ public static class NativeUiChecks
                 var hudSettings = new SerializedObject(hud);
                 var objective = (Text)hudSettings.FindProperty("objective").objectReferenceValue;
                 bool hasObjective = objective.gameObject.activeInHierarchy;
-                Require(Mathf.Approximately(hudBounds.height / ((RectTransform)hud.transform.Find("HUD")).lossyScale.y,
-                    hudSettings.FindProperty(hasObjective ? "heightWithObjective" : "heightWithoutObjectiveWithNotice").floatValue + ModeHudHeight(context)),
-                    "Event feedback leaves room for the mode-specific HUD section");
+                RequireStacked((RectTransform)hud.transform.Find("HUD"), "HUD with event feedback: " + text);
                 if (hasObjective)
                 {
                     Require(!MatchUIContext.ScreenRect(objective.rectTransform).Overlaps(bounds),
