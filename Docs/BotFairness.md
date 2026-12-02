@@ -1,7 +1,7 @@
 # Bot fairness settings
 
 Local and online games use the same bot scripts. Online, only the host controls the bots.
-Guests just see the host's movement, task progress and monster warnings.
+Guests just see the host's movement and task progress.
 
 ## Where to edit settings
 
@@ -25,11 +25,9 @@ Guests just see the host's movement, task progress and monster warnings.
   Bot speed, collision, event effects, item uses, and pass validation still come from the shared player systems.
 - Monster: the AI monster uses Gabriel's hunting logic. It rolls, charges a survivor when a charge would bring it
   closer, roars and then stomps when someone is in range, and otherwise walks toward the closest survivor.
-  I tested a version that scored targets by health and escape distance and waited at exits, but in 16 bot-only
-  games each it caught 3 of 48 bots, while Gabriel's caught 24 of 48, so the monster keeps his.
-  On top of that, select `MonsterCharacter` and expand **AI Attack Warning**: the monster flashes
-  **Warning Color** for **Ability Warning Seconds** before each Charge, Roar or Stomp, so survivors and online
-  guests can see it coming.
+  I tested a version that scored targets by health and escape distance, waited at exits and flashed a warning
+  before each attack. In 16 bot-only games each it caught 3 to 11 of 48 bots, Gabriel's with the warning caught 17,
+  and Gabriel's on its own caught 24, so the monster keeps his logic with no warning.
   Monster hits use the team's existing rules: running or charging into a survivor pushes them back up to two
   tiles, and Stomp now uses that same push so a cornered survivor gets thrown clear. A survivor who loses two
   hearts in one monster turn can't be hurt again until that turn ends.
@@ -43,7 +41,6 @@ The AI monster's die runs from 1 to Maximum Moves (6, the same die survivors rol
 
 Arena navigation reuses one footprint-aware search per decision. Bots avoid visible hazard warnings,
 choose reachable potato targets, and favor escape routes with room to leave. Event effects can still hit bots.
-The monster flashes a color right before an AI attack. Online guests get the same warning and charge direction.
 
 ## Checks
 
@@ -52,11 +49,11 @@ Run Unity checks in a separate project copy so they cannot interrupt an open sce
 - `BotFairnessChecks.PuzzlePlans`: all nine puzzle types over 80 seeds, expired attempts, missed attempts,
   and navigation across 80 gym/auditorium layouts.
 - `BotFairnessPlayChecks.Run`: local and simulated online-host arena bots, guest authority,
-  pause, delayed potato passing, Race turns, Survival tasks (missed and completed), monster hunting, knockback and warning snapshots.
+  pause, delayed potato passing, Race turns, Survival tasks (missed and completed), monster hunting and knockback.
 - `LocalMultiplayerChecks.Run -raceBots`: existing Race bot turn and pause checks.
 - `ArenaChecks.Run`: existing human controls, collision, arena rules and bot input isolation.
 - `OnlineLobbyChecks.ModeScreens`: existing online room, bot-fill, rematch and mode checks.
 - `SurvivalRulesChecks.Run`: existing Survival rules and task checks.
 
 Simulated host/guest checks do not prove real internet behavior. Before release, use matching builds on two computers
-to check bot-filled matches, monster warnings, puzzle completion, reconnects and rematches over Relay.
+to check bot-filled matches, puzzle completion, reconnects and rematches over Relay.

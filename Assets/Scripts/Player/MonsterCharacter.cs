@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Collections.Generic;
-using Escape4Now.Bots;
 using Escape4Now.Map;
 using Escape4Now.TurnSystem;
 using UnityEngine;
@@ -23,27 +22,6 @@ namespace Escape4Now.Player
         [Header("Control")]
         [SerializeField, Tooltip("Set by the lobby: on when no player picked to be the Monster.")]
         private bool aiControlled;
-
-        [Header("AI Attack Warning")]
-        [SerializeField] private MonsterBotSettings aiSettings = new MonsterBotSettings();
-        // Time left on the current warning before the attack goes off.
-        private float aiWarningTimer;
-        // Warning states: 0 = none, 1 = Charge, 2 = Roar, 3 = Stomp.
-        private int aiWarning;
-        private Vector2Int aiChargeDirection;
-        // The attack the AI monster is about to make, so online guests see the same warning.
-        public int AIWarning => aiWarning;
-        // Which way a warned charge will go.
-        public Vector2Int AIChargeDirection => aiChargeDirection;
-
-        // Guests show the host's warning without making any AI decisions.
-        public void ApplyOnlineAIWarning(int warning, Vector2Int direction)
-        {
-            aiWarning = Mathf.Clamp(warning, 0, 3);
-            aiChargeDirection = direction;
-            if (aiWarning == 1 && map != null)
-                FaceToward(map.GridToWorld(gridPosition + direction) - map.GridToWorld(gridPosition));
-        }
 
         [Header("Player Controls (Input System)")]
         [SerializeField, Tooltip("Actions asset holding the Monster action map. Empty uses the project-wide actions.")]
@@ -152,7 +130,6 @@ namespace Escape4Now.Player
         public void SetAIControlled(bool value)
         {
             aiControlled = value;
-            aiWarning = 0;
             if (!aiControlled)
                 SetupInputActions();
         }
@@ -296,9 +273,6 @@ namespace Escape4Now.Player
             float row = map.transform.InverseTransformPoint(transform.position).y / (map.TileHeight * 0.5f) - 1f;
             body.sortingOrder = 505 - Mathf.RoundToInt(row * 10f) + 1;
             Effects.SetDashSortingOrder(body.sortingOrder - 1);
-            // A visible wind-up gives local players and online guests the same warning.
-            body.color = aiWarning > 0 ? Color.Lerp(Color.white, aiSettings.warningColor,
-                .65f + .2f * Mathf.Sin(Time.time * 12f)) : Color.white;
         }
 
         private void Start()
@@ -334,7 +308,6 @@ namespace Escape4Now.Player
             turnSystem = turns;
             players = participants;
             gridPosition = spawnPosition;
-            aiWarning = 0;
             movesUsed = 0;
             turnStarted = false;
             isMoving = false;
@@ -619,7 +592,6 @@ namespace Escape4Now.Player
             rolledMoves = 0;
             hasRolled = false;
             monsterTurn++;
-            aiWarning = 0;
         }
 
         // Sets the Monster's movement allowance from its dice roll.
@@ -1139,15 +1111,6 @@ namespace Escape4Now.Player
             return bestDirection;
         }
 
-        // Queue one attack. Its warning shows for a moment before it goes off, so survivors (and online guests) see it coming.
-        private void PrepareAIAbility(int ability, Vector2Int direction)
-        {
-            aiWarning = ability;
-            aiChargeDirection = direction;
-            aiWarningTimer = aiSettings.abilityWarningSeconds;
-            if (ability == 1) FaceToward(map.GridToWorld(gridPosition + direction) - map.GridToWorld(gridPosition));
-        }
-
         // The straight direction from the monster's body to a tile, for pushing a survivor away from it.
         private Vector2Int AwayFromMonster(Vector2Int cell)
         {
@@ -1159,36 +1122,10 @@ namespace Escape4Now.Player
         }
 
         // Lets the AI move toward the closest player during its turn.
-        // Charge, Roar and Stomp show a warning first and go off once it runs out.
         private void TakeAITurn()
         {
             if (isMoving)
                 return;
-
-            // A warned attack goes off once its warning time is up.
-            if (aiWarning > 0)
-            {
-                aiWarningTimer -= Time.deltaTime;
-                if (aiWarningTimer > 0f)
-                    return;
-
-                int ability = aiWarning;
-                aiWarning = 0;
-
-                if (ability == 1)
-                    TryCharge(aiChargeDirection);
-                else if (ability == 2)
-                    TryRoar();
-                else
-                {
-                    TryStomp();
-
-                    if (!isMoving)
-                        EndMonsterTurn();
-                }
-
-                return;
-            }
 
             PlayerCharacter target = FindClosestPlayer();
 
@@ -1215,23 +1152,26 @@ namespace Escape4Now.Player
 
             if (chargeDirection != Vector2Int.zero)
             {
-                PrepareAIAbility(1, chargeDirection);
+                TryCharge(chargeDirection);
                 return;
             }
 
-            // Use Roar when a Survivor is nearby. Stomp follows once the Roar has gone off.
+            // Use Roar when a Survivor is nearby.
             if (monsterTurn >= roarReadyTurn
                 && IsInsideAbilityArea(target.GridPosition))
             {
-                PrepareAIAbility(2, Vector2Int.zero);
-                return;
+                TryRoar();
             }
 
             // Use Stomp when a Survivor is nearby.
             if (monsterTurn >= stompReadyTurn
                 && IsInsideAbilityArea(target.GridPosition))
             {
-                PrepareAIAbility(3, Vector2Int.zero);
+                TryStomp();
+
+                if (!isMoving)
+                    EndMonsterTurn();
+
                 return;
             }
 
@@ -1269,7 +1209,6 @@ namespace Escape4Now.Player
                 return;
 
             turnStarted = false;
-            aiWarning = 0;
             turnSystem.AdvanceTurn();
         }
     }

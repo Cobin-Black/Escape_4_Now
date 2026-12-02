@@ -69,7 +69,7 @@ public static class BotFairnessPlayChecks
         }
         Debug.Log(Array.IndexOf(Environment.GetCommandLineArgs(), "-botMonsterOnly") >= 0
             ? "BOT MONSTER PLAY PASSED: sight, memory, warning snapshots and real AI turn."
-            : "BOT FAIRNESS PLAY PASSED: local and online-host arena movement, pause, pass reactions, guest authority, Race turns, Survival task pacing/timeouts/missed tasks, monster hunting, knockback and warning replication.");
+            : "BOT FAIRNESS PLAY PASSED: local and online-host arena movement, pause, pass reactions, guest authority, Race turns, Survival task pacing/timeouts/missed tasks, monster hunting and knockback.");
         Finish(0);
     }
     // Put the editor back as it was and close Unity with the result. 0 = passed, 1 = failed.
@@ -262,7 +262,7 @@ public static class BotFairnessPlayChecks
         if (online) Require(!string.IsNullOrEmpty(onlineMode.Capture()), "Host publishes bot task completion");
         Debug.Log("BOT SURVIVAL TASK PASSED (missed and completed): online=" + online);
     }
-    // The AI monster pushes survivors it hits, hunts the closest one, and online guests get its attack warnings.
+    // The AI monster pushes survivors it hits, hunts the closest one, and the host sends it to online guests.
     private static IEnumerator CheckMonster()
     {
         yield return SceneManager.LoadSceneAsync("OnlineSurvival");
@@ -285,12 +285,7 @@ public static class BotFairnessPlayChecks
         int healthBefore = survivor.Health;
         survivor.TakeMonsterCollision(away);
         Require(survivor.Health == healthBefore - 1 && survivor.GridPosition != hitCell, "A monster hit takes a heart and pushes the survivor away");
-        monster.ApplyOnlineAIWarning(1, Vector2Int.right);
-        string snapshot = online.Capture();
-        Require(snapshot.Contains("\"monsterWarning\":1"), "Monster warning is carried in host snapshots");
-        monster.ApplyOnlineAIWarning(0, Vector2Int.zero);
-        Require(online.Apply(2, snapshot) && monster.AIWarning == 1, "Guest apply path restores host warning");
-        monster.ApplyOnlineAIWarning(0, Vector2Int.zero);
+        Require(!string.IsNullOrEmpty(online.Capture()), "Host publishes the AI monster in snapshots");
         for (int i = 0; i < 4 && local.Mode.Turns.CurrentTurnOwner != TurnOwner.Enemy; i++)
         {
             yield return null;
@@ -310,11 +305,11 @@ public static class BotFairnessPlayChecks
         bool acted = false;
         while (Time.time < end && local.Mode.Turns.CurrentTurnOwner == TurnOwner.Enemy)
         {
-            acted |= monster.IsMoving || monster.GridPosition != start || monster.AIWarning > 0;
+            acted |= monster.IsMoving || monster.GridPosition != start;
             yield return null;
         }
-        Require(acted, "AI monster moves or warns before an attack");
-        Require(ClosestSurvivor(monster, local) < before || monster.AIWarning > 0, "The AI monster moves toward a far away survivor");
+        Require(acted, "AI monster moves on its turn");
+        Require(ClosestSurvivor(monster, local) < before, "The AI monster moves toward a far away survivor");
         Debug.Log("BOT MONSTER HUNTING AND SNAPSHOT PASSED");
     }
 

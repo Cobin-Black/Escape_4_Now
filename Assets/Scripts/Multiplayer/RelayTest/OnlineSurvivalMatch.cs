@@ -63,9 +63,6 @@ namespace Escape4Now.Multiplayer.RelayTesting
             public int monsterRoll, monsterMoves;
             public bool hasOptions;
             public int difficulty, display;
-            // Guests show the warning the host picked. They never pick an AI attack themselves.
-            public int monsterWarning;
-            public Vector2Int monsterChargeDirection;
             public int monsterSlot = -1, chargeCooldown, roarCooldown, stompCooldown;
             public Vector2Int monsterCell;
             public Vector3 monsterPosition;
@@ -142,8 +139,6 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 monsterSlot = MonsterSlot,
                 hasOptions = true, difficulty = Escape4Now.GameModes.ModeOptions.GetDifficulty(),
                 display = Escape4Now.GameModes.ModeOptions.CurrentDisplayMask,
-                monsterWarning = monster != null ? monster.AIWarning : 0,
-                monsterChargeDirection = monster != null ? monster.AIChargeDirection : default,
                 names = Enumerable.Range(0, local.Participants.Count + (MonsterSlot >= 0 ? 1 : 0)).Select(SlotName).ToArray(),
                 skins = Enumerable.Range(0, local.Participants.Count + (MonsterSlot >= 0 ? 1 : 0))
                     .Select(slot => ProfileSkins != null ? ProfileSkins.GetSkinIndex(slot) : -1).ToArray(),
@@ -210,7 +205,6 @@ namespace Escape4Now.Multiplayer.RelayTesting
             Map.ReplacePlayerOccupants(local.Participants.Where(mode.IsActiveSurvivor).Select(p => p.GridPosition).ToArray());
             mode.Monster?.ApplyOnlinePose(state.monsterCell, state.monsterPosition, state.monsterRoll, state.monsterMoves,
                 state.monsterRolled, state.monsterRolling, state.chargeCooldown, state.roarCooldown, state.stompCooldown);
-            mode.Monster?.ApplyOnlineAIWarning(state.monsterWarning, state.monsterChargeDirection);
             mode.Timer.ApplyNetworkTime(state.time);
             mode.ApplyOnlineObjectives(state.completed, state.completedStations);
             mode.Events.ApplyNetworkDisplay(state.notice, state.blackout);
