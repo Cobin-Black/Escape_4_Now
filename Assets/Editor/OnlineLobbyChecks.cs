@@ -143,9 +143,10 @@ public static class OnlineLobbyChecks
             // Guests see every player's name above them, the same names the host uses.
             foreach (var player in guestMatch.Players)
             {
-                var label = player.GetComponentInChildren<TextMesh>();
-                Require(label != null && label.gameObject.activeInHierarchy && label.text.StartsWith(arena.SlotName(player.Slot)),
-                    scene + " guest shows " + arena.SlotName(player.Slot) + " above their character (" + (label != null ? label.text : "none") + ")");
+                var tag = GameObject.Find(player.name + " name tag");
+                var label = tag != null ? tag.transform.Find("Name").GetComponent<Text>() : null;
+                Require(label != null && label.text.StartsWith(arena.SlotName(player.Slot)),
+                    scene + " guest shows " + arena.SlotName(player.Slot) + " in a name tag above their character (" + (label != null ? label.text : "none") + ")");
             }
             if (hotPotato)
             {

@@ -118,7 +118,8 @@ public static class ArenaPresentationChecks
             Require(rows.GetChild(0).gameObject.activeSelf && rows.GetChild(1).gameObject.activeSelf && !rows.GetChild(2).gameObject.activeSelf, "Two locker cards by default");
             // The first simulated click after a scene loads can arrive before the UI is listening, so try a few times.
             var addFourth = screen.Find("Available Lockers/Add Player 4").GetComponent<Button>();
-            for (int attempt = 0; attempt < 3 && !rows.GetChild(3).gameObject.activeSelf; attempt++)
+            for (int frame = 0; frame < 10; frame++) yield return null;
+            for (int attempt = 0; attempt < 5 && !rows.GetChild(3).gameObject.activeSelf; attempt++)
                 yield return Click(addFourth);
             Require(rows.GetChild(3).gameObject.activeSelf, "The fourth locker can add a player");
             CheckBounds(screen);
@@ -170,11 +171,13 @@ public static class ArenaPresentationChecks
             foreach (var player in match.Players)
             {
                 // Every player's name shows above them, like Race and Survival. King of the Hill adds the score.
-                var labels = player.GetComponentsInChildren<TextMesh>();
-                Require(labels.Length > 0, "Each arena player has a label above them");
-                foreach (var label in labels)
-                    Require(label.text.StartsWith(player.name) && (!(match is KingOfTheHillController) || label.text.EndsWith("0")),
-                        "Arena labels show the player's name, and the score in King of the Hill: " + label.text);
+                // Shown in the same name tag Race and Survival use, not as 3D text.
+                var tag = GameObject.Find(player.name + " name tag");
+                var label = tag != null ? tag.transform.Find("Name").GetComponent<Text>() : null;
+                Require(label != null && label.text.StartsWith(player.name) && (!(match is KingOfTheHillController) || label.text.EndsWith("0")),
+                    "Arena name tags show the player's name, and the score in King of the Hill: " + (label != null ? label.text : "none"));
+                Require(System.Array.TrueForAll(player.GetComponentsInChildren<TextMesh>(), text => !text.gameObject.activeInHierarchy),
+                    "The old 3D name text stays hidden");
                 Require(player.GetComponent<ArenaPlayerIndicator>() != null, "Colored player ring component");
             }
 
