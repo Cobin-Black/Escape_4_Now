@@ -310,7 +310,7 @@ MonoBehaviour:
   onDamaged:
     m_PersistentCalls:
       m_Calls: []
-  showNameLabels: 0
+  showNameLabels: 1
   nameLabel: {fileID: 4438810257025597603}
   nameShadow: {fileID: 9207690180281733662}
   invincibilityDuration: 1
@@ -395,7 +395,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 1.5, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 1.4285715, y: 1.0526316, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 2381526406926193840}
@@ -459,7 +459,7 @@ TextMesh:
   m_GameObject: {fileID: 2406494221715502464}
   m_Text:
   m_OffsetZ: 0
-  m_CharacterSize: 0.08
+  m_CharacterSize: 0.032
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
@@ -680,8 +680,8 @@ Transform:
   m_GameObject: {fileID: 8037048726208796380}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.015, y: 1.5, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalPosition: {x: 0.01, y: 1.49, z: 0}
+  m_LocalScale: {x: 1.4285715, y: 1.0526316, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 2381526406926193840}
@@ -745,7 +745,7 @@ TextMesh:
   m_GameObject: {fileID: 8037048726208796380}
   m_Text:
   m_OffsetZ: 0
-  m_CharacterSize: 0.06
+  m_CharacterSize: 0.032
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1

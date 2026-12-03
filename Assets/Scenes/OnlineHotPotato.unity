@@ -173380,7 +173380,7 @@ MonoBehaviour:
   countdown: {fileID: 983084035}
   audioSource: {fileID: 1852271449}
   tick: {fileID: 8300000, guid: 3d07f6e896c554a4983eedb5628cd926, type: 3}
-  offset: {x: 0.35, y: 1.2, z: 0}
+  offset: {x: 0, y: 1.9, z: 0}
   normal: {r: 1, g: 0.65, b: 0.15, a: 1}
   urgent: {r: 1, g: 0.15, b: 0.12, a: 1}
   urgentFraction: 0.3

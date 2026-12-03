@@ -36,6 +36,10 @@ namespace Escape4Now.Multiplayer.RelayTesting
         [Min(100)] public int connectAttemptTimeoutMilliseconds = 1000;
         [Min(1)] public int maximumConnectAttempts = 30;
         [Min(1000)] public int disconnectTimeoutMilliseconds = 15000;
+        [Range(200, 1200), Tooltip("Full match updates up to this many bytes (after compressing) skip a lost packet instead of "
+            + "waiting for it to be sent again, which keeps guests smooth on busy networks. Bigger updates use guaranteed delivery. "
+            + "Keep it under one network packet.")]
+        public int latestUpdateLimitBytes = 1150;
 
         [Header("Diagnostics")]
         [Range(20, 500)] public int maximumLogEntries = 150;

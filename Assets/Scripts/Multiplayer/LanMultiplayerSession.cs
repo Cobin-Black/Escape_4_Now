@@ -28,6 +28,14 @@ namespace Escape4Now.Multiplayer
         [SerializeField, Range(2, 4), Tooltip("With Fill Bots on, bots join until the online match has this many players.")]
         private int botFillSeats = 4;
         public int BotFillSeats => botFillSeats;
+        [Header("Guest Motion (Race and Survival)")]
+        [SerializeField, Min(0f), Tooltip("Seconds a guest takes to slide a character to the host's newest position. "
+            + "Slightly longer than the update interval keeps movement smooth when updates arrive unevenly. 0 jumps straight there.")]
+        private float guestCatchUpSeconds = .08f;
+        [SerializeField, Min(.1f), Tooltip("World units. A character further than this from the host's position (a teleport or respawn) is placed there straight away.")]
+        private float guestSnapDistance = 3f;
+        public float GuestCatchUpSeconds => guestCatchUpSeconds;
+        public float GuestSnapDistance => guestSnapDistance;
 
         // Keep the LAN port the same on every build so local network discovery works.
         public const int Port = 47777;
@@ -399,14 +407,16 @@ namespace Escape4Now.Multiplayer
             {
                 var state = new LanMessage { kind = "mode-state", modeState = onlineMode.Capture() };
                 foreach (Peer peer in peers)
-                    if (peer.slot > 0 && !peer.wire.Closed) Send(peer.wire, state);
+                    if (peer.slot > 0 && !peer.wire.Closed) SendLatest(peer.wire, state);
                 return;
             }
             if (MatchStarted && FindFirstObjectByType<IsometricMapTemplate>().ExitReady) latest = world.Capture();
             foreach (Peer peer in peers)
-                if (peer.slot > 0) Send(peer.wire, latest == null
-                    ? new LanMessage { kind = "lobby", player = peer.slot, count = ConnectedPlayers, value = capacity }
-                    : new LanMessage { kind = "state", state = latest });
+            {
+                if (peer.slot <= 0) continue;
+                if (latest == null) Send(peer.wire, new LanMessage { kind = "lobby", player = peer.slot, count = ConnectedPlayers, value = capacity });
+                else SendLatest(peer.wire, new LanMessage { kind = "state", state = latest });
+            }
         }
 
         //The connection determines ownership; a message cannot choose another player slot.
@@ -548,6 +558,8 @@ namespace Escape4Now.Multiplayer
         public bool ChoosingNumber => RaceActions.ChoosingNumber;
 
         private static void Send(IMatchMessageConnection wire, LanMessage message) => wire.Send(LanMessageCodec.Serialize(message));
+        // Full match updates: the newest one replaces the rest, so the connection may skip a lost one.
+        private static void SendLatest(IMatchMessageConnection wire, LanMessage message) => wire.SendLatest(LanMessageCodec.Serialize(message));
 
         //Keeps all controls stopped after a disconnect until the player leaves the match.
         private void Fail(string message)

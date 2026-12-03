@@ -47,16 +47,14 @@ namespace Escape4Now.Multiplayer.RelayTesting
 
                 float deadline = Time.realtimeSinceStartup + 50;
                 bool moved = false;
-                bool readySent = false;
                 Vector2? start = null;
                 bool rolled = false;
                 while (room.Relay.Active && Time.realtimeSinceStartup < deadline)
                 {
-                    if (!room.Playing && !readySent && room.LocalSlot >= 0 && room.PlayerCount == 2)
-                    {
+                    // Ready is ignored while this player's profile or the room's options are still loading,
+                    // and a profile change clears it, so keep pressing it until it sticks.
+                    if (!room.Playing && !room.Ready && room.LocalSlot >= 0 && room.PlayerCount == 2)
                         room.ToggleReady();
-                        readySent = true;
-                    }
                     if (room.CanStart) room.StartMatch();
                     if (room.Playing && room.LocalSlot >= 0)
                     {

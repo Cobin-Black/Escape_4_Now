@@ -30,9 +30,11 @@ namespace Escape4Now.Arena
         private UnityEvent onEliminated;
         [SerializeField]
         private UnityEvent onDamaged;
-        [Header("Identity Labels (off during arena gameplay)")]
-        [SerializeField]
-        private bool showNameLabels;
+        [Header("Identity Labels")]
+        [SerializeField, Tooltip("Show each player's name above their character, like the name shown in Race and Survival.")]
+        private bool showNameLabels = true;
+        [SerializeField, Tooltip("King of the Hill label with names on. {0} is the name and {1} is the score.")]
+        private string nameAndScoreFormat = "{0}  {1}";
         [SerializeField]
         private TextMesh nameLabel;
         [SerializeField]
@@ -185,21 +187,33 @@ namespace Escape4Now.Arena
             InitialHealth = Character.Health;
             Character.ConfigureArenaIdentity(slot + 1, displayName, color);
             Place(position);
-            bool showScore = Match is KingOfTheHillController;
+            showScore = Match is KingOfTheHillController;
             bool showLabel = showScore || showNameLabels;
 
             if (nameLabel != null)
             {
                 nameLabel.gameObject.SetActive(showLabel);
-                nameLabel.text = showScore ? "0" : name;
                 nameLabel.color = color;
             }
 
             if (nameShadow != null)
-            {
                 nameShadow.gameObject.SetActive(showLabel);
-                nameShadow.text = showScore ? "0" : name;
-            }
+            SetLabel(0);
+        }
+
+        // The name text above the player. The player indicator fits its backing plate to it.
+        public TextMesh NameLabel => nameLabel;
+
+        // King of the Hill puts the score in the label, so it remembers which mode this player is in.
+        private bool showScore;
+
+        // The text above the player: their name, their King of the Hill score, or both.
+        private void SetLabel(int score)
+        {
+            string text = !showScore ? name
+                : showNameLabels ? string.Format(nameAndScoreFormat, name, score) : score.ToString();
+            if (nameLabel != null) nameLabel.text = text;
+            if (nameShadow != null) nameShadow.text = text;
         }
 
         // Use this player's own controller, or their shared-keyboard layout when they have none.
@@ -423,13 +437,8 @@ namespace Escape4Now.Arena
         // Update the score displayed above this player's head.
         public void UpdateScoreLabel(int score)
         {
-            string scoreText = score.ToString();
-
-            if (nameLabel != null)
-                nameLabel.text = scoreText;
-
-            if (nameShadow != null)
-                nameShadow.text = scoreText;
+            // With name labels on, the score sits next to the player's name.
+            SetLabel(score);
         }
 
         // Remove temporary movement, shield and flashing effects before the next round or respawn.

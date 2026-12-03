@@ -55,6 +55,7 @@ public static class OnlineLobbyChecks
     private static IEnumerator CheckModeScreens()
     {
         Directory.CreateDirectory("Logs/OnlineLobbyPreviews");
+        yield return CheckGuestTransport();
         yield return CheckRoomRecovery();
         yield return CheckProfileReplication();
         yield return CheckSeatOccupancy();
@@ -139,6 +140,13 @@ public static class OnlineLobbyChecks
                 scene + " preserves human and bot identities on the guest");
             Require(guestMatch.GetComponentsInChildren<Escape4Now.Arena.ArenaBotController>(true).Length == 0,
                 scene + " guest never runs its own bot decisions");
+            // Guests see every player's name above them, the same names the host uses.
+            foreach (var player in guestMatch.Players)
+            {
+                var label = player.GetComponentInChildren<TextMesh>();
+                Require(label != null && label.gameObject.activeInHierarchy && label.text.StartsWith(arena.SlotName(player.Slot)),
+                    scene + " guest shows " + arena.SlotName(player.Slot) + " above their character (" + (label != null ? label.text : "none") + ")");
+            }
             if (hotPotato)
             {
                 var potato = Object.FindFirstObjectByType<Escape4Now.Arena.HotPotatoController>();
@@ -157,6 +165,68 @@ public static class OnlineLobbyChecks
             OnlineArenaLatencyChecks.Check(arena, snapshot, guestWire);
         }
         Debug.Log("ONLINE MODE SCREENS PASSED: all four private rooms and both arena HUDs.");
+    }
+
+    // Match messages are compressed on the way out and unpacked on the way in, and guests slide characters
+    // to the host's position instead of jumping, except for long jumps like teleports.
+    private static IEnumerator CheckGuestTransport()
+    {
+        var flags = BindingFlags.NonPublic | BindingFlags.Static;
+        var compress = typeof(RelayMessageChannel).GetMethod("Compress", flags);
+        var decompress = typeof(RelayMessageChannel).GetMethod("Decompress", flags);
+        string text = new string('x', 6000) + "{\"players\":[1,2,3]}" + new string('y', 1500);
+        var original = System.Text.Encoding.UTF8.GetBytes(text);
+        var packed = (byte[])compress.Invoke(null, new object[] { original });
+        var unpacked = (byte[])decompress.Invoke(null, new object[] { packed });
+        Require(packed.Length < original.Length / 2, "Match messages are compressed before sending");
+        Require(unpacked != null && System.Text.Encoding.UTF8.GetString(unpacked) == text, "A compressed message unpacks to the same text");
+        var huge = (byte[])compress.Invoke(null, new object[] { new byte[Escape4Now.Multiplayer.LanConnection.MaxMessageBytes + 10] });
+        Require(decompress.Invoke(null, new object[] { huge }) == null, "A message that unpacks past the size limit is refused");
+
+        // Full match updates are numbered. One that arrives after a newer one is ignored, while normal
+        // messages always get through, and a fresh count (a new match) is accepted.
+        var channel = new RelayMessageChannel(null, 0);
+        void Deliver(byte kind, int number, string message)
+        {
+            var bytes = (byte[])compress.Invoke(null, new object[] { System.Text.Encoding.UTF8.GetBytes(message) });
+            using var writer = new Unity.Netcode.FastBufferWriter(bytes.Length + 9, Unity.Collections.Allocator.Temp);
+            writer.WriteValueSafe(kind);
+            writer.WriteValueSafe(number);
+            writer.WriteValueSafe(bytes.Length);
+            writer.WriteBytesSafe(bytes);
+            using var reader = new Unity.Netcode.FastBufferReader(writer, Unity.Collections.Allocator.Temp);
+            channel.Receive(reader);
+        }
+        Deliver(1, 5, "update 5");
+        Deliver(1, 3, "late update 3");
+        Deliver(0, 0, "normal");
+        Deliver(1, 7, "update 7");
+        Deliver(1, 2000, "update 2000");
+        Deliver(1, 1, "new match update 1");
+        var received = new System.Collections.Generic.List<string>();
+        channel.Pump(received.Add);
+        Require(string.Join("|", received) == "update 5|normal|update 7|update 2000|new match update 1",
+            "Late match updates are skipped and everything else arrives in order (" + string.Join("|", received) + ")");
+
+        var body = new GameObject("Guest motion check");
+        try
+        {
+            Escape4Now.Multiplayer.GuestMotionSmoothing.MoveTo(body.transform, Vector3.zero);
+            Require(body.transform.position == Vector3.zero, "The first host position is placed straight away");
+            int moves = 0;
+            Escape4Now.Multiplayer.GuestMotionSmoothing.MoveTo(body.transform, Vector3.right, () => moves++);
+            Require(body.transform.position == Vector3.zero, "A short move does not jump");
+            // Right after entering Play Mode the first frames can have no time in them, so allow a few.
+            for (int frame = 0; frame < 30 && moves == 0; frame++) yield return null;
+            Require(body.transform.position.x > 0f && moves > 0, "A short move slides toward the host's position (x="
+                + body.transform.position.x + ", moves=" + moves + ", dt=" + Time.unscaledDeltaTime + ")");
+            float end = Time.realtimeSinceStartup + 1f;
+            while (body.transform.position != Vector3.right && Time.realtimeSinceStartup < end) yield return null;
+            Require(body.transform.position == Vector3.right, "The slide reaches the host's position");
+            Escape4Now.Multiplayer.GuestMotionSmoothing.MoveTo(body.transform, new Vector3(20f, 0f, 0f));
+            Require(body.transform.position.x == 20f, "A teleport is placed straight away");
+        }
+        finally { Object.Destroy(body); }
     }
 
     // Exercise the actual profile messages across scene reloads, without using real account credentials.
