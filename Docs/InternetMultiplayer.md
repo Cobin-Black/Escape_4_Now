@@ -133,6 +133,12 @@ The host's seed plus serialized map/furniture configuration recreates the base m
 
 Online scenes publish match state every 0.05 seconds, after the current frame has run its gameplay updates. Direction changes and movement release are sent immediately. Held input keeps its normal configurable send rate.
 
+Every match message is compressed before it goes through Relay. A Race update is about 7.6 KB of text, which used to take about six network packets. Compressed it is about 1.6 KB, or two packets. Survival, King of the Hill and Hot Potato updates fit in one. Fewer packets means less waiting on slow or busy networks. This changed the message format, so the connection version went up to 31 and older builds can't join newer rooms.
+
+The host's full match updates no longer wait on lost packets. Before, every update used guaranteed delivery, so one lost packet held back every update after it until it was sent again, and guests saw everyone freeze and then jump. Hot Potato, King of the Hill and Survival updates fit in one packet, so they now go without that guarantee: a lost one is skipped because the next arrives 0.05 seconds later. Race updates are bigger and still use guaranteed delivery. Every full update is numbered, and a guest ignores one that arrives after a newer one. Guest input, passes, attacks, lobby messages and everything else still use guaranteed delivery. The size limit is **Latest Update Limit Bytes** on `Online Race Connection.asset`.
+
+Race and Survival guests slide players and the monster to each new host position instead of jumping there. Select the Lan Multiplayer Session in an online scene and expand **Guest Motion** to change **Guest Catch Up Seconds** (how long each slide takes) and **Guest Snap Distance** (longer jumps, like teleports, are placed straight away).
+
 King of the Hill and Hot Potato guests move their own character using the shared arena motor while waiting for the host. Each update acknowledges the input the host has received. The guest restores the host movement state and replays its remaining input. Spawns, teleports, knockback, pauses and eliminations reset the relevant prediction. The host also sends current blocked cells so prediction respects moved equipment and temporary obstacles.
 
 Select the Online Arena Presentation component in either online arena scene to edit prediction, maximum pending movement, correction speed, snap distance and the limit for projecting other players forward. Very slow connections reach the configured prediction limit and wait for an update.

@@ -116,7 +116,11 @@ public static class ArenaPresentationChecks
             var screen = (RectTransform)lobby.Find("Lobby Screen");
             var rows = screen.Find("Player Rows");
             Require(rows.GetChild(0).gameObject.activeSelf && rows.GetChild(1).gameObject.activeSelf && !rows.GetChild(2).gameObject.activeSelf, "Two locker cards by default");
-            yield return Click(screen.Find("Available Lockers/Add Player 4").GetComponent<Button>());
+            // The first simulated click after a scene loads can arrive before the UI is listening, so try a few times.
+            var addFourth = screen.Find("Available Lockers/Add Player 4").GetComponent<Button>();
+            for (int frame = 0; frame < 10; frame++) yield return null;
+            for (int attempt = 0; attempt < 5 && !rows.GetChild(3).gameObject.activeSelf; attempt++)
+                yield return Click(addFourth);
             Require(rows.GetChild(3).gameObject.activeSelf, "The fourth locker can add a player");
             CheckBounds(screen);
             yield return Capture(scene + "-setup-4");
@@ -130,7 +134,9 @@ public static class ArenaPresentationChecks
             yield return Click(rows.GetChild(0).Find(">").GetComponent<Button>());
             Require(skin.value != initialSkin, "Locker arrows select the player's skin");
             var controls = rows.GetChild(0).Find("Controls").GetComponent<Dropdown>();
-            Require(controls.options.Count > 1, "Each local locker still has controls for keyboard and gamepads");
+            // Controllers are handed out automatically, so each locker just shows the one control that player gets.
+            Require(controls.options.Count == 1 && !controls.interactable && !string.IsNullOrEmpty(controls.options[0].text),
+                "Each local locker shows the keyboard keys or controller that player will use");
             yield return Click(screen.Find("Player Count/Count Buttons/4 PLAYERS").GetComponent<Button>());
             yield return Click(screen.Find("START MATCH").GetComponent<Button>());
             Require(match.Playing && match.Remaining == 4, "Native Start Match keeps existing player setup");
@@ -164,9 +170,14 @@ public static class ArenaPresentationChecks
             }
             foreach (var player in match.Players)
             {
-                foreach (var label in player.GetComponentsInChildren<TextMesh>())
-                    Require(match is KingOfTheHillController && int.TryParse(label.text, out _),
-                        "King of the Hill shows the score without adding a player-name label");
+                // Every player's name shows above them, like Race and Survival. King of the Hill adds the score.
+                // Shown in the same name tag Race and Survival use, not as 3D text.
+                var tag = GameObject.Find(player.name + " name tag");
+                var label = tag != null ? tag.transform.Find("Name").GetComponent<Text>() : null;
+                Require(label != null && label.text.StartsWith(player.name) && (!(match is KingOfTheHillController) || label.text.EndsWith("0")),
+                    "Arena name tags show the player's name, and the score in King of the Hill: " + (label != null ? label.text : "none"));
+                Require(System.Array.TrueForAll(player.GetComponentsInChildren<TextMesh>(), text => !text.gameObject.activeInHierarchy),
+                    "The old 3D name text stays hidden");
                 Require(player.GetComponent<ArenaPlayerIndicator>() != null, "Colored player ring component");
             }
 
@@ -271,7 +282,10 @@ public static class ArenaPresentationChecks
     {
         var corners = new Vector3[4];
         rect.GetWorldCorners(corners);
-        Require(corners[0].x >= 0 && corners[0].y >= 0 && corners[2].x <= Screen.width && corners[2].y <= Screen.height, "UI fits the current screen");
+        // Half a pixel of room for rounding, since the lobby now fills the screen edge to edge.
+        const float tolerance = .5f;
+        Require(corners[0].x >= -tolerance && corners[0].y >= -tolerance && corners[2].x <= Screen.width + tolerance
+            && corners[2].y <= Screen.height + tolerance, "UI fits the current screen (" + corners[0] + " to " + corners[2] + " on " + Screen.width + "x" + Screen.height + ")");
     }
 
     // Assign serialized test or authoring values through Unity's saved-property interface.

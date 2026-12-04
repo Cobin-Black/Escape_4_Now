@@ -310,7 +310,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             foreach (ulong client in relay.Network.ConnectedClientsIds)
             {
                 if (client == relay.Network.LocalClientId || channels.ContainsKey(client)) continue;
-                var channel = new RelayMessageChannel(relay.Network, client);
+                var channel = new RelayMessageChannel(relay.Network, client, relay.Settings.latestUpdateLimitBytes);
                 bool returning = room.seats.TryGetValue(client, out int slot);
                 if (!(returning ? match.AcceptReturningGuest(channel, slot) : match.AcceptRelayedGuest(channel))) { channel.Dispose(); continue; }
                 channels.Add(client, channel);
@@ -366,7 +366,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
         private void AddPeer(ulong peer)
         {
             if (!listening || channels.ContainsKey(peer)) return;
-            var channel = new RelayMessageChannel(relay.Network, peer);
+            var channel = new RelayMessageChannel(relay.Network, peer, relay.Settings.latestUpdateLimitBytes);
             channels.Add(peer, channel);
             bool accepted = IsHost ? match.AcceptRelayedGuest(channel) : match.JoinRelayedHost(channel, relay.RoomCode);
             if (!accepted) { channel.Dispose(); channels.Remove(peer); }

@@ -339,7 +339,8 @@ namespace Escape4Now.Player
             hasOnlinePose = true;
 
             gridPosition = cell;
-            transform.position = position;
+            // Slide to the host's position between updates. LateUpdate keeps the draw order matched.
+            Escape4Now.Multiplayer.GuestMotionSmoothing.MoveTo(this, position);
             rolledMoves = roll;
             movesUsed = Mathf.Max(0, roll - moves);
             hasRolled = rolled;

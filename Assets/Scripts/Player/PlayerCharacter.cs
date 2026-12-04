@@ -350,8 +350,16 @@ namespace Escape4Now.Player
             networkMonsterSafe = (state.effects & 128) != 0;
             if (updateOccupancy) UpdateMapOccupancy(gridPosition);
             else registeredPosition = gridPosition;
-            transform.position = new Vector3(state.worldX, state.worldY, -1f);
-            float row = (state.worldY - MovementMap.transform.position.y) / (MovementMap.TileHeight * 0.5f);
+            // Slide to the host's position between updates instead of jumping, and keep the draw order
+            // matched to where the character is on screen while it slides.
+            Escape4Now.Multiplayer.GuestMotionSmoothing.MoveTo(this, new Vector3(state.worldX, state.worldY, -1f), UpdateGuestSorting);
+        }
+
+        // Draw order for an online guest's copy of this player, from where it currently is.
+        private void UpdateGuestSorting()
+        {
+            if (MovementMap == null) return;
+            float row = (transform.position.y - MovementMap.transform.position.y) / (MovementMap.TileHeight * 0.5f);
             spriteRenderer.sortingOrder = 505 - Mathf.RoundToInt(row * 10f);
         }
 

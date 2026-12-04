@@ -18,8 +18,8 @@ namespace Escape4Now.Arena
         [SerializeField]
         private AudioClip tick;
         [Header("Holder Feedback")]
-        [SerializeField]
-        private Vector3 offset = new Vector3(.35f, 1.2f, 0);
+        [SerializeField, Tooltip("Where the potato and countdown sit from the holder. High enough to clear the name above the player.")]
+        private Vector3 offset = new Vector3(0, 1.9f, 0);
         [SerializeField]
         private Color normal = new Color(1, .65f, .15f), urgent = new Color(1, .15f, .12f);
         [SerializeField, Range(.05f, .9f)]

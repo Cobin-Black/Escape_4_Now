@@ -68,7 +68,7 @@ public static class ArenaRefinementAuthoring
                     player.AddComponent<ArenaPlayerIndicator>();
                 var data = new SerializedObject(player.GetComponent<ArenaParticipant>());
                 data.FindProperty("speed").floatValue = 2.2f;
-                data.FindProperty("showNameLabels").boolValue = false;
+                data.FindProperty("showNameLabels").boolValue = true;
                 data.ApplyModifiedPropertiesWithoutUndo();
                 PrefabUtility.SaveAsPrefabAsset(player, prefabPath);
             }

@@ -2,7 +2,8 @@ using UnityEngine;
 
 namespace Escape4Now.Arena
 {
-    // Small ground rings replace floating names. The holder also gets a pulsing gold outer ring.
+    // A small ground ring in each player's color sits under them, with their name tag above them (ArenaNameTag).
+    // The potato holder also gets a pulsing gold outer ring.
     [RequireComponent(typeof(ArenaParticipant))]
     public sealed class ArenaPlayerIndicator : MonoBehaviour
     {
