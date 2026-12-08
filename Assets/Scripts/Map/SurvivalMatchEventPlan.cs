@@ -25,7 +25,9 @@ namespace Escape4Now.Map
         }
 
         // Choose a limited mix of compatible event types, leaving enough ordinary map space.
-        public SurvivalMatchEventPlan(SurvivalMapLayout map, SurvivalObjectiveLayout objectives, SurvivalEventSettings settings)
+        // A Custom Survival picks only from the events the players ticked (see SurvivalCustomRules).
+        public SurvivalMatchEventPlan(SurvivalMapLayout map, SurvivalObjectiveLayout objectives, SurvivalEventSettings settings,
+            Escape4Now.GameModes.SurvivalCustomRules custom = null)
         {
             settings.Validate();
             var random = new System.Random(unchecked(map.Seed ^ 0x19AB2));
@@ -34,6 +36,11 @@ namespace Escape4Now.Map
             {
                 var cell = new Vector2Int(x, y);
                 if (objectives.IsWalkable(cell) && !objectives.IsReserved(cell)) cells.Add(cell);
+            }
+            if (custom != null)
+            {
+                TileBudget = ChooseCustom(map, objectives, settings, custom, random, cells);
+                return;
             }
             var groups = new[] { settings.tileTypesPerMatch, settings.environmentalTypesPerMatch, settings.globalTypesPerMatch, settings.pickupTypesPerMatch };
             for (int group = 0; group < groups.Length; group++)
@@ -66,6 +73,30 @@ namespace Escape4Now.Map
                 if (entry.rule.Trigger == SurvivalEventTrigger.Tile) tileCapacity += entry.limit;
             // Use the strictest of the configured count, density and selected event limits.
             TileBudget = Mathf.Min(settings.eventCount, target, tileCapacity, Mathf.FloorToInt(cells.Count * settings.maximumEventTileDensity));
+        }
+
+        // Custom Survival: pick the asked-for number of different events from the ticked ones, at random and
+        // with equal odds. Each happens once, or up to its usual number of times when repeats are allowed.
+        // It uses the match seed like the normal plan, so every computer in an online room picks the same events.
+        private int ChooseCustom(SurvivalMapLayout map, SurvivalObjectiveLayout objectives, SurvivalEventSettings settings,
+            Escape4Now.GameModes.SurvivalCustomRules custom, System.Random random, List<Vector2Int> cells)
+        {
+            var pool = new List<SurvivalEventRule>();
+            foreach (var rule in settings.events)
+                if (rule != null && rule.enabled && rule.Supported && rule.weight > 0 && rule.instancesPerMatch.y > 0
+                    && custom.AllowsEvent((int)rule.type) && Compatible(rule, map, objectives, cells)) pool.Add(rule);
+            for (int count = custom.EventTarget; count > 0 && pool.Count > 0; count--)
+            {
+                var chosen = pool[random.Next(pool.Count)];
+                pool.Remove(chosen);
+                int limit = custom.eventDuplicates ? Mathf.Max(1, random.Next(chosen.instancesPerMatch.x, chosen.instancesPerMatch.y + 1)) : 1;
+                entries.Add(chosen.type, new Entry { rule = chosen, limit = limit });
+            }
+            int tileCapacity = 0;
+            foreach (var entry in entries.Values)
+                if (entry.rule.Trigger == SurvivalEventTrigger.Tile) tileCapacity += entry.limit;
+            // Every chosen tile event gets its tiles, as far as the map's density limit allows.
+            return Mathf.Min(tileCapacity, Mathf.FloorToInt(cells.Count * settings.maximumEventTileDensity));
         }
 
         // Leave out event types that have no suitable area or object in this generated map.

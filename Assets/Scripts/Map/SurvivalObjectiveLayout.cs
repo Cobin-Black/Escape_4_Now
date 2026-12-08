@@ -72,7 +72,7 @@ namespace Escape4Now.Map
             settings.Validate(survivors);
 
             var count = settings.ForSurvivors(survivors);
-            Required = count.required;
+            Required = count.required + CustomExtraTasks(settings, count.required);
 
             var random = new System.Random(unchecked(map.Seed ^ 0x17A5721));
 
@@ -156,7 +156,7 @@ namespace Escape4Now.Map
                 Shuffle(pool, random);
 
                 var usedTypes = new HashSet<SurvivalPuzzleType>();
-                int target = count.required + count.extraStations;
+                int target = Required + count.extraStations;
 
                 for (int i = 0; i < target; i++)
                 {
@@ -212,6 +212,18 @@ namespace Escape4Now.Map
             foreach (var station in tasks)
                 if (station.Definition.type == task.Definition.type) station.Completed = true;
             return true;
+        }
+
+        // Extra puzzles from a Custom Survival. Each puzzle type counts once, so at least two other types are kept
+        // spare: one so the extra station rule still holds, and one more so the layout can still be placed.
+        private static int CustomExtraTasks(SurvivalRulesSettings settings, int required)
+        {
+            if (!Escape4Now.GameModes.SurvivalCustomRules.InPlay) return 0;
+            var types = new HashSet<SurvivalPuzzleType>();
+            foreach (var puzzle in settings.puzzles)
+                if (puzzle != null && puzzle.enabledInPool) types.Add(puzzle.type);
+            int room = Math.Max(0, types.Count - 2 - required);
+            return Math.Min(Escape4Now.GameModes.SurvivalCustomRules.Current.extraTasks, room);
         }
 
         // Check that a task has at least one compatible generated area.

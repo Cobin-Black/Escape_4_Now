@@ -318,7 +318,7 @@ namespace Escape4Now.Map
 
             // Shuffled, so "no duplicates" with fewer events than picks still gives a different set each match.
             var unused = new List<EventTileMarker>(allowed);
-            int target = rules.eventDuplicates ? rules.eventCount : Mathf.Min(rules.eventCount, allowed.Count);
+            int target = rules.eventDuplicates ? rules.EventTarget : Mathf.Min(rules.EventTarget, allowed.Count);
             int placed = 0;
             // A pick that finds no safe tile is dropped, so the loop always ends.
             while (placed < target && emptyTiles.Count > 0 && (rules.eventDuplicates || unused.Count > 0))

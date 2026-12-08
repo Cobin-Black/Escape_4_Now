@@ -37,7 +37,7 @@ namespace Escape4Now.Menus
         private bool hidOldLobby;
 
         private bool optionsOpen;
-        // The Custom Race page, opened from the Custom card on the Options page.
+        // The Custom page (Custom Race or Custom Survival), opened from the Custom card on the Options page.
         private bool customOpen;
 
         private Escape4Now.TurnSystem.GameTimer timer;
@@ -240,7 +240,7 @@ namespace Escape4Now.Menus
             GUI.enabled = !linking;
             DrawHeader(ox);
             if (optionsOpen && customOpen)
-    DrawCustomRace(new Rect(ox + 56f, 118f, 1168f + ControllerGap + ControllerPanelWidth, 470f));
+    DrawCustomPage(new Rect(ox + 56f, 118f, 1168f + ControllerGap + ControllerPanelWidth, 470f));
     else if (optionsOpen)
     DrawOptions(new Rect(ox + 56f, 118f, 1168f + ControllerGap + ControllerPanelWidth, 470f));
     else
@@ -274,11 +274,10 @@ private void DrawOptions(Rect r)
         : new[] { "Extra time to find the hidden key and reach the exit. A good pick for learning the map.", "The standard rules. Find the key, battle for it, and carry it to the exit first.", "Much less time to search. Grab the key fast and get out before the clock hits zero." };
 
     int current = ModeOptions.GetDifficulty();
-    // Race has a fourth card, Custom, which opens its own page. Survival keeps the three difficulties for now.
-    RaceCustomRules custom = RaceCustomRules.Local;
-    bool hasCustom = !IsSurvival;
-    bool customOn = hasCustom && custom.enabled;
-    int cards = hasCustom ? 4 : 3;
+    // A fourth card, Custom, opens its own page for this mode.
+    CustomMatchRules custom = LocalCustom;
+    bool customOn = custom.enabled;
+    int cards = 4;
     float gap = 20f;
     float cw = (r.width - 56f - gap * (cards - 1)) / cards;
     for (int i = 0; i < cards; i++)
@@ -297,14 +296,13 @@ private void DrawOptions(Rect r)
         {
             // Picking Custom turns it on and opens its page, so players see what they are choosing.
             custom.enabled = true;
-            RaceCustomRules.SaveLocal();
+            SaveLocalCustom();
             customOpen = true;
         }
         else
         {
             ModeOptions.SetDifficulty(i);
-            // Survival has no Custom card, so its difficulty leaves the saved Custom Race alone.
-            if (hasCustom && custom.enabled) { custom.enabled = false; RaceCustomRules.SaveLocal(); }
+            if (custom.enabled) { custom.enabled = false; SaveLocalCustom(); }
         }
     }
 
@@ -334,73 +332,105 @@ private void DrawOptions(Rect r)
 
 
 
-// What the Custom card says about the saved Custom Race.
-private static string CustomSummary(RaceCustomRules rules)
+// This mode's saved Custom rules: Custom Survival in Survival, Custom Race in Race.
+private CustomMatchRules LocalCustom => IsSurvival ? SurvivalCustomRules.Local : (CustomMatchRules)RaceCustomRules.Local;
+
+private void SaveLocalCustom()
 {
-    return rules.EventTarget + (rules.EventTarget == 1 ? " event, " : " events, ") + rules.ItemTarget + (rules.ItemTarget == 1 ? " item" : " items")
+    if (IsSurvival) SurvivalCustomRules.SaveLocal();
+    else RaceCustomRules.SaveLocal();
+}
+
+// What the Custom card says about the saved Custom rules.
+private static string CustomSummary(CustomMatchRules rules)
+{
+    string events = rules.EventTarget + (rules.EventTarget == 1 ? " event" : " events");
+    if (rules is SurvivalCustomRules survival)
+        return events + (survival.extraTasks > 0 ? " and " + survival.extraTasks + (survival.extraTasks == 1 ? " extra task" : " extra tasks") : ", no extra tasks")
+            + ". Pick it to choose your own events, tasks and timer.";
+    var race = (RaceCustomRules)rules;
+    return events + ", " + race.ItemTarget + (race.ItemTarget == 1 ? " item" : " items")
         + " and one key. Pick it to choose your own events, items and timer.";
 }
 
-// The Custom Race page: the match timer, which events and items can appear, how many, and whether they can repeat.
+// The Custom page: the match timer and events, which every mode shares, then items for Race or tasks for Survival.
 // Every change is saved straight away, so the next match and the next time the game opens use it.
-private void DrawCustomRace(Rect r)
+private void DrawCustomPage(Rect r)
 {
-    RaceCustomRules rules = RaceCustomRules.Local;
+    CustomMatchRules rules = LocalCustom;
     bool changed = false;
     Block(r, PanelNavy, Color.white, 3f, Ink, 6f);
-    Label(new Rect(r.x + 28f, r.y + 18f, 600f, 44f), "CUSTOM RACE", Text(Bungee, 34, TextAnchor.MiddleLeft), Color.white);
-    Label(new Rect(r.x + 28f, r.y + 64f, 1000f, 26f), "Set up your own match. There is always exactly one key to find.", Text(MonoFont, 14, TextAnchor.MiddleLeft), OffText);
+    Label(new Rect(r.x + 28f, r.y + 18f, 600f, 44f), IsSurvival ? "CUSTOM SURVIVAL" : "CUSTOM RACE", Text(Bungee, 34, TextAnchor.MiddleLeft), Color.white);
+    Label(new Rect(r.x + 28f, r.y + 64f, 1000f, 26f), IsSurvival ? "Set up your own match: the timer, which events can happen, and extra puzzles to solve."
+        : "Set up your own match. There is always exactly one key to find.", Text(MonoFont, 14, TextAnchor.MiddleLeft), OffText);
 
     float top = r.y + 104f;
     float height = r.height - 104f - 24f;
     Rect match = new Rect(r.x + 28f, top, 300f, height);
-    Rect items = new Rect(r.xMax - 28f - 340f, top, 340f, height);
-    Rect events = new Rect(match.xMax + 20f, top, items.x - 20f - match.xMax - 20f, height);
+    Rect extra = new Rect(r.xMax - 28f - 340f, top, 340f, height);
+    Rect events = new Rect(match.xMax + 20f, top, extra.x - 20f - match.xMax - 20f, height);
 
     // Match timer.
     Block(match, BoxNavy, EdgeBlue, 3f, Color.clear, 0f);
     Label(new Rect(match.x + 18f, match.y + 12f, 260f, 22f), "MATCH TIMER", Text(Bungee, 16, TextAnchor.MiddleLeft), PaleBlue);
     int step = Stepper(new Rect(match.x + 18f, match.y + 44f, match.width - 36f, 44f), Clock(rules.timerSeconds),
-        rules.timerSeconds > RaceCustomRules.MinTimerSeconds, rules.timerSeconds < RaceCustomRules.MaxTimerSeconds);
-    if (step != 0) { rules.timerSeconds += step * RaceCustomRules.TimerStep; changed = true; }
+        rules.timerSeconds > CustomMatchRules.MinTimerSeconds, rules.timerSeconds < rules.MaxTimerSeconds);
+    if (step != 0) { rules.timerSeconds += step * CustomMatchRules.TimerStep; changed = true; }
     Label(new Rect(match.x + 18f, match.y + 100f, match.width - 36f, 120f),
-        "From " + Clock(RaceCustomRules.MinTimerSeconds) + " to " + Clock(RaceCustomRules.MaxTimerSeconds) + ", in " + RaceCustomRules.TimerStep + " second steps."
+        "From " + Clock(CustomMatchRules.MinTimerSeconds) + " to " + Clock(rules.MaxTimerSeconds) + ", in " + CustomMatchRules.TimerStep + " second steps."
         + (timer != null ? " Normal is " + Clock(timer.LimitForDifficulty(1)) + "." : "")
-        + "\n\nWins in a Custom Race still count, but their times are not saved as fastest escapes.",
+        + "\n\nWins in a Custom match still count, but their times are not saved as fastest times.",
         Text(MonoFont, 13, TextAnchor.UpperLeft, true), Soft);
 
-    // Events.
+    changed |= DrawEventPicker(events, rules);
+    if (rules is RaceCustomRules race) changed |= DrawRaceItems(extra, race);
+    else if (rules is SurvivalCustomRules survival) changed |= DrawSurvivalTasks(extra, survival);
+
+    if (changed) SaveLocalCustom();
+}
+
+// The events box: how many, whether they can repeat, and which ones. Returns true when anything changed.
+private bool DrawEventPicker(Rect events, CustomMatchRules rules)
+{
+    bool changed = false;
     Block(events, BoxNavy, EdgeBlue, 3f, Color.clear, 0f);
     Label(new Rect(events.x + 18f, events.y + 12f, 260f, 22f), "EVENTS", Text(Bungee, 16, TextAnchor.MiddleLeft), PaleBlue);
-    int eventLimit = rules.eventDuplicates ? RaceCustomRules.MaxEvents : rules.AllowedEventKinds;
-    step = Stepper(new Rect(events.xMax - 18f - 220f, events.y + 6f, 220f, 36f), rules.EventTarget.ToString(),
-        rules.EventTarget > 0, rules.EventTarget < eventLimit);
-    if (step != 0) { rules.eventCount = rules.EventTarget + step; changed = true; }
-    bool dup = CheckRow(new Rect(events.x + 18f, events.y + 52f, events.width - 36f, 20f), "Allow duplicates (the same event can appear more than once)", rules.eventDuplicates);
+    int step = Stepper(new Rect(events.xMax - 18f - 220f, events.y + 6f, 220f, 36f), rules.EventTarget.ToString(),
+        rules.EventTarget > 0, rules.EventTarget < rules.EventLimit);
+    if (step != 0) { rules.StepEvents(step); changed = true; }
+    bool dup = CheckRow(new Rect(events.x + 18f, events.y + 52f, events.width - 36f, 20f), rules.DuplicatesLabel, rules.eventDuplicates);
     if (dup != rules.eventDuplicates) { rules.eventDuplicates = dup; changed = true; }
-    Label(new Rect(events.x + 18f, events.y + 84f, 300f, 20f), "WHICH EVENTS CAN APPEAR", Text(MonoBoldFont, 12, TextAnchor.MiddleLeft), SoftBlue);
-    int mask = AllOrNone(new Rect(events.xMax - 18f - 150f, events.y + 80f, 150f, 26f), rules.eventMask, RaceCustomRules.AllEvents);
+    Label(new Rect(events.x + 18f, events.y + 84f, 300f, 20f), rules is SurvivalCustomRules ? "WHICH EVENTS CAN HAPPEN" : "WHICH EVENTS CAN APPEAR", Text(MonoBoldFont, 12, TextAnchor.MiddleLeft), SoftBlue);
+    int mask = AllOrNone(new Rect(events.xMax - 18f - 150f, events.y + 80f, 150f, 26f), rules.eventMask, rules.ChoiceMask);
     if (mask != rules.eventMask) { rules.SetAllEvents(mask != 0); changed = true; }
+    int[] choices = rules.EventChoices;
+    // Survival offers more events, so its rows sit a little closer together.
+    float rowHeight = choices.Length > 15 ? 23f : 26f;
     float colWidth = (events.width - 36f) / 3f;
-    for (int i = 0; i < RaceCustomRules.EventKinds; i++)
+    for (int i = 0; i < choices.Length; i++)
     {
-        var type = (Escape4Now.Map.MapEventType)i;
-        Rect row = new Rect(events.x + 18f + (i % 3) * colWidth, events.y + 116f + (i / 3) * 26f, colWidth - 10f, 22f);
-        bool on = CheckRow(row, RaceCustomRules.EventName(type), rules.AllowsEvent(type));
+        int type = choices[i];
+        Rect row = new Rect(events.x + 18f + (i % 3) * colWidth, events.y + 116f + (i / 3) * rowHeight, colWidth - 10f, 22f);
+        bool on = CheckRow(row, rules.EventLabel(type), rules.AllowsEvent(type));
         if (on != rules.AllowsEvent(type)) { rules.SetEvent(type, on); changed = true; }
     }
-    Label(new Rect(events.x + 18f, events.yMax - 34f, events.width - 36f, 24f),
-        rules.AllowedEventKinds == 0 ? "No events are picked, so the map has none." : "Events need free, safe tiles, so a crowded map may fit fewer.",
-        Text(MonoFont, 12, TextAnchor.MiddleLeft), OffText);
+    string note = rules.AllowedEventKinds == 0 ? "No events are picked, so the match has none."
+        : rules is SurvivalCustomRules ? "Events are picked at random from the ticked ones. Some need a matching area."
+        : "Events need free, safe tiles, so a crowded map may fit fewer.";
+    Label(new Rect(events.x + 18f, events.yMax - 30f, events.width - 36f, 24f), note, Text(MonoFont, 12, TextAnchor.MiddleLeft), OffText);
+    return changed;
+}
 
-    // Items.
+// Race's items box. Returns true when anything changed.
+private bool DrawRaceItems(Rect items, RaceCustomRules rules)
+{
+    bool changed = false;
     Block(items, BoxNavy, EdgeBlue, 3f, Color.clear, 0f);
     Label(new Rect(items.x + 18f, items.y + 12f, 120f, 22f), "ITEMS", Text(Bungee, 16, TextAnchor.MiddleLeft), PaleBlue);
-    int itemLimit = rules.itemDuplicates ? RaceCustomRules.MaxItems : rules.AllowedItemKinds;
-    step = Stepper(new Rect(items.xMax - 18f - 180f, items.y + 6f, 180f, 36f), rules.ItemTarget.ToString(),
-        rules.ItemTarget > 0, rules.ItemTarget < itemLimit);
+    int step = Stepper(new Rect(items.xMax - 18f - 180f, items.y + 6f, 180f, 36f), rules.ItemTarget.ToString(),
+        rules.ItemTarget > 0, rules.ItemTarget < rules.ItemLimit);
     if (step != 0) { rules.itemCount = rules.ItemTarget + step; changed = true; }
-    dup = CheckRow(new Rect(items.x + 18f, items.y + 52f, items.width - 36f, 20f), "Allow duplicates", rules.itemDuplicates);
+    bool dup = CheckRow(new Rect(items.x + 18f, items.y + 52f, items.width - 36f, 20f), "Allow duplicates", rules.itemDuplicates);
     if (dup != rules.itemDuplicates) { rules.itemDuplicates = dup; changed = true; }
     Label(new Rect(items.x + 18f, items.y + 84f, 300f, 20f), "WHICH ITEMS CAN APPEAR", Text(MonoBoldFont, 12, TextAnchor.MiddleLeft), SoftBlue);
     for (int i = 0; i < RaceCustomRules.ItemKinds; i++)
@@ -412,8 +442,24 @@ private void DrawCustomRace(Rect r)
     Label(new Rect(items.x + 18f, items.y + 210f, items.width - 36f, 100f),
         "The key is never duplicated and is not counted here. Special-room rewards are part of this number.",
         Text(MonoFont, 12, TextAnchor.UpperLeft, true), OffText);
+    return changed;
+}
 
-    if (changed) RaceCustomRules.SaveLocal();
+// Survival's tasks box: extra puzzles on top of the usual number. Returns true when anything changed.
+private bool DrawSurvivalTasks(Rect tasks, SurvivalCustomRules rules)
+{
+    bool changed = false;
+    Block(tasks, BoxNavy, EdgeBlue, 3f, Color.clear, 0f);
+    Label(new Rect(tasks.x + 18f, tasks.y + 12f, 160f, 22f), "EXTRA TASKS", Text(Bungee, 16, TextAnchor.MiddleLeft), PaleBlue);
+    int step = Stepper(new Rect(tasks.xMax - 18f - 140f, tasks.y + 6f, 140f, 36f), "+" + rules.extraTasks,
+        rules.extraTasks > 0, rules.extraTasks < SurvivalCustomRules.MaxExtraTasks);
+    if (step != 0) { rules.extraTasks += step; changed = true; }
+    Label(new Rect(tasks.x + 18f, tasks.y + 58f, tasks.width - 36f, 240f),
+        "Puzzles the team must solve on top of the usual number before the exits unlock.\n\n"
+        + "The usual number depends on how many survivors are playing.\n\n"
+        + "Each puzzle type only counts once, so the extra tasks stop where the game runs out of different puzzles.",
+        Text(MonoFont, 12, TextAnchor.UpperLeft, true), Soft);
+    return changed;
 }
 
 // A [-] value [+] control. Returns -1 or +1 when a button is clicked, otherwise 0.
@@ -1093,7 +1139,7 @@ private int OptionChoice(Rect row, string label, string note, string[] names, in
             if (Hover(opt)) { optDrawn.x -= 3f; optDrawn.y -= 3f; }
             Block(optDrawn, PanelNavy, Color.white, 3f, Ink, 5f);
             Label(optDrawn, optionsOpen && customOpen ? "DONE" : optionsOpen ? "BACK" : "OPTIONS", Text(Bungee, 20, TextAnchor.MiddleCenter), Color.white);
-            // From the Custom Race page this goes back to Options, the same as Escape.
+            // From the Custom page this goes back to Options, the same as Escape.
             if (Hit(opt))
             {
                 if (optionsOpen && customOpen) customOpen = false;

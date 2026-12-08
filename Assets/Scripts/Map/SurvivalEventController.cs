@@ -84,7 +84,8 @@ namespace Escape4Now.Map
             notifications = new SurvivalEventNotifications();
             random = new System.Random(unchecked(map.LayoutSeed ^ 0x47B3E2));
             EventLocationsVisible = settings.showEventLocations;
-            MatchPlan = new SurvivalMatchEventPlan(map.Layout, map.Objectives, settings);
+            MatchPlan = new SurvivalMatchEventPlan(map.Layout, map.Objectives, settings,
+                Escape4Now.GameModes.SurvivalCustomRules.InPlay ? Escape4Now.GameModes.SurvivalCustomRules.Current : null);
             var placement = new SurvivalEventLayout(map.Layout, map.Objectives, settings, MatchPlan);
             map.SetForcedMovementHazards(placement.ForcedMovementCells);
             foreach (var pair in placement.Tiles)

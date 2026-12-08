@@ -23,19 +23,20 @@ namespace Escape4Now.Multiplayer.RelayTesting
         private GameObject modal;
         private Button options, close;
         private Text buttonLabel, note;
-        // Easy, Normal, Hard, and Custom in Online Race.
+        // Easy, Normal, Hard, and Custom in Online Race and Online Survival.
         private readonly Button[] choices = new Button[4];
         private readonly Image[] borders = new Image[4];
         private int cardCount = 3;
         private Text customCardValue, customCardText;
-        // The Custom Race page, shown in place of the Options panel.
+        // The Custom page, shown in place of the Options panel. Race fills the third box with items,
+        // Survival with extra tasks, so only one of those sets of controls exists.
         private GameObject optionsPanel, customPanel;
-        private Text customNote, timerValue, eventValue, itemValue, eventNote;
-        private Button timerDown, timerUp, eventDown, eventUp, itemDown, itemUp, eventsAll, eventsNone, customDone;
+        private Text customNote, timerValue, eventValue, itemValue, taskValue, eventNote;
+        private Button timerDown, timerUp, eventDown, eventUp, itemDown, itemUp, taskDown, taskUp, eventsAll, eventsNone, customDone;
         private CheckRowView eventDuplicates, itemDuplicates;
-        private readonly List<CheckRowView> eventRows = new List<CheckRowView>();
+        private readonly List<(int type, CheckRowView row)> eventRows = new List<(int, CheckRowView)>();
         private readonly List<CheckRowView> itemRows = new List<CheckRowView>();
-        // One on/off row on the Custom Race page.
+        // One on/off row on the Custom page.
         private sealed class CheckRowView { public Button button; public Image box; public Text label; }
         private bool savedInteractable, savedRaycasts;
         // The room's display options. Like difficulty, the host picks them so everyone sees the same help.
@@ -85,7 +86,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             var panel = Rect(frame, "Panel", Vector2.zero, Vector2.one, Vector2.one * 4, Vector2.one * -4);
             panel.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.PanelNavy;
             optionsPanel = panel.gameObject;
-            cardCount = session.SupportsCustomRace ? 4 : 3;
+            cardCount = session.SupportsCustom ? 4 : 3;
             Label(panel, "Heading", optionsTitle, 30, true, 26, 18, 650, 44);
             Label(panel, "Difficulty Heading", "DIFFICULTY", 20, true, 26, 76, 500, 30);
             note = Label(panel, "Authority Note", "", 13, false, 26, 110, 1100, 36);
@@ -143,7 +144,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             close.onClick.AddListener(Close);
             var caption = Label(back, "Label", "BACK", 18, true, 0, 0, 190, 48);
             caption.alignment = TextAnchor.MiddleCenter;
-            if (session.SupportsCustomRace) BuildCustomPage(frame);
+            if (session.SupportsCustom) BuildCustomPage(frame);
             modal.SetActive(false);
         }
 
@@ -167,65 +168,57 @@ namespace Escape4Now.Multiplayer.RelayTesting
             });
         }
 
-        // The Custom Race page: match timer, events and items. Only the host's controls can be used.
+        // The Custom page: match timer, events, then items for Race or extra tasks for Survival.
+        // Only the host's controls can be used; guests see the same page to read the host's setup.
         private void BuildCustomPage(RectTransform frame)
         {
-            var panel = Rect(frame, "Custom Race Panel", Vector2.zero, Vector2.one, Vector2.one * 4, Vector2.one * -4);
+            CustomMatchRules start = session.MatchCustom;
+            bool survival = start is SurvivalCustomRules;
+            var panel = Rect(frame, "Custom Panel", Vector2.zero, Vector2.one, Vector2.one * 4, Vector2.one * -4);
             panel.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.PanelNavy;
             customPanel = panel.gameObject;
-            Label(panel, "Heading", "CUSTOM RACE", 30, true, 26, 18, 650, 44);
+            Label(panel, "Heading", survival ? "CUSTOM SURVIVAL" : "CUSTOM RACE", 30, true, 26, 18, 650, 44);
             customNote = Label(panel, "Note", "", 13, false, 26, 68, 1100, 24);
             customNote.color = ArcadeLobbyScreen.OffText;
 
             var match = Box(panel, "Timer Box", new Vector2(0, 1), new Vector2(.24f, 1), new Vector2(26, -432), new Vector2(-8, -100));
             Label(match, "Heading", "MATCH TIMER", 16, true, 18, 10, 260, 22).color = ArcadeLobbyScreen.PaleBlue;
             (timerDown, timerValue, timerUp) = Stepper(match, false, 220, 42, 40);
-            timerDown.onClick.AddListener(() => EditCustom(r => r.timerSeconds -= RaceCustomRules.TimerStep));
-            timerUp.onClick.AddListener(() => EditCustom(r => r.timerSeconds += RaceCustomRules.TimerStep));
-            var timerNote = Label(match, "Note", "From 1:00 to 20:00, in 30 second steps.\n\nWins in a Custom Race still count, but their times are not saved as fastest escapes.", 12, false, 18, 96, 100, 200);
+            timerDown.onClick.AddListener(() => EditCustom(r => r.timerSeconds -= CustomMatchRules.TimerStep));
+            timerUp.onClick.AddListener(() => EditCustom(r => r.timerSeconds += CustomMatchRules.TimerStep));
+            var timerNote = Label(match, "Note", "From " + Clock(CustomMatchRules.MinTimerSeconds) + " to " + Clock(start.MaxTimerSeconds)
+                + ", in " + CustomMatchRules.TimerStep + " second steps.\n\nWins in a Custom match still count, but their times are not saved as fastest times.", 12, false, 18, 96, 100, 200);
             Stretch(timerNote, 18);
 
             var events = Box(panel, "Events Box", new Vector2(.24f, 1), new Vector2(.72f, 1), new Vector2(8, -432), new Vector2(-8, -100));
             Label(events, "Heading", "EVENTS", 16, true, 18, 10, 200, 22).color = ArcadeLobbyScreen.PaleBlue;
             (eventDown, eventValue, eventUp) = Stepper(events, true, 200, 6, 32);
-            eventDown.onClick.AddListener(() => EditCustom(r => r.eventCount = r.EventTarget - 1));
-            eventUp.onClick.AddListener(() => EditCustom(r => r.eventCount = r.EventTarget + 1));
-            eventDuplicates = CheckRow(events, "Allow duplicates (the same event can appear more than once)", 0, 1, 50);
+            eventDown.onClick.AddListener(() => EditCustom(r => r.StepEvents(-1)));
+            eventUp.onClick.AddListener(() => EditCustom(r => r.StepEvents(1)));
+            eventDuplicates = CheckRow(events, start.DuplicatesLabel, 0, 1, 50);
             eventDuplicates.button.onClick.AddListener(() => EditCustom(r => r.eventDuplicates = !r.eventDuplicates));
-            Label(events, "Pick Heading", "WHICH EVENTS CAN APPEAR", 12, true, 18, 80, 300, 20).color = ArcadeLobbyScreen.SoftBlue;
+            Label(events, "Pick Heading", survival ? "WHICH EVENTS CAN HAPPEN" : "WHICH EVENTS CAN APPEAR", 12, true, 18, 80, 300, 20).color = ArcadeLobbyScreen.SoftBlue;
             eventsAll = SmallButton(events, "ALL", 160, 78);
             eventsAll.onClick.AddListener(() => EditCustom(r => r.SetAllEvents(true)));
             eventsNone = SmallButton(events, "NONE", 84, 78);
             eventsNone.onClick.AddListener(() => EditCustom(r => r.SetAllEvents(false)));
-            for (int i = 0; i < RaceCustomRules.EventKinds; i++)
+            int[] kinds = start.EventChoices;
+            // Survival offers more events, so its rows sit a little closer together.
+            int rowStep = kinds.Length > 15 ? 22 : 24;
+            for (int i = 0; i < kinds.Length; i++)
             {
-                var type = (Escape4Now.Map.MapEventType)i;
-                var row = CheckRow(events, RaceCustomRules.EventName(type), (i % 3) / 3f, (i % 3 + 1) / 3f, 108 + (i / 3) * 24);
+                int type = kinds[i];
+                var row = CheckRow(events, start.EventLabel(type), (i % 3) / 3f, (i % 3 + 1) / 3f, 108 + (i / 3) * rowStep);
                 row.button.onClick.AddListener(() => EditCustom(r => r.SetEvent(type, !r.AllowsEvent(type))));
-                eventRows.Add(row);
+                eventRows.Add((type, row));
             }
-            eventNote = Label(events, "Note", "", 12, false, 18, 236, 100, 40);
+            eventNote = Label(events, "Note", "", 12, false, 18, 108 + ((kinds.Length + 2) / 3) * rowStep + 8, 100, 40);
             Stretch(eventNote, 18);
             eventNote.color = ArcadeLobbyScreen.OffText;
 
-            var items = Box(panel, "Items Box", new Vector2(.72f, 1), new Vector2(1, 1), new Vector2(8, -432), new Vector2(-26, -100));
-            Label(items, "Heading", "ITEMS", 16, true, 18, 10, 120, 22).color = ArcadeLobbyScreen.PaleBlue;
-            (itemDown, itemValue, itemUp) = Stepper(items, true, 160, 6, 32);
-            itemDown.onClick.AddListener(() => EditCustom(r => r.itemCount = r.ItemTarget - 1));
-            itemUp.onClick.AddListener(() => EditCustom(r => r.itemCount = r.ItemTarget + 1));
-            itemDuplicates = CheckRow(items, "Allow duplicates", 0, 1, 50);
-            itemDuplicates.button.onClick.AddListener(() => EditCustom(r => r.itemDuplicates = !r.itemDuplicates));
-            Label(items, "Pick Heading", "WHICH ITEMS CAN APPEAR", 12, true, 18, 80, 300, 20).color = ArcadeLobbyScreen.SoftBlue;
-            for (int i = 0; i < RaceCustomRules.ItemKinds; i++)
-            {
-                var kind = (RaceItemKind)i;
-                var row = CheckRow(items, RaceCustomRules.ItemName(kind), 0, 1, 108 + i * 24);
-                row.button.onClick.AddListener(() => EditCustom(r => r.SetItem(kind, !r.AllowsItem(kind))));
-                itemRows.Add(row);
-            }
-            var itemNote = Label(items, "Note", "The key is never duplicated and is not counted here. Special-room rewards are part of this number.", 12, false, 18, 196, 100, 80);
-            Stretch(itemNote, 18);
-            itemNote.color = ArcadeLobbyScreen.OffText;
+            var extra = Box(panel, survival ? "Tasks Box" : "Items Box", new Vector2(.72f, 1), new Vector2(1, 1), new Vector2(8, -432), new Vector2(-26, -100));
+            if (survival) BuildTasksBox(extra);
+            else BuildItemsBox(extra);
 
             var done = Rect(panel, "Done", new Vector2(0, 1), new Vector2(0, 1), new Vector2(26, -494), new Vector2(216, -448));
             done.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.DeepNavy;
@@ -236,15 +229,53 @@ namespace Escape4Now.Multiplayer.RelayTesting
             customPanel.SetActive(false);
         }
 
-        // Changes a copy of the room's Custom Race and sends it through the room, which checks it is the host.
-        private void EditCustom(System.Action<RaceCustomRules> change)
+        // Race's third box: how many items, duplicates, and which items can appear.
+        private void BuildItemsBox(RectTransform items)
         {
-            var rules = session.MatchCustom.Copy();
+            Label(items, "Heading", "ITEMS", 16, true, 18, 10, 120, 22).color = ArcadeLobbyScreen.PaleBlue;
+            (itemDown, itemValue, itemUp) = Stepper(items, true, 160, 6, 32);
+            itemDown.onClick.AddListener(() => EditRace(r => r.itemCount = r.ItemTarget - 1));
+            itemUp.onClick.AddListener(() => EditRace(r => r.itemCount = r.ItemTarget + 1));
+            itemDuplicates = CheckRow(items, "Allow duplicates", 0, 1, 50);
+            itemDuplicates.button.onClick.AddListener(() => EditRace(r => r.itemDuplicates = !r.itemDuplicates));
+            Label(items, "Pick Heading", "WHICH ITEMS CAN APPEAR", 12, true, 18, 80, 300, 20).color = ArcadeLobbyScreen.SoftBlue;
+            for (int i = 0; i < RaceCustomRules.ItemKinds; i++)
+            {
+                var kind = (RaceItemKind)i;
+                var row = CheckRow(items, RaceCustomRules.ItemName(kind), 0, 1, 108 + i * 24);
+                row.button.onClick.AddListener(() => EditRace(r => r.SetItem(kind, !r.AllowsItem(kind))));
+                itemRows.Add(row);
+            }
+            var itemNote = Label(items, "Note", "The key is never duplicated and is not counted here. Special-room rewards are part of this number.", 12, false, 18, 196, 100, 80);
+            Stretch(itemNote, 18);
+            itemNote.color = ArcadeLobbyScreen.OffText;
+        }
+
+        // Survival's third box: extra puzzles the team must solve on top of the usual number.
+        private void BuildTasksBox(RectTransform tasks)
+        {
+            Label(tasks, "Heading", "EXTRA TASKS", 16, true, 18, 10, 160, 22).color = ArcadeLobbyScreen.PaleBlue;
+            (taskDown, taskValue, taskUp) = Stepper(tasks, true, 130, 6, 32);
+            taskDown.onClick.AddListener(() => EditSurvival(r => r.extraTasks--));
+            taskUp.onClick.AddListener(() => EditSurvival(r => r.extraTasks++));
+            var taskNote = Label(tasks, "Note", "Puzzles the team must solve on top of the usual number before the exits unlock.\n\n"
+                + "The usual number depends on how many survivors are playing.\n\n"
+                + "Each puzzle type only counts once, so the extra tasks stop where the game runs out of different puzzles.", 12, false, 18, 56, 100, 240);
+            Stretch(taskNote, 18);
+        }
+
+        // Changes a copy of the room's Custom rules and sends it through the room, which checks it is the host.
+        private void EditCustom(System.Action<CustomMatchRules> change)
+        {
+            var rules = session.MatchCustom.CopyRules();
             change(rules);
             session.SetMatchCustom(rules);
         }
 
-        // Swap between the Options panel and the Custom Race page.
+        private void EditRace(System.Action<RaceCustomRules> change) => EditCustom(r => { if (r is RaceCustomRules race) change(race); });
+        private void EditSurvival(System.Action<SurvivalCustomRules> change) => EditCustom(r => { if (r is SurvivalCustomRules survival) change(survival); });
+
+        // Swap between the Options panel and the Custom page.
         private void ShowCustomPage(bool show)
         {
             if (customPanel == null) return;
@@ -330,34 +361,48 @@ namespace Escape4Now.Multiplayer.RelayTesting
             label.rectTransform.offsetMax = new Vector2(-padding, label.rectTransform.offsetMax.y);
         }
 
-        // Keep the Custom Race page in step with the room's rules.
+        // Keep the Custom page in step with the room's rules.
         private void RefreshCustom()
         {
-            RaceCustomRules rules = session.MatchCustom;
+            CustomMatchRules rules = session.MatchCustom;
             bool edit = session.CanEditMatchOptions;
+            var race = rules as RaceCustomRules;
+            var survival = rules as SurvivalCustomRules;
             customCardValue.text = "MATCH TIMER " + Clock(rules.timerSeconds);
-            customCardText.text = rules.EventTarget + (rules.EventTarget == 1 ? " event, " : " events, ")
-                + rules.ItemTarget + (rules.ItemTarget == 1 ? " item" : " items") + " and one key.";
+            string events = rules.EventTarget + (rules.EventTarget == 1 ? " event" : " events");
+            customCardText.text = race != null
+                ? events + ", " + race.ItemTarget + (race.ItemTarget == 1 ? " item" : " items") + " and one key."
+                : events + (survival.extraTasks > 0 ? " and " + survival.extraTasks + (survival.extraTasks == 1 ? " extra task." : " extra tasks.") : ", no extra tasks.");
             if (!customPanel.activeSelf) return;
             customNote.text = !session.OptionsAvailable ? "Waiting for the host's settings..."
                 : edit ? "Set up your own match. Changing it clears everyone's Ready choice."
-                : "The host sets up the Custom Race. It applies to everyone in the room.";
+                : "The host sets up the Custom match. It applies to everyone in the room.";
             timerValue.text = Clock(rules.timerSeconds);
-            timerDown.interactable = edit && rules.timerSeconds > RaceCustomRules.MinTimerSeconds;
-            timerUp.interactable = edit && rules.timerSeconds < RaceCustomRules.MaxTimerSeconds;
+            timerDown.interactable = edit && rules.timerSeconds > CustomMatchRules.MinTimerSeconds;
+            timerUp.interactable = edit && rules.timerSeconds < rules.MaxTimerSeconds;
             eventValue.text = rules.EventTarget.ToString();
             eventDown.interactable = edit && rules.EventTarget > 0;
-            eventUp.interactable = edit && rules.EventTarget < (rules.eventDuplicates ? RaceCustomRules.MaxEvents : rules.AllowedEventKinds);
-            itemValue.text = rules.ItemTarget.ToString();
-            itemDown.interactable = edit && rules.ItemTarget > 0;
-            itemUp.interactable = edit && rules.ItemTarget < (rules.itemDuplicates ? RaceCustomRules.MaxItems : rules.AllowedItemKinds);
+            eventUp.interactable = edit && rules.EventTarget < rules.EventLimit;
             eventsAll.interactable = eventsNone.interactable = edit;
             PaintRow(eventDuplicates, rules.eventDuplicates, edit);
-            PaintRow(itemDuplicates, rules.itemDuplicates, edit);
-            for (int i = 0; i < eventRows.Count; i++) PaintRow(eventRows[i], rules.AllowsEvent((Escape4Now.Map.MapEventType)i), edit);
-            for (int i = 0; i < itemRows.Count; i++) PaintRow(itemRows[i], rules.AllowsItem((RaceItemKind)i), edit);
-            eventNote.text = rules.AllowedEventKinds == 0 ? "No events are picked, so the map has none."
+            foreach (var (type, row) in eventRows) PaintRow(row, rules.AllowsEvent(type), edit);
+            eventNote.text = rules.AllowedEventKinds == 0 ? "No events are picked, so the match has none."
+                : survival != null ? "Events are picked at random from the ticked ones. Some need a matching area."
                 : "Events need free, safe tiles, so a crowded map may fit fewer.";
+            if (race != null && itemValue != null)
+            {
+                itemValue.text = race.ItemTarget.ToString();
+                itemDown.interactable = edit && race.ItemTarget > 0;
+                itemUp.interactable = edit && race.ItemTarget < race.ItemLimit;
+                PaintRow(itemDuplicates, race.itemDuplicates, edit);
+                for (int i = 0; i < itemRows.Count; i++) PaintRow(itemRows[i], race.AllowsItem((RaceItemKind)i), edit);
+            }
+            if (survival != null && taskValue != null)
+            {
+                taskValue.text = "+" + survival.extraTasks;
+                taskDown.interactable = edit && survival.extraTasks > 0;
+                taskUp.interactable = edit && survival.extraTasks < SurvivalCustomRules.MaxExtraTasks;
+            }
         }
 
         // Fill a row's box when it is on. Guests see the same rows but cannot click them.

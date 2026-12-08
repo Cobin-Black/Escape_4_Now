@@ -645,13 +645,15 @@ namespace Escape4Now.Multiplayer
                 int slot = monsterPlayerIndex >= 0 && i >= monsterPlayerIndex ? i + 1 : i;
                 bool won = survival != null ? survival.OutcomeOf(participants[i]) == SurvivorOutcome.Escaped : participants[i] == winner;
                 anyoneEscaped |= won;
-                // A Custom Race can have any timer and no events, so its wins count but its times are not records.
-                float seconds = !won || (survival == null && RaceCustomRules.InPlay) ? 0f
+                // A Custom match can have any timer and no events, so its wins count but its times are not records.
+                bool custom = RaceCustomRules.InPlay || SurvivalCustomRules.InPlay;
+                float seconds = !won || custom ? 0f
                     : survival != null ? survival.EscapeTimeOf(participants[i]) : matchTimer.Elapsed;
                 if (!IsBotPlayer(slot)) stats.Add(new MatchStat(slot, mode, won, players, seconds));
             }
             if (monsterPlayerIndex >= 0 && !IsBotPlayer(monsterPlayerIndex))
-                stats.Add(new MatchStat(monsterPlayerIndex, AccountStats.MonsterRole, !anyoneEscaped, players, anyoneEscaped ? 0f : matchTimer.Elapsed));
+                stats.Add(new MatchStat(monsterPlayerIndex, AccountStats.MonsterRole, !anyoneEscaped, players,
+                    anyoneEscaped || SurvivalCustomRules.InPlay ? 0f : matchTimer.Elapsed));
             AccountStats.Report(stats);
         }
 

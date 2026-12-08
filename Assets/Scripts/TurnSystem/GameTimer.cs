@@ -25,9 +25,9 @@ namespace Escape4Now.TurnSystem
         // The Options page shows these same values, so what players pick is what they get.
         public float LimitForDifficulty(int level) => Escape4Now.GameModes.ModeOptions.PickForDifficulty(level,
             timeLimit * easyTimeMultiplier, timeLimit, timeLimit * hardTimeMultiplier);
-        // The time this match uses: a Custom Race's own timer, otherwise the selected difficulty's.
-        public float CurrentLimit => Escape4Now.GameModes.RaceCustomRules.InPlay
-            ? Escape4Now.GameModes.RaceCustomRules.Current.timerSeconds
+        // The time this match uses: a Custom Race or Custom Survival's own timer, otherwise the selected difficulty's.
+        public float CurrentLimit => Escape4Now.GameModes.RaceCustomRules.InPlay ? Escape4Now.GameModes.RaceCustomRules.Current.timerSeconds
+            : Escape4Now.GameModes.SurvivalCustomRules.InPlay ? Escape4Now.GameModes.SurvivalCustomRules.Current.timerSeconds
             : LimitForDifficulty(Escape4Now.GameModes.ModeOptions.GetDifficulty());
         //How long the match has been running, not counting pauses.
         public float Elapsed => activeLimit - timeRemaining;

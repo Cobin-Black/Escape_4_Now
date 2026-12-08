@@ -63,6 +63,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
             public int monsterRoll, monsterMoves;
             public bool hasOptions;
             public int difficulty, display;
+            // The host's Custom Survival. Guests build the same tasks and events from it and the seed.
+            public Escape4Now.GameModes.SurvivalCustomRules custom;
             public int monsterSlot = -1, chargeCooldown, roarCooldown, stompCooldown;
             public Vector2Int monsterCell;
             public Vector3 monsterPosition;
@@ -139,6 +141,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 monsterSlot = MonsterSlot,
                 hasOptions = true, difficulty = Escape4Now.GameModes.ModeOptions.GetDifficulty(),
                 display = Escape4Now.GameModes.ModeOptions.CurrentDisplayMask,
+                custom = Escape4Now.GameModes.SurvivalCustomRules.Current.Copy(),
                 names = Enumerable.Range(0, local.Participants.Count + (MonsterSlot >= 0 ? 1 : 0)).Select(SlotName).ToArray(),
                 skins = Enumerable.Range(0, local.Participants.Count + (MonsterSlot >= 0 ? 1 : 0))
                     .Select(slot => ProfileSkins != null ? ProfileSkins.GetSkinIndex(slot) : -1).ToArray(),
@@ -178,6 +181,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 Escape4Now.GameModes.ModeOptions.ApplyRoomDifficulty(state.difficulty);
                 // Task names and event markers must use the same help settings on every computer.
                 Escape4Now.GameModes.ModeOptions.ApplyRoomDisplay(state.display);
+                // Before the board is built, so this guest places the same extra tasks and events as the host.
+                if (state.custom != null) Escape4Now.GameModes.SurvivalCustomRules.ApplyRoom(state.custom);
             }
             if (!Started)
             {
@@ -330,14 +335,15 @@ namespace Escape4Now.Multiplayer.RelayTesting
             bool anyoneEscaped = players.Any(p => mode.OutcomeOf(p) == SurvivorOutcome.Escaped);
             if (slot == MonsterSlot)
             {
-                float time = !anyoneEscaped && mode.Timer != null ? mode.Timer.Elapsed : 0f;
+                // A Custom Survival's win counts, but its time is not a record.
+                float time = !anyoneEscaped && !Escape4Now.GameModes.SurvivalCustomRules.InPlay && mode.Timer != null ? mode.Timer.Elapsed : 0f;
                 stat = new Escape4Now.Accounts.MatchStat(0, Escape4Now.Accounts.AccountStats.MonsterRole, !anyoneEscaped, count, time, true);
                 return true;
             }
             int survivor = SurvivorIndex(slot);
             if (survivor < 0 || survivor >= players.Count) return false;
             bool escaped = mode.OutcomeOf(players[survivor]) == SurvivorOutcome.Escaped;
-            float seconds = escaped ? mode.EscapeTimeOf(players[survivor]) : 0f;
+            float seconds = escaped && !Escape4Now.GameModes.SurvivalCustomRules.InPlay ? mode.EscapeTimeOf(players[survivor]) : 0f;
             stat = new Escape4Now.Accounts.MatchStat(0, Escape4Now.Accounts.AccountStats.Survivor, escaped, count, seconds, true);
             return true;
         }

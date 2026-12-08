@@ -9,8 +9,8 @@ namespace Escape4Now.Multiplayer
     [Serializable]
     public sealed class LanMessage
     {
-        //Older builds do not share the host's Custom Race, so they cannot join this one.
-        public const int Version = 19;
+        //Older builds do not share the host's Custom Race or Custom Survival, so they cannot join this one.
+        public const int Version = 20;
         public int version = Version;
         public string kind;
         public string code;

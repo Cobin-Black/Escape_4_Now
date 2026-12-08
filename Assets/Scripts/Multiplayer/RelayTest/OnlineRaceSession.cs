@@ -52,33 +52,33 @@ namespace Escape4Now.Multiplayer.RelayTesting
         public bool CanEditMatchOptions => !Playing && !relay.Busy && (!relay.Active || IsHost);
 
         // Only a room's host can change its rules. Everyone confirms Ready again after a change.
-        // Picking a difficulty also turns a Custom Race off, since the cards are one choice.
+        // Picking a difficulty also turns Custom off, since the cards are one choice.
         public void SetMatchDifficulty(int level)
         {
-            // Other online modes have no Custom card, so their difficulty never touches the saved Custom Race.
-            bool customOn = SupportsCustomRace && MatchCustom.enabled;
+            // Modes without a Custom card never touch the saved Custom rules.
+            bool customOn = SupportsCustom && MatchCustom.enabled;
             if (!CanEditMatchOptions || level < 0 || level > 2 || (MatchDifficulty == level && !customOn)) return;
             selectedDifficulty = level;
             ModeOptions.SetRoomDifficulty(this, level);
             if (customOn)
             {
-                var rules = MatchCustom.Copy();
+                var rules = MatchCustom.CopyRules();
                 rules.enabled = false;
                 StoreCustom(rules);
             }
             OptionsChanged();
         }
 
-        // Online Race is the only online mode with a Custom option so far.
-        public bool SupportsCustomRace => modeMatch == null;
-        // The room's Custom Race: the host's, or this computer's own while not in a room.
-        public RaceCustomRules MatchCustom => RaceCustomRules.Current;
+        // Online Race and Online Survival have a Custom card. King of the Hill and Hot Potato don't yet.
+        public bool SupportsCustom => modeMatch == null || HasMonsterRole;
+        // The room's Custom rules for this mode: the host's, or this computer's own while not in a room.
+        public CustomMatchRules MatchCustom => HasMonsterRole ? SurvivalCustomRules.Current : (CustomMatchRules)RaceCustomRules.Current;
 
-        // The host changes the room's Custom Race. It is also saved as the host's own, so it is there next time.
-        public void SetMatchCustom(RaceCustomRules rules)
+        // The host changes the room's Custom rules. They are also saved as the host's own, so they are there next time.
+        public void SetMatchCustom(CustomMatchRules rules)
         {
-            if (!SupportsCustomRace || !CanEditMatchOptions || rules == null) return;
-            rules = rules.Copy();
+            if (!SupportsCustom || !CanEditMatchOptions || rules == null || rules.GetType() != MatchCustom.GetType()) return;
+            rules = rules.CopyRules();
             rules.Clamp();
             if (rules.SameAs(MatchCustom)) return;
             StoreCustom(rules);
@@ -86,11 +86,33 @@ namespace Escape4Now.Multiplayer.RelayTesting
         }
 
         // Saves the choice on this computer and uses it for the room.
-        private void StoreCustom(RaceCustomRules rules)
+        private void StoreCustom(CustomMatchRules rules)
         {
-            JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(rules), RaceCustomRules.Local);
-            RaceCustomRules.SaveLocal();
-            RaceCustomRules.SetRoom(this, rules);
+            if (rules is SurvivalCustomRules survival)
+            {
+                JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(survival), SurvivalCustomRules.Local);
+                SurvivalCustomRules.SaveLocal();
+                SurvivalCustomRules.SetRoom(this, survival);
+            }
+            else if (rules is RaceCustomRules race)
+            {
+                JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(race), RaceCustomRules.Local);
+                RaceCustomRules.SaveLocal();
+                RaceCustomRules.SetRoom(this, race);
+            }
+        }
+
+        // Use this computer's own saved Custom rules for the room, or let go of them when leaving.
+        private void UseOwnCustom()
+        {
+            RaceCustomRules.SetRoom(this, RaceCustomRules.Local);
+            SurvivalCustomRules.SetRoom(this, SurvivalCustomRules.Local);
+        }
+
+        private void ClearCustom()
+        {
+            RaceCustomRules.ClearRoom(this);
+            SurvivalCustomRules.ClearRoom(this);
         }
 
         // The host turns one display option on or off for the whole room.
@@ -230,8 +252,9 @@ namespace Escape4Now.Multiplayer.RelayTesting
             public bool hasOptions;
             // display holds the four reveal choices. revision is which rules players pressed Ready for.
             public int difficulty, optionsRevision, display;
-            // The host's Custom Race. Only used when its enabled flag is on.
+            // The host's Custom Race and Custom Survival. Each is only used when its enabled flag is on.
             public RaceCustomRules custom;
+            public SurvivalCustomRules survivalCustom;
             public string name;
             public int skin, monsterSlot = -1;
             public int profileRevision;
@@ -249,7 +272,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             ModeOptions.SetRoomDifficulty(this, selectedDifficulty);
             selectedDisplay = ModeOptions.LocalDisplayMask;
             ModeOptions.SetRoomDisplay(this, selectedDisplay);
-            RaceCustomRules.SetRoom(this, RaceCustomRules.Local);
+            UseOwnCustom();
             relay.ModeId = gameObject.scene.name;
             relay.RequiresAccount = true;
             if (modeMatch != null) match.InitializeOnlineMode(modeMatch, local);
@@ -269,6 +292,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             public bool fillWithBots;
             public int difficulty, optionsRevision, display;
             public RaceCustomRules custom;
+            public SurvivalCustomRules survivalCustom;
             public int monsterSlot = -1, preferredSkin = Skin_Handler.NoSkin;
         }
         private static CarriedRoom carried;
@@ -283,7 +307,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             {
                 scene = gameObject.scene.name, fillWithBots = FillWithBots, monsterSlot = MonsterSlot, preferredSkin = preferredSkin,
                 difficulty = MatchDifficulty, optionsRevision = optionsRevision, display = selectedDisplay,
-                custom = MatchCustom.Copy(),
+                custom = RaceCustomRules.Current.Copy(), survivalCustom = SurvivalCustomRules.Current.Copy(),
                 names = Enumerable.Range(0, Skin_Handler.MaxPlayers).Select(SlotName).ToArray(),
                 skins = Enumerable.Range(0, Skin_Handler.MaxPlayers).Select(ProfileSkinIndex).ToArray()
             };
@@ -332,6 +356,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             ModeOptions.SetRoomDifficulty(this, selectedDifficulty);
             ModeOptions.SetRoomDisplay(this, selectedDisplay);
             RaceCustomRules.SetRoom(this, room.custom);
+            SurvivalCustomRules.SetRoom(this, room.survivalCustom);
             FillWithBots = room.fillWithBots && CanFillWithBots;
             if (!IsHost)
             {
@@ -586,6 +611,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 ModeOptions.SetRoomDifficulty(this, selectedDifficulty);
                 // Guests use the host's Custom Race without changing their own saved one.
                 if (message.custom != null) RaceCustomRules.SetRoom(this, message.custom);
+                if (message.survivalCustom != null) SurvivalCustomRules.SetRoom(this, message.survivalCustom);
             }
             ready.Clear();
             foreach (int slot in message.readySlots) if (slot >= 0 && slot < Capacity) ready.Add(slot);
@@ -617,7 +643,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
         {
             readySlots = ready.ToArray(), monsterSlot = MonsterSlot, fillWithBots = FillWithBots,
             hasOptions = true, difficulty = MatchDifficulty, optionsRevision = optionsRevision, display = selectedDisplay,
-            custom = MatchCustom.Copy(),
+            custom = RaceCustomRules.Current.Copy(), survivalCustom = SurvivalCustomRules.Current.Copy(),
             names = Enumerable.Range(0, Capacity).Select(SlotName).ToArray(),
             skins = Enumerable.Range(0, Capacity).Select(ProfileSkinIndex).ToArray(),
             profileRevisions = acceptedProfiles.Take(Capacity).ToArray(),
@@ -805,8 +831,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
             ownDisplay = -1;
             ModeOptions.SetRoomDifficulty(this, selectedDifficulty);
             ModeOptions.SetRoomDisplay(this, selectedDisplay);
-            // A guest's own saved Custom Race comes back too.
-            RaceCustomRules.SetRoom(this, RaceCustomRules.Local);
+            // A guest's own saved Custom rules come back too.
+            UseOwnCustom();
             Array.Clear(acceptedProfiles, 0, acceptedProfiles.Length);
             Array.Clear(profileConnections, 0, profileConnections.Length);
             Array.Clear(seatOwners, 0, seatOwners.Length);
@@ -827,7 +853,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
         public void Leave()
         {
             ModeOptions.ClearRoomDifficulty(this);
-            RaceCustomRules.ClearRoom(this);
+            ClearCustom();
             relay.Leave();
             match.Disconnect();
             if (local != null) local.ReturnToSetup();
@@ -838,7 +864,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
         public void MainMenu()
         {
             ModeOptions.ClearRoomDifficulty(this);
-            RaceCustomRules.ClearRoom(this);
+            ClearCustom();
             relay.Leave();
             match.Disconnect();
             Time.timeScale = 1;
@@ -850,7 +876,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
         {
             // An old scene cannot clear the settings owned by its replacement after a rematch.
             ModeOptions.ClearRoomDifficulty(this);
-            RaceCustomRules.ClearRoom(this);
+            ClearCustom();
             relay.PeerConnected -= AddPeer;
             relay.PeerDisconnected -= RemovePeer;
             if (listening && relay.Network != null && relay.Network.CustomMessagingManager != null)
