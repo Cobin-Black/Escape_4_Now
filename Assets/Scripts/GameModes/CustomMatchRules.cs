@@ -26,7 +26,10 @@ namespace Escape4Now.GameModes
         public abstract int[] EventChoices { get; }
         // The highest the event count can go with the current choices.
         public abstract int EventLimit { get; }
-        // Wording for the duplicates checkbox, since each mode repeats events differently.
+        // Whether players choose if events repeat. Only Race does: there it means the same event tile on the
+        // map more than once. The other modes' events happen during the match, so they always repeat as usual.
+        public virtual bool HasRepeatChoice => true;
+        // Wording for the duplicates checkbox, or for modes without the choice, how their events repeat.
         public abstract string DuplicatesLabel { get; }
         public abstract string EventLabel(int type);
         // One line on what the event does, shown when a player points at it on the Custom page.
@@ -54,7 +57,7 @@ namespace Escape4Now.GameModes
         {
             bool followed = EventTarget >= AllowedEventKinds;
             eventMask = on ? eventMask | (1 << type) : eventMask & ~(1 << type);
-            if (followed) eventCount = Mathf.Max(eventDuplicates ? eventCount : 0, AllowedEventKinds);
+            if (followed) eventCount = Mathf.Max(HasRepeatChoice && eventDuplicates ? eventCount : 0, AllowedEventKinds);
         }
 
         // The ALL and NONE buttons. ALL also raises the count so every event can appear at least once.

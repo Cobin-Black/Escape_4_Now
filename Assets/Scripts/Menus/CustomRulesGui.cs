@@ -19,8 +19,14 @@ namespace Escape4Now.Menus
             int step = Stepper(new Rect(events.xMax - 18f - 220f, events.y + 6f, 220f, 36f), rules.EventTarget.ToString(),
                 rules.EventTarget > 0, rules.EventTarget < rules.EventLimit, accent);
             if (step != 0) { rules.StepEvents(step); changed = true; }
-            bool dup = CheckRow(new Rect(events.x + 18f, events.y + 52f, events.width - 36f, 20f), rules.DuplicatesLabel, rules.eventDuplicates, accent);
-            if (dup != rules.eventDuplicates) { rules.eventDuplicates = dup; changed = true; }
+            Rect repeatRow = new Rect(events.x + 18f, events.y + 52f, events.width - 36f, 20f);
+            if (rules.HasRepeatChoice)
+            {
+                bool dup = CheckRow(repeatRow, rules.DuplicatesLabel, rules.eventDuplicates, accent);
+                if (dup != rules.eventDuplicates) { rules.eventDuplicates = dup; changed = true; }
+            }
+            // Modes without the choice say how their events repeat in the same spot.
+            else Label(repeatRow, rules.DuplicatesLabel, Text(MonoFont, 13, TextAnchor.MiddleLeft), Soft);
             // Race events appear on the map's tiles; the other modes' events happen during the match.
             bool race = rules is RaceCustomRules;
             Label(new Rect(events.x + 18f, events.y + 84f, 300f, 20f), race ? "WHICH EVENTS CAN APPEAR" : "WHICH EVENTS CAN HAPPEN", Text(MonoBoldFont, 12, TextAnchor.MiddleLeft), SoftBlue);

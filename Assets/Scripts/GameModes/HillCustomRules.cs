@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Escape4Now.GameModes
 {
     // A King of the Hill match the players set up themselves on the Options page: which gym events can happen,
-    // how many different ones, whether they can repeat, and how the match is won. Either the first player to
+    // how many different ones, and how the match is won. Either the first player to
     // the target score wins, or the timer runs and whoever has the most points when it hits zero wins.
     // Saved on this computer. Online, the room uses the host's rules, the same way difficulty works.
     [Serializable]
@@ -31,7 +31,9 @@ namespace Escape4Now.GameModes
         public override int[] EventChoices => Choices;
         // The count is how many different events the match picks, so it can't be more than are ticked.
         public override int EventLimit => AllowedEventKinds;
-        public override string DuplicatesLabel => "Allow repeats (an event can happen more than once)";
+        // Gym events happen all through the match, so there is no repeats choice.
+        public override bool HasRepeatChoice => false;
+        public override string DuplicatesLabel => "Events keep happening all match, each one again after a short break.";
         public override string EventLabel(int type) => Spaced(((ArenaEventKind)type).ToString());
         public override string EventInfo(int type)
         {

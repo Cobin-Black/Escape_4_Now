@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Escape4Now.GameModes
 {
     // A Survival match the players set up themselves on the Options page: the match time, which events can
-    // happen, how many different ones, whether they can repeat, and extra puzzles the team must solve.
+    // happen, how many different ones, and extra puzzles the team must solve.
     // Saved on this computer. Online, the room uses the host's rules, the same way difficulty works.
     [Serializable]
     public sealed class SurvivalCustomRules : CustomMatchRules
@@ -27,7 +27,9 @@ namespace Escape4Now.GameModes
         public override int[] EventChoices => Choices;
         // The count is how many different events the match picks, so it can't be more than are ticked.
         public override int EventLimit => AllowedEventKinds;
-        public override string DuplicatesLabel => "Allow repeats (an event can happen more than once)";
+        // Survival's events can happen more than once, as in a normal match, so there is no repeats choice.
+        public override bool HasRepeatChoice => false;
+        public override string DuplicatesLabel => "Events can happen more than once, as in a normal match.";
         public override string EventLabel(int type) => Spaced(((SurvivalEventType)type).ToString());
         public override string EventInfo(int type)
         {

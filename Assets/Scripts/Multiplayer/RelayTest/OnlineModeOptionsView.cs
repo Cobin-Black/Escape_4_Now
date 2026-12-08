@@ -212,8 +212,13 @@ namespace Escape4Now.Multiplayer.RelayTesting
             (eventDown, eventValue, eventUp) = Stepper(events, true, 200, 6, 32);
             eventDown.onClick.AddListener(() => EditCustom(r => r.StepEvents(-1)));
             eventUp.onClick.AddListener(() => EditCustom(r => r.StepEvents(1)));
-            eventDuplicates = CheckRow(events, start.DuplicatesLabel, 0, 1, 50);
-            eventDuplicates.button.onClick.AddListener(() => EditCustom(r => r.eventDuplicates = !r.eventDuplicates));
+            if (start.HasRepeatChoice)
+            {
+                eventDuplicates = CheckRow(events, start.DuplicatesLabel, 0, 1, 50);
+                eventDuplicates.button.onClick.AddListener(() => EditCustom(r => r.eventDuplicates = !r.eventDuplicates));
+            }
+            // Modes without the choice say how their events repeat in the same spot.
+            else Stretch(Label(events, "Repeat Note", start.DuplicatesLabel, 13, false, 18, 50, 100, 20), 18);
             Label(events, "Pick Heading", start is RaceCustomRules ? "WHICH EVENTS CAN APPEAR" : "WHICH EVENTS CAN HAPPEN", 12, true, 18, 80, 300, 20).color = ArcadeLobbyScreen.SoftBlue;
             eventsAll = SmallButton(events, "ALL", 160, 78);
             eventsAll.onClick.AddListener(() => EditCustom(r => r.SetAllEvents(true)));
@@ -496,7 +501,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             eventDown.interactable = edit && rules.EventTarget > 0;
             eventUp.interactable = edit && rules.EventTarget < rules.EventLimit;
             eventsAll.interactable = eventsNone.interactable = edit;
-            PaintRow(eventDuplicates, rules.eventDuplicates, edit);
+            if (eventDuplicates != null) PaintRow(eventDuplicates, rules.eventDuplicates, edit);
             foreach (var (type, row) in eventRows) PaintRow(row, rules.AllowsEvent(type), edit);
             if (pointedEvent >= 0)
             {

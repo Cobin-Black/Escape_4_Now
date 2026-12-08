@@ -76,7 +76,7 @@ namespace Escape4Now.Map
         }
 
         // Custom Survival: pick the asked-for number of different events from the ticked ones, at random and
-        // with equal odds. Each happens once, or up to its usual number of times when repeats are allowed.
+        // with equal odds. Each can happen up to its usual number of times, and at least once.
         // It uses the match seed like the normal plan, so every computer in an online room picks the same events.
         private int ChooseCustom(SurvivalMapLayout map, SurvivalObjectiveLayout objectives, SurvivalEventSettings settings,
             Escape4Now.GameModes.SurvivalCustomRules custom, System.Random random, List<Vector2Int> cells)
@@ -89,7 +89,7 @@ namespace Escape4Now.Map
             {
                 var chosen = pool[random.Next(pool.Count)];
                 pool.Remove(chosen);
-                int limit = custom.eventDuplicates ? Mathf.Max(1, random.Next(chosen.instancesPerMatch.x, chosen.instancesPerMatch.y + 1)) : 1;
+                int limit = Mathf.Max(1, random.Next(chosen.instancesPerMatch.x, chosen.instancesPerMatch.y + 1));
                 entries.Add(chosen.type, new Entry { rule = chosen, limit = limit });
             }
             int tileCapacity = 0;
