@@ -269,6 +269,12 @@ namespace Escape4Now.Map
             //Only use the reachability rule when the map starts out fully connected, otherwise no tile could pass it.
             checkMovingEventPaths = map.AllWalkableTilesConnected(HasMovingEvent);
             if (!checkMovingEventPaths) Debug.LogWarning("[Events] Some open tiles are already unreachable; moving events only avoid doorways and the exit.");
+            if (Escape4Now.GameModes.RaceCustomRules.InPlay)
+            {
+                PlaceCustomEvents(emptyTiles, Escape4Now.GameModes.RaceCustomRules.Current);
+                EventsPlaced = true;
+                yield break;
+            }
             var templates = new List<EventTileMarker>(availablePrefabs);
             HashSet<MapEventType> placedTypes = new HashSet<MapEventType>();
             foreach (EventTileMarker prefab in templates)
@@ -296,6 +302,48 @@ namespace Escape4Now.Map
                 emptyTiles.RemoveAt(index);
             }
             EventsPlaced = true;
+        }
+
+        // A Custom Race places exactly the events the players picked, ignoring the usual spawn chances.
+        // Without duplicates each picked event appears once; with them, every tile picks any allowed event.
+        // The same safety rules as normal apply, so a small map may fit fewer than asked for.
+        private void PlaceCustomEvents(List<Vector2Int> emptyTiles, Escape4Now.GameModes.RaceCustomRules rules)
+        {
+            var allowed = new List<EventTileMarker>();
+            foreach (EventTileMarker prefab in availablePrefabs)
+                if (prefab != null && prefab.gameObject.activeSelf && prefab.enabled
+                    && System.Enum.IsDefined(typeof(MapEventType), prefab.EventType) && rules.AllowsEvent(prefab.EventType))
+                    allowed.Add(prefab);
+            if (allowed.Count == 0) return;
+
+            // Shuffled, so "no duplicates" with fewer events than picks still gives a different set each match.
+            var unused = new List<EventTileMarker>(allowed);
+            int target = rules.eventDuplicates ? rules.eventCount : Mathf.Min(rules.eventCount, allowed.Count);
+            int placed = 0;
+            // A pick that finds no safe tile is dropped, so the loop always ends.
+            while (placed < target && emptyTiles.Count > 0 && (rules.eventDuplicates || unused.Count > 0))
+            {
+                List<EventTileMarker> pool = rules.eventDuplicates ? allowed : unused;
+                int pick = Random.Range(0, pool.Count);
+                EventTileMarker prefab = pool[pick];
+                if (!rules.eventDuplicates) unused.RemoveAt(pick);
+                int index = PickEventTile(emptyTiles, prefab.EventType);
+                if (index < 0)
+                {
+                    Debug.Log($"[Events] No safe tile for {prefab.EventType}; it is skipped this match.");
+                    // With duplicates on, a moving event with no safe tile would keep failing, so stop offering it.
+                    if (rules.eventDuplicates) { allowed.Remove(prefab); if (allowed.Count == 0) break; }
+                    continue;
+                }
+                Vector2Int cell = emptyTiles[index];
+                EventTileMarker marker = Instantiate(prefab, map.GridToWorld(cell), Quaternion.identity, transform);
+                marker.Configure(map.TileWidth, map.TileHeight);
+                RegisterMarker(marker, cell);
+                events.Add(cell, prefab.EventType);
+                emptyTiles.RemoveAt(index);
+                placed++;
+            }
+            if (placed < target) Debug.Log($"[Events] Custom Race asked for {target} events; the map had room for {placed}.");
         }
 
         //Controls how often each event type appears in a match.

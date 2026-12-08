@@ -23,8 +23,20 @@ namespace Escape4Now.Multiplayer.RelayTesting
         private GameObject modal;
         private Button options, close;
         private Text buttonLabel, note;
-        private readonly Button[] choices = new Button[3];
-        private readonly Image[] borders = new Image[3];
+        // Easy, Normal, Hard, and Custom in Online Race.
+        private readonly Button[] choices = new Button[4];
+        private readonly Image[] borders = new Image[4];
+        private int cardCount = 3;
+        private Text customCardValue, customCardText;
+        // The Custom Race page, shown in place of the Options panel.
+        private GameObject optionsPanel, customPanel;
+        private Text customNote, timerValue, eventValue, itemValue, eventNote;
+        private Button timerDown, timerUp, eventDown, eventUp, itemDown, itemUp, eventsAll, eventsNone, customDone;
+        private CheckRowView eventDuplicates, itemDuplicates;
+        private readonly List<CheckRowView> eventRows = new List<CheckRowView>();
+        private readonly List<CheckRowView> itemRows = new List<CheckRowView>();
+        // One on/off row on the Custom Race page.
+        private sealed class CheckRowView { public Button button; public Image box; public Text label; }
         private bool savedInteractable, savedRaycasts;
         // The room's display options. Like difficulty, the host picks them so everyone sees the same help.
         private readonly List<(string key, Button button, Image box, Text label)> displayRows = new List<(string, Button, Image, Text)>();
@@ -72,6 +84,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
             frame.gameObject.AddComponent<Image>().color = Color.white;
             var panel = Rect(frame, "Panel", Vector2.zero, Vector2.one, Vector2.one * 4, Vector2.one * -4);
             panel.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.PanelNavy;
+            optionsPanel = panel.gameObject;
+            cardCount = session.SupportsCustomRace ? 4 : 3;
             Label(panel, "Heading", optionsTitle, 30, true, 26, 18, 650, 44);
             Label(panel, "Difficulty Heading", "DIFFICULTY", 20, true, 26, 76, 500, 30);
             note = Label(panel, "Authority Note", "", 13, false, 26, 110, 1100, 36);
@@ -81,9 +95,10 @@ namespace Escape4Now.Multiplayer.RelayTesting
             layout.spacing = 18;
             layout.childControlWidth = layout.childControlHeight = true;
             layout.childForceExpandWidth = layout.childForceExpandHeight = true;
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < cardCount; i++)
             {
                 int level = i;
+                if (i == 3) { BuildCustomCard(cards); continue; }
                 var card = Rect(cards, difficultyNames[i], Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
                 card.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
                 borders[i] = card.gameObject.AddComponent<Image>();
@@ -128,8 +143,232 @@ namespace Escape4Now.Multiplayer.RelayTesting
             close.onClick.AddListener(Close);
             var caption = Label(back, "Label", "BACK", 18, true, 0, 0, 190, 48);
             caption.alignment = TextAnchor.MiddleCenter;
+            if (session.SupportsCustomRace) BuildCustomPage(frame);
             modal.SetActive(false);
         }
+
+        // The fourth card. The host's click turns Custom on and opens its page; a guest's click only shows the page.
+        private void BuildCustomCard(RectTransform cards)
+        {
+            var card = Rect(cards, "CUSTOM", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            card.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
+            borders[3] = card.gameObject.AddComponent<Image>();
+            var inside = Rect(card, "Fill", Vector2.zero, Vector2.one, Vector2.one * 3, Vector2.one * -3);
+            inside.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.DeepNavy;
+            Label(inside, "Name", "CUSTOM", 24, true, 16, 14, 280, 34);
+            customCardValue = Label(inside, "Rule Value", "", 13, true, 16, 60, 350, 36);
+            customCardText = Label(inside, "Description", "", 13, false, 16, 100, 350, 56);
+            choices[3] = card.gameObject.AddComponent<Button>();
+            choices[3].targetGraphic = inside.GetComponent<Image>();
+            choices[3].onClick.AddListener(() =>
+            {
+                if (session.CanEditMatchOptions && !session.MatchCustom.enabled) EditCustom(r => r.enabled = true);
+                ShowCustomPage(true);
+            });
+        }
+
+        // The Custom Race page: match timer, events and items. Only the host's controls can be used.
+        private void BuildCustomPage(RectTransform frame)
+        {
+            var panel = Rect(frame, "Custom Race Panel", Vector2.zero, Vector2.one, Vector2.one * 4, Vector2.one * -4);
+            panel.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.PanelNavy;
+            customPanel = panel.gameObject;
+            Label(panel, "Heading", "CUSTOM RACE", 30, true, 26, 18, 650, 44);
+            customNote = Label(panel, "Note", "", 13, false, 26, 68, 1100, 24);
+            customNote.color = ArcadeLobbyScreen.OffText;
+
+            var match = Box(panel, "Timer Box", new Vector2(0, 1), new Vector2(.24f, 1), new Vector2(26, -432), new Vector2(-8, -100));
+            Label(match, "Heading", "MATCH TIMER", 16, true, 18, 10, 260, 22).color = ArcadeLobbyScreen.PaleBlue;
+            (timerDown, timerValue, timerUp) = Stepper(match, false, 220, 42, 40);
+            timerDown.onClick.AddListener(() => EditCustom(r => r.timerSeconds -= RaceCustomRules.TimerStep));
+            timerUp.onClick.AddListener(() => EditCustom(r => r.timerSeconds += RaceCustomRules.TimerStep));
+            var timerNote = Label(match, "Note", "From 1:00 to 20:00, in 30 second steps.\n\nWins in a Custom Race still count, but their times are not saved as fastest escapes.", 12, false, 18, 96, 100, 200);
+            Stretch(timerNote, 18);
+
+            var events = Box(panel, "Events Box", new Vector2(.24f, 1), new Vector2(.72f, 1), new Vector2(8, -432), new Vector2(-8, -100));
+            Label(events, "Heading", "EVENTS", 16, true, 18, 10, 200, 22).color = ArcadeLobbyScreen.PaleBlue;
+            (eventDown, eventValue, eventUp) = Stepper(events, true, 200, 6, 32);
+            eventDown.onClick.AddListener(() => EditCustom(r => r.eventCount = r.EventTarget - 1));
+            eventUp.onClick.AddListener(() => EditCustom(r => r.eventCount = r.EventTarget + 1));
+            eventDuplicates = CheckRow(events, "Allow duplicates (the same event can appear more than once)", 0, 1, 50);
+            eventDuplicates.button.onClick.AddListener(() => EditCustom(r => r.eventDuplicates = !r.eventDuplicates));
+            Label(events, "Pick Heading", "WHICH EVENTS CAN APPEAR", 12, true, 18, 80, 300, 20).color = ArcadeLobbyScreen.SoftBlue;
+            eventsAll = SmallButton(events, "ALL", 160, 78);
+            eventsAll.onClick.AddListener(() => EditCustom(r => r.SetAllEvents(true)));
+            eventsNone = SmallButton(events, "NONE", 84, 78);
+            eventsNone.onClick.AddListener(() => EditCustom(r => r.SetAllEvents(false)));
+            for (int i = 0; i < RaceCustomRules.EventKinds; i++)
+            {
+                var type = (Escape4Now.Map.MapEventType)i;
+                var row = CheckRow(events, RaceCustomRules.EventName(type), (i % 3) / 3f, (i % 3 + 1) / 3f, 108 + (i / 3) * 24);
+                row.button.onClick.AddListener(() => EditCustom(r => r.SetEvent(type, !r.AllowsEvent(type))));
+                eventRows.Add(row);
+            }
+            eventNote = Label(events, "Note", "", 12, false, 18, 236, 100, 40);
+            Stretch(eventNote, 18);
+            eventNote.color = ArcadeLobbyScreen.OffText;
+
+            var items = Box(panel, "Items Box", new Vector2(.72f, 1), new Vector2(1, 1), new Vector2(8, -432), new Vector2(-26, -100));
+            Label(items, "Heading", "ITEMS", 16, true, 18, 10, 120, 22).color = ArcadeLobbyScreen.PaleBlue;
+            (itemDown, itemValue, itemUp) = Stepper(items, true, 160, 6, 32);
+            itemDown.onClick.AddListener(() => EditCustom(r => r.itemCount = r.ItemTarget - 1));
+            itemUp.onClick.AddListener(() => EditCustom(r => r.itemCount = r.ItemTarget + 1));
+            itemDuplicates = CheckRow(items, "Allow duplicates", 0, 1, 50);
+            itemDuplicates.button.onClick.AddListener(() => EditCustom(r => r.itemDuplicates = !r.itemDuplicates));
+            Label(items, "Pick Heading", "WHICH ITEMS CAN APPEAR", 12, true, 18, 80, 300, 20).color = ArcadeLobbyScreen.SoftBlue;
+            for (int i = 0; i < RaceCustomRules.ItemKinds; i++)
+            {
+                var kind = (RaceItemKind)i;
+                var row = CheckRow(items, RaceCustomRules.ItemName(kind), 0, 1, 108 + i * 24);
+                row.button.onClick.AddListener(() => EditCustom(r => r.SetItem(kind, !r.AllowsItem(kind))));
+                itemRows.Add(row);
+            }
+            var itemNote = Label(items, "Note", "The key is never duplicated and is not counted here. Special-room rewards are part of this number.", 12, false, 18, 196, 100, 80);
+            Stretch(itemNote, 18);
+            itemNote.color = ArcadeLobbyScreen.OffText;
+
+            var done = Rect(panel, "Done", new Vector2(0, 1), new Vector2(0, 1), new Vector2(26, -494), new Vector2(216, -448));
+            done.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.DeepNavy;
+            customDone = done.gameObject.AddComponent<Button>();
+            customDone.targetGraphic = done.GetComponent<Image>();
+            customDone.onClick.AddListener(() => ShowCustomPage(false));
+            Label(done, "Label", "DONE", 18, true, 0, 0, 190, 48).alignment = TextAnchor.MiddleCenter;
+            customPanel.SetActive(false);
+        }
+
+        // Changes a copy of the room's Custom Race and sends it through the room, which checks it is the host.
+        private void EditCustom(System.Action<RaceCustomRules> change)
+        {
+            var rules = session.MatchCustom.Copy();
+            change(rules);
+            session.SetMatchCustom(rules);
+        }
+
+        // Swap between the Options panel and the Custom Race page.
+        private void ShowCustomPage(bool show)
+        {
+            if (customPanel == null) return;
+            customPanel.SetActive(show);
+            optionsPanel.SetActive(!show);
+            EventSystem.current?.SetSelectedGameObject(show ? customDone.gameObject
+                : session.CanEditMatchOptions ? choices[SelectedCard].gameObject : close.gameObject);
+        }
+
+        // The card that shows as picked: Custom when it is on, otherwise the room's difficulty.
+        private int SelectedCard => cardCount > 3 && session.MatchCustom.enabled ? 3 : session.MatchDifficulty;
+
+        // A [-] value [+] control inside a box, against its left or right padding.
+        private static (Button down, Text value, Button up) Stepper(RectTransform parent, bool fromRight, float width, float y, float size)
+        {
+            Vector2 anchor = fromRight ? new Vector2(1, 1) : new Vector2(0, 1);
+            float left = fromRight ? -18 - width : 18;
+            var root = Rect(parent, "Stepper", anchor, anchor, new Vector2(left, -y - size), new Vector2(left + width, -y));
+            var down = SquareButton(root, "-", new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0), new Vector2(size, 0));
+            var up = SquareButton(root, "+", new Vector2(1, 0), new Vector2(1, 1), new Vector2(-size, 0), new Vector2(0, 0));
+            var middle = Rect(root, "Value Box", Vector2.zero, Vector2.one, new Vector2(size + 6, 0), new Vector2(-size - 6, 0));
+            middle.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.DeepNavy;
+            var value = Label(middle, "Value", "", Mathf.RoundToInt(size * .5f), true, 0, 0, 10, 10);
+            value.rectTransform.anchorMin = Vector2.zero; value.rectTransform.anchorMax = Vector2.one;
+            value.rectTransform.offsetMin = value.rectTransform.offsetMax = Vector2.zero;
+            value.alignment = TextAnchor.MiddleCenter;
+            return (down, value, up);
+        }
+
+        // A small square button with a single character, used for the steppers.
+        private static Button SquareButton(RectTransform parent, string text, Vector2 min, Vector2 max, Vector2 insetMin, Vector2 insetMax)
+        {
+            var rect = Rect(parent, text == "-" ? "Down" : "Up", min, max, insetMin, insetMax);
+            rect.gameObject.AddComponent<Image>().color = Color.white;
+            var fill = Rect(rect, "Fill", Vector2.zero, Vector2.one, Vector2.one * 2, Vector2.one * -2);
+            fill.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.PanelNavy;
+            var label = Label(fill, "Label", text, 20, true, 0, 0, 10, 10);
+            label.rectTransform.anchorMin = Vector2.zero; label.rectTransform.anchorMax = Vector2.one;
+            label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
+            label.alignment = TextAnchor.MiddleCenter;
+            var button = rect.gameObject.AddComponent<Button>();
+            button.targetGraphic = fill.GetComponent<Image>();
+            return button;
+        }
+
+        // A small labelled button placed from the box's right edge, used for ALL and NONE.
+        private static Button SmallButton(RectTransform parent, string text, float right, float y)
+        {
+            var rect = Rect(parent, text, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-right, -y - 24), new Vector2(-right + 70, -y));
+            rect.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.DeepNavy;
+            var label = Label(rect, "Label", text, 12, true, 0, 0, 70, 24);
+            label.alignment = TextAnchor.MiddleCenter;
+            var button = rect.gameObject.AddComponent<Button>();
+            button.targetGraphic = rect.GetComponent<Image>();
+            return button;
+        }
+
+        // An on/off row that spans part of a box's width, between two fractions of it.
+        private static CheckRowView CheckRow(RectTransform parent, string text, float from, float to, float y)
+        {
+            var row = Rect(parent, text, new Vector2(from, 1), new Vector2(to, 1), new Vector2(from == 0 ? 18 : 6, -y - 20), new Vector2(-6, -y));
+            var hit = row.gameObject.AddComponent<Image>();
+            hit.color = Color.clear;
+            var button = row.gameObject.AddComponent<Button>();
+            button.targetGraphic = hit;
+            var box = Rect(row, "Box", new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(0, -8), new Vector2(16, 8)).gameObject.AddComponent<Image>();
+            box.raycastTarget = false;
+            var outline = box.gameObject.AddComponent<Outline>();
+            outline.effectColor = ArcadeLobbyScreen.EdgeBlue;
+            outline.effectDistance = new Vector2(2, -2);
+            var label = Label(row, "Label", text, 13, false, 24, 0, 10, 20);
+            label.rectTransform.anchorMax = new Vector2(1, 1);
+            label.rectTransform.offsetMax = new Vector2(0, 0);
+            label.verticalOverflow = VerticalWrapMode.Overflow;
+            label.alignment = TextAnchor.MiddleLeft;
+            return new CheckRowView { button = button, box = box, label = label };
+        }
+
+        // Let a label use the box's full width, keeping the same padding on both sides.
+        private static void Stretch(Text label, float padding)
+        {
+            label.rectTransform.anchorMax = new Vector2(1, 1);
+            label.rectTransform.offsetMax = new Vector2(-padding, label.rectTransform.offsetMax.y);
+        }
+
+        // Keep the Custom Race page in step with the room's rules.
+        private void RefreshCustom()
+        {
+            RaceCustomRules rules = session.MatchCustom;
+            bool edit = session.CanEditMatchOptions;
+            customCardValue.text = "MATCH TIMER " + Clock(rules.timerSeconds);
+            customCardText.text = rules.EventTarget + (rules.EventTarget == 1 ? " event, " : " events, ")
+                + rules.ItemTarget + (rules.ItemTarget == 1 ? " item" : " items") + " and one key.";
+            if (!customPanel.activeSelf) return;
+            customNote.text = !session.OptionsAvailable ? "Waiting for the host's settings..."
+                : edit ? "Set up your own match. Changing it clears everyone's Ready choice."
+                : "The host sets up the Custom Race. It applies to everyone in the room.";
+            timerValue.text = Clock(rules.timerSeconds);
+            timerDown.interactable = edit && rules.timerSeconds > RaceCustomRules.MinTimerSeconds;
+            timerUp.interactable = edit && rules.timerSeconds < RaceCustomRules.MaxTimerSeconds;
+            eventValue.text = rules.EventTarget.ToString();
+            eventDown.interactable = edit && rules.EventTarget > 0;
+            eventUp.interactable = edit && rules.EventTarget < (rules.eventDuplicates ? RaceCustomRules.MaxEvents : rules.AllowedEventKinds);
+            itemValue.text = rules.ItemTarget.ToString();
+            itemDown.interactable = edit && rules.ItemTarget > 0;
+            itemUp.interactable = edit && rules.ItemTarget < (rules.itemDuplicates ? RaceCustomRules.MaxItems : rules.AllowedItemKinds);
+            eventsAll.interactable = eventsNone.interactable = edit;
+            PaintRow(eventDuplicates, rules.eventDuplicates, edit);
+            PaintRow(itemDuplicates, rules.itemDuplicates, edit);
+            for (int i = 0; i < eventRows.Count; i++) PaintRow(eventRows[i], rules.AllowsEvent((Escape4Now.Map.MapEventType)i), edit);
+            for (int i = 0; i < itemRows.Count; i++) PaintRow(itemRows[i], rules.AllowsItem((RaceItemKind)i), edit);
+            eventNote.text = rules.AllowedEventKinds == 0 ? "No events are picked, so the map has none."
+                : "Events need free, safe tiles, so a crowded map may fit fewer.";
+        }
+
+        // Fill a row's box when it is on. Guests see the same rows but cannot click them.
+        private static void PaintRow(CheckRowView row, bool on, bool edit)
+        {
+            row.button.interactable = edit;
+            row.box.color = on ? ArcadeMenuKit.Teal : ArcadeLobbyScreen.DeepNavy;
+            row.label.color = on ? Color.white : ArcadeLobbyScreen.OffText;
+        }
+
+        private static string Clock(int seconds) => seconds / 60 + ":" + (seconds % 60).ToString("00");
 
         // A dark box with a blue edge, like the RULES box on the local Options pages.
         private static RectTransform Box(RectTransform parent, string name, Vector2 min, Vector2 max, Vector2 insetMin, Vector2 insetMax)
@@ -172,7 +411,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
             controls.interactable = controls.blocksRaycasts = false;
             modal.SetActive(true);
             modal.transform.SetAsLastSibling();
-            EventSystem.current?.SetSelectedGameObject(session.CanEditMatchOptions ? choices[session.MatchDifficulty].gameObject : close.gameObject);
+            if (customPanel != null) { customPanel.SetActive(false); optionsPanel.SetActive(true); }
+            EventSystem.current?.SetSelectedGameObject(session.CanEditMatchOptions ? choices[SelectedCard].gameObject : close.gameObject);
         }
 
         // Hide the page and give the lobby controls back.
@@ -191,7 +431,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             if (session == null || options == null) return;
             options.gameObject.SetActive(!session.Playing);
             options.interactable = !session.Relay.Busy;
-            buttonLabel.text = "OPTIONS / " + difficultyNames[session.MatchDifficulty];
+            buttonLabel.text = "OPTIONS / " + (SelectedCard == 3 ? "CUSTOM" : difficultyNames[session.MatchDifficulty]);
             if (session.Playing) { Close(); return; }
             if (!IsOpen) return;
             note.text = !session.OptionsAvailable ? "Waiting for the host's settings..."
@@ -204,11 +444,13 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 row.box.color = on ? ArcadeMenuKit.Teal : ArcadeLobbyScreen.DeepNavy;
                 row.label.color = on ? Color.white : ArcadeLobbyScreen.OffText;
             }
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < cardCount; i++)
             {
-                choices[i].interactable = session.CanEditMatchOptions;
-                borders[i].color = i == session.MatchDifficulty ? ArcadeMenuKit.Teal : ArcadeLobbyScreen.EdgeBlue;
+                // Guests can still open the Custom card to read the host's setup.
+                choices[i].interactable = session.CanEditMatchOptions || i == 3;
+                borders[i].color = i == SelectedCard ? ArcadeMenuKit.Teal : ArcadeLobbyScreen.EdgeBlue;
             }
+            if (customPanel != null) RefreshCustom();
         }
 
         // Never leave the lobby locked if the page is turned off while open.

@@ -52,12 +52,45 @@ namespace Escape4Now.Multiplayer.RelayTesting
         public bool CanEditMatchOptions => !Playing && !relay.Busy && (!relay.Active || IsHost);
 
         // Only a room's host can change its rules. Everyone confirms Ready again after a change.
+        // Picking a difficulty also turns a Custom Race off, since the cards are one choice.
         public void SetMatchDifficulty(int level)
         {
-            if (!CanEditMatchOptions || level < 0 || level > 2 || MatchDifficulty == level) return;
+            // Other online modes have no Custom card, so their difficulty never touches the saved Custom Race.
+            bool customOn = SupportsCustomRace && MatchCustom.enabled;
+            if (!CanEditMatchOptions || level < 0 || level > 2 || (MatchDifficulty == level && !customOn)) return;
             selectedDifficulty = level;
             ModeOptions.SetRoomDifficulty(this, level);
+            if (customOn)
+            {
+                var rules = MatchCustom.Copy();
+                rules.enabled = false;
+                StoreCustom(rules);
+            }
             OptionsChanged();
+        }
+
+        // Online Race is the only online mode with a Custom option so far.
+        public bool SupportsCustomRace => modeMatch == null;
+        // The room's Custom Race: the host's, or this computer's own while not in a room.
+        public RaceCustomRules MatchCustom => RaceCustomRules.Current;
+
+        // The host changes the room's Custom Race. It is also saved as the host's own, so it is there next time.
+        public void SetMatchCustom(RaceCustomRules rules)
+        {
+            if (!SupportsCustomRace || !CanEditMatchOptions || rules == null) return;
+            rules = rules.Copy();
+            rules.Clamp();
+            if (rules.SameAs(MatchCustom)) return;
+            StoreCustom(rules);
+            OptionsChanged();
+        }
+
+        // Saves the choice on this computer and uses it for the room.
+        private void StoreCustom(RaceCustomRules rules)
+        {
+            JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(rules), RaceCustomRules.Local);
+            RaceCustomRules.SaveLocal();
+            RaceCustomRules.SetRoom(this, rules);
         }
 
         // The host turns one display option on or off for the whole room.
@@ -197,6 +230,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
             public bool hasOptions;
             // display holds the four reveal choices. revision is which rules players pressed Ready for.
             public int difficulty, optionsRevision, display;
+            // The host's Custom Race. Only used when its enabled flag is on.
+            public RaceCustomRules custom;
             public string name;
             public int skin, monsterSlot = -1;
             public int profileRevision;
@@ -214,6 +249,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             ModeOptions.SetRoomDifficulty(this, selectedDifficulty);
             selectedDisplay = ModeOptions.LocalDisplayMask;
             ModeOptions.SetRoomDisplay(this, selectedDisplay);
+            RaceCustomRules.SetRoom(this, RaceCustomRules.Local);
             relay.ModeId = gameObject.scene.name;
             relay.RequiresAccount = true;
             if (modeMatch != null) match.InitializeOnlineMode(modeMatch, local);
@@ -232,6 +268,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             public int[] skins;
             public bool fillWithBots;
             public int difficulty, optionsRevision, display;
+            public RaceCustomRules custom;
             public int monsterSlot = -1, preferredSkin = Skin_Handler.NoSkin;
         }
         private static CarriedRoom carried;
@@ -246,6 +283,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             {
                 scene = gameObject.scene.name, fillWithBots = FillWithBots, monsterSlot = MonsterSlot, preferredSkin = preferredSkin,
                 difficulty = MatchDifficulty, optionsRevision = optionsRevision, display = selectedDisplay,
+                custom = MatchCustom.Copy(),
                 names = Enumerable.Range(0, Skin_Handler.MaxPlayers).Select(SlotName).ToArray(),
                 skins = Enumerable.Range(0, Skin_Handler.MaxPlayers).Select(ProfileSkinIndex).ToArray()
             };
@@ -293,6 +331,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             optionsRevision = room.optionsRevision;
             ModeOptions.SetRoomDifficulty(this, selectedDifficulty);
             ModeOptions.SetRoomDisplay(this, selectedDisplay);
+            RaceCustomRules.SetRoom(this, room.custom);
             FillWithBots = room.fillWithBots && CanFillWithBots;
             if (!IsHost)
             {
@@ -545,6 +584,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 optionsRevision = message.optionsRevision;
                 optionsReceived = true;
                 ModeOptions.SetRoomDifficulty(this, selectedDifficulty);
+                // Guests use the host's Custom Race without changing their own saved one.
+                if (message.custom != null) RaceCustomRules.SetRoom(this, message.custom);
             }
             ready.Clear();
             foreach (int slot in message.readySlots) if (slot >= 0 && slot < Capacity) ready.Add(slot);
@@ -576,6 +617,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
         {
             readySlots = ready.ToArray(), monsterSlot = MonsterSlot, fillWithBots = FillWithBots,
             hasOptions = true, difficulty = MatchDifficulty, optionsRevision = optionsRevision, display = selectedDisplay,
+            custom = MatchCustom.Copy(),
             names = Enumerable.Range(0, Capacity).Select(SlotName).ToArray(),
             skins = Enumerable.Range(0, Capacity).Select(ProfileSkinIndex).ToArray(),
             profileRevisions = acceptedProfiles.Take(Capacity).ToArray(),
@@ -674,7 +716,9 @@ namespace Escape4Now.Multiplayer.RelayTesting
             var state = match.LatestState;
             if (state?.players == null || LocalSlot >= state.players.Length) return false;
             bool won = state.players[LocalSlot].won;
-            float seconds = won && local != null && local.Mode != null && local.Mode.Timer != null ? local.Mode.Timer.Elapsed : 0f;
+            // A Custom Race's win counts, but its time is not a record (see LocalMultiplayerSession.ReportMatchStats).
+            float seconds = won && !RaceCustomRules.InPlay && local != null && local.Mode != null && local.Mode.Timer != null
+                ? local.Mode.Timer.Elapsed : 0f;
             stat = new MatchStat(0, AccountStats.Race, won, state.players.Length, seconds, true);
             return true;
         }
@@ -761,6 +805,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
             ownDisplay = -1;
             ModeOptions.SetRoomDifficulty(this, selectedDifficulty);
             ModeOptions.SetRoomDisplay(this, selectedDisplay);
+            // A guest's own saved Custom Race comes back too.
+            RaceCustomRules.SetRoom(this, RaceCustomRules.Local);
             Array.Clear(acceptedProfiles, 0, acceptedProfiles.Length);
             Array.Clear(profileConnections, 0, profileConnections.Length);
             Array.Clear(seatOwners, 0, seatOwners.Length);
@@ -781,6 +827,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
         public void Leave()
         {
             ModeOptions.ClearRoomDifficulty(this);
+            RaceCustomRules.ClearRoom(this);
             relay.Leave();
             match.Disconnect();
             if (local != null) local.ReturnToSetup();
@@ -791,6 +838,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
         public void MainMenu()
         {
             ModeOptions.ClearRoomDifficulty(this);
+            RaceCustomRules.ClearRoom(this);
             relay.Leave();
             match.Disconnect();
             Time.timeScale = 1;
@@ -802,6 +850,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
         {
             // An old scene cannot clear the settings owned by its replacement after a rematch.
             ModeOptions.ClearRoomDifficulty(this);
+            RaceCustomRules.ClearRoom(this);
             relay.PeerConnected -= AddPeer;
             relay.PeerDisconnected -= RemovePeer;
             if (listening && relay.Network != null && relay.Network.CustomMessagingManager != null)
