@@ -185,17 +185,20 @@ namespace Escape4Now.Multiplayer.RelayTesting
             CustomMatchRules start = session.MatchCustom;
             bool survival = start is SurvivalCustomRules;
             bool hill = start is HillCustomRules;
+            bool potato = start is PotatoCustomRules;
+            bool arena = hill || potato;
             var panel = Rect(frame, "Custom Panel", Vector2.zero, Vector2.one, Vector2.one * 4, Vector2.one * -4);
             panel.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.PanelNavy;
             customPanel = panel.gameObject;
-            Label(panel, "Heading", survival ? "CUSTOM SURVIVAL" : hill ? "CUSTOM KING OF THE HILL" : "CUSTOM RACE", 30, true, 26, 18, 800, 44);
+            Label(panel, "Heading", survival ? "CUSTOM SURVIVAL" : hill ? "CUSTOM KING OF THE HILL" : potato ? "CUSTOM HOT POTATO" : "CUSTOM RACE", 30, true, 26, 18, 800, 44);
             customNote = Label(panel, "Note", "", 13, false, 26, 68, 1100, 24);
             customNote.color = ArcadeLobbyScreen.OffText;
 
-            // King of the Hill has no third box, so its first box is a little wider and the events fill the rest.
-            float firstEnd = hill ? .28f : .24f;
-            var match = Box(panel, hill ? "Win Box" : "Timer Box", new Vector2(0, 1), new Vector2(firstEnd, 1), new Vector2(26, -432), new Vector2(-8, -100));
+            // King of the Hill and Hot Potato have no third box, so their first box is a little wider and the events fill the rest.
+            float firstEnd = arena ? .28f : .24f;
+            var match = Box(panel, hill ? "Win Box" : potato ? "Potato Timer Box" : "Timer Box", new Vector2(0, 1), new Vector2(firstEnd, 1), new Vector2(26, -432), new Vector2(-8, -100));
             if (hill) BuildWinBox(match);
+            else if (potato) BuildRoundBox(match);
             else
             {
                 Label(match, "Heading", "MATCH TIMER", 16, true, 18, 10, 260, 22).color = ArcadeLobbyScreen.PaleBlue;
@@ -207,7 +210,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 Stretch(timerNote, 18);
             }
 
-            var events = Box(panel, "Events Box", new Vector2(firstEnd, 1), new Vector2(hill ? 1 : .72f, 1), new Vector2(8, -432), new Vector2(hill ? -26 : -8, -100));
+            var events = Box(panel, "Events Box", new Vector2(firstEnd, 1), new Vector2(arena ? 1 : .72f, 1), new Vector2(8, -432), new Vector2(arena ? -26 : -8, -100));
             Label(events, "Heading", "EVENTS", 16, true, 18, 10, 200, 22).color = ArcadeLobbyScreen.PaleBlue;
             (eventDown, eventValue, eventUp) = Stepper(events, true, 200, 6, 32);
             eventDown.onClick.AddListener(() => EditCustom(r => r.StepEvents(-1)));
@@ -239,7 +242,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             Stretch(eventNote, 18);
             eventNote.color = ArcadeLobbyScreen.OffText;
 
-            if (!hill)
+            if (!arena)
             {
                 var extra = Box(panel, survival ? "Tasks Box" : "Items Box", new Vector2(.72f, 1), new Vector2(1, 1), new Vector2(8, -432), new Vector2(-26, -100));
                 if (survival) BuildTasksBox(extra);
@@ -306,6 +309,20 @@ namespace Escape4Now.Multiplayer.RelayTesting
             Stretch(winNote, 18);
         }
 
+        // Hot Potato's first box: how many seconds the potato lasts each round before it explodes.
+        private void BuildRoundBox(RectTransform box)
+        {
+            Label(box, "Heading", "POTATO TIMER", 16, true, 18, 10, 260, 22).color = ArcadeLobbyScreen.PaleBlue;
+            (timerDown, timerValue, timerUp) = Stepper(box, false, 220, 42, 40);
+            timerDown.onClick.AddListener(() => EditPotato(r => r.roundSeconds -= PotatoCustomRules.RoundStep));
+            timerUp.onClick.AddListener(() => EditPotato(r => r.roundSeconds += PotatoCustomRules.RoundStep));
+            var potato = FindFirstObjectByType<HotPotatoController>(FindObjectsInactive.Include);
+            var roundNote = Label(box, "Note", "How long the potato lasts each round before it explodes. Whoever is holding it then is eliminated.\n\n"
+                + "From " + PotatoCustomRules.MinRoundSeconds + " to " + PotatoCustomRules.MaxRoundSeconds + " seconds, in steps of " + PotatoCustomRules.RoundStep + "."
+                + (potato != null ? " Normal is " + potato.RoundSecondsFor(1).ToString("0.#") + "." : ""), 12, false, 18, 96, 100, 220);
+            Stretch(roundNote, 18);
+        }
+
         // One of two side-by-side choices in a box, between two fractions of its width.
         private static ChoiceView ChoiceButton(RectTransform parent, string text, float from, float to, float y)
         {
@@ -341,6 +358,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
         private void EditRace(System.Action<RaceCustomRules> change) => EditCustom(r => { if (r is RaceCustomRules race) change(race); });
         private void EditSurvival(System.Action<SurvivalCustomRules> change) => EditCustom(r => { if (r is SurvivalCustomRules survival) change(survival); });
         private void EditHill(System.Action<HillCustomRules> change) => EditCustom(r => { if (r is HillCustomRules hill) change(hill); });
+        private void EditPotato(System.Action<PotatoCustomRules> change) => EditCustom(r => { if (r is PotatoCustomRules potato) change(potato); });
 
         // Swap between the Options panel and the Custom page.
         private void ShowCustomPage(bool show)
@@ -463,13 +481,15 @@ namespace Escape4Now.Multiplayer.RelayTesting
             var race = rules as RaceCustomRules;
             var survival = rules as SurvivalCustomRules;
             var hill = rules as HillCustomRules;
-            customCardValue.text = hill != null ? hill.WinSummary : "MATCH TIMER " + Clock(rules.timerSeconds);
+            var potato = rules as PotatoCustomRules;
+            customCardValue.text = hill != null ? hill.WinSummary : potato != null ? potato.RoundSummary : "MATCH TIMER " + Clock(rules.timerSeconds);
             string events = rules.EventTarget + (rules.EventTarget == 1 ? " event" : " events");
             customCardText.text = race != null
                 ? events + ", " + race.ItemTarget + (race.ItemTarget == 1 ? " item" : " items") + " and one key."
                 : survival != null
                 ? events + (survival.extraTasks > 0 ? " and " + survival.extraTasks + (survival.extraTasks == 1 ? " extra task." : " extra tasks.") : ", no extra tasks.")
-                : events + ". Choose your own events and how the match is won.";
+                : hill != null ? events + ". Choose your own events and how the match is won."
+                : events + ". Choose your own events and how long the potato lasts.";
             if (!customPanel.activeSelf) return;
             customNote.text = !session.OptionsAvailable ? "Waiting for the host's settings..."
                 : edit ? "Set up your own match. Changing it clears everyone's Ready choice."
@@ -480,6 +500,13 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 timerValue.text = hill.scoreToWin + " PTS";
                 timerDown.interactable = edit && hill.scoreToWin > HillCustomRules.MinScore;
                 timerUp.interactable = edit && hill.scoreToWin < HillCustomRules.MaxScore;
+            }
+            else if (potato != null)
+            {
+                // Hot Potato's stepper changes how long the potato lasts each round.
+                timerValue.text = potato.roundSeconds + "s";
+                timerDown.interactable = edit && potato.roundSeconds > PotatoCustomRules.MinRoundSeconds;
+                timerUp.interactable = edit && potato.roundSeconds < PotatoCustomRules.MaxRoundSeconds;
             }
             else
             {
@@ -645,6 +672,9 @@ namespace Escape4Now.Multiplayer.RelayTesting
         {
             if (FindFirstObjectByType<KingOfTheHillController>(FindObjectsInactive.Include) != null)
                 return level == 0 ? "A lower score target and quicker respawns." : level == 2 ? "A higher score target and slower respawns." : "The standard hill score and respawn rules.";
+            // Checked before Race's text below, since Hot Potato has a Custom card too now.
+            if (FindFirstObjectByType<HotPotatoController>(FindObjectsInactive.Include) != null)
+                return level == 0 ? "More time to pass the potato on." : level == 2 ? "The potato explodes fast. Every pass counts." : "The standard potato timer.";
             if (session.HasMonsterRole)
                 return level == 0 ? "Extra time to solve the puzzles and escape." : level == 2 ? "Less time. Rush the puzzles and run." : "The standard rules and time limit.";
             if (session.SupportsCustom)

@@ -135,8 +135,8 @@ namespace Escape4Now.Arena
         : new[] { "", "", "" };
 
     int level = ModeOptions.GetDifficulty();
-    // King of the Hill has a fourth card, Custom, which opens its own page. Hot Potato doesn't yet.
-    HillCustomRules custom = hill ? HillCustomRules.Local : null;
+    // A fourth card, Custom, opens this mode's own Custom page.
+    CustomMatchRules custom = LocalCustom;
     bool customOn = custom != null && custom.enabled;
     int cards = custom != null ? 4 : 3;
     float gap = 20f;
@@ -148,9 +148,10 @@ namespace Escape4Now.Arena
         if (Kit.Hover(card)) { drawn.x -= 2f; drawn.y -= 2f; }
         bool isCustom = i == 3;
         bool selected = isCustom ? customOn : !customOn && i == level;
-        string head = isCustom ? custom.WinSummary : heads[i];
+        string head = !isCustom ? heads[i] : custom is HillCustomRules hillRules ? hillRules.WinSummary : ((PotatoCustomRules)custom).RoundSummary;
         string blurb = isCustom
-            ? custom.EventTarget + (custom.EventTarget == 1 ? " event" : " events") + ". Pick it to choose your own events and how the match is won."
+            ? custom.EventTarget + (custom.EventTarget == 1 ? " event" : " events")
+                + (hill ? ". Pick it to choose your own events and how the match is won." : ". Pick it to choose your own events and how long the potato lasts.")
             : blurbs[i];
         Kit.Block(drawn, selected ? ArcadeLobbyScreen.DeepNavy : ArcadeLobbyScreen.CardNavy, selected ? Accent : ArcadeLobbyScreen.EdgeBlue, 4f, Color.clear, 0f);
         Kit.Label(new Rect(drawn.x + 18f, drawn.y + 14f, drawn.width - 36f, 30f), isCustom ? "CUSTOM" : names[i], Kit.Text(Kit.Bungee, 24, TextAnchor.MiddleLeft), selected ? Accent : Color.white);
@@ -161,13 +162,13 @@ namespace Escape4Now.Arena
         {
             // Picking Custom turns it on and opens its page, so players see what they are choosing.
             custom.enabled = true;
-            HillCustomRules.SaveLocal();
+            SaveLocalCustom();
             customOpen = true;
         }
         else
         {
             ModeOptions.SetDifficulty(i);
-            if (customOn) { custom.enabled = false; HillCustomRules.SaveLocal(); }
+            if (customOn) { custom.enabled = false; SaveLocalCustom(); }
         }
     }
 
@@ -179,7 +180,7 @@ namespace Escape4Now.Arena
         ? "Pass the potato before it explodes. Whoever is holding it when the timer ends is eliminated. Last player standing wins."
         : hill
         ? "Stay on the hill to score points. The hill moves every " + ((KingOfTheHillController)match).HillSeconds.ToString("0.#")
-            + (customOn && custom.winByTime
+            + (customOn && custom is HillCustomRules { winByTime: true }
                 ? " seconds. Whoever has the most points when the timer runs out wins. A tie goes to overtime, and eliminated players respawn after a short delay."
                 : " seconds. The first player to the target score wins, and eliminated players respawn after a short delay.")
         : "";
@@ -193,25 +194,55 @@ namespace Escape4Now.Arena
     if (Kit.Hit(back)) SetOpen(false);
 }
 
-        // The Custom King of the Hill page: how the match is won on the left, the events on the right.
+        // This mode's saved Custom rules: Custom King of the Hill or Custom Hot Potato. Null for any other mode.
+        private CustomMatchRules LocalCustom => match is KingOfTheHillController ? HillCustomRules.Local
+            : match is HotPotatoController ? PotatoCustomRules.Local : (CustomMatchRules)null;
+
+        private void SaveLocalCustom()
+        {
+            if (match is KingOfTheHillController) HillCustomRules.SaveLocal();
+            else if (match is HotPotatoController) PotatoCustomRules.SaveLocal();
+        }
+
+        // The Custom page: the mode's own box on the left (how to win, or the potato timer), the events on the right.
         // Every change is saved straight away, so the next match and the next time the game opens use it.
         private void DrawCustomPage(float w)
         {
-            var rules = HillCustomRules.Local;
-            bool changed = false;
+            CustomMatchRules rules = LocalCustom;
+            if (rules == null) { customOpen = false; return; }
+            bool potato = rules is PotatoCustomRules;
             Kit.Fill(new Rect(0f, 0f, w, 720f), Background);
             Rect panel = new Rect(56f, 90f, w - 112f, 540f);
             Kit.Block(panel, ArcadeLobbyScreen.PanelNavy, Color.white, 4f, ArcadeLobbyScreen.CardNavy, 8f);
-            Kit.Label(new Rect(panel.x + 28f, panel.y + 18f, 800f, 44f), "CUSTOM KING OF THE HILL", Kit.Text(Kit.Bungee, 34, TextAnchor.MiddleLeft), Color.white);
-            Kit.Label(new Rect(panel.x + 28f, panel.y + 64f, 1000f, 26f), "Set up your own match: how it is won and which gym events can happen.",
+            Kit.Label(new Rect(panel.x + 28f, panel.y + 18f, 800f, 44f), potato ? "CUSTOM HOT POTATO" : "CUSTOM KING OF THE HILL", Kit.Text(Kit.Bungee, 34, TextAnchor.MiddleLeft), Color.white);
+            Kit.Label(new Rect(panel.x + 28f, panel.y + 64f, 1000f, 26f),
+                potato ? "Set up your own match: how long the potato lasts and which auditorium events can happen."
+                    : "Set up your own match: how it is won and which gym events can happen.",
                 Kit.Text(Kit.MonoFont, 14, TextAnchor.MiddleLeft), ArcadeLobbyScreen.OffText);
 
             float top = panel.y + 104f;
             float height = panel.height - 104f - 100f;
-            Rect win = new Rect(panel.x + 28f, top, 320f, height);
-            Rect events = new Rect(win.xMax + 20f, top, panel.xMax - 28f - win.xMax - 20f, height);
+            Rect left = new Rect(panel.x + 28f, top, 320f, height);
+            Rect events = new Rect(left.xMax + 20f, top, panel.xMax - 28f - left.xMax - 20f, height);
 
-            // How to win: first to a score, or the most points when the timer runs out.
+            bool changed = rules is HillCustomRules hillRules ? DrawWinBox(left, hillRules) : DrawRoundBox(left, (PotatoCustomRules)rules);
+            changed |= CustomRulesGui.EventPicker(events, rules, Accent);
+            if (changed) { rules.Clamp(); SaveLocalCustom(); }
+
+            // DONE goes back to the Options page, where the Custom card shows the new choices.
+            Rect back = new Rect(panel.x + 28f, panel.yMax - 84f, 190f, 56f);
+            Rect backDrawn = back;
+            if (Kit.Hover(back)) { backDrawn.x -= 2f; backDrawn.y -= 2f; }
+            Kit.Block(backDrawn, ArcadeLobbyScreen.DeepNavy, Color.white, 3f, Kit.Ink, 4f);
+            Kit.Label(backDrawn, "DONE", Kit.Text(Kit.Bungee, 20, TextAnchor.MiddleCenter), Color.white);
+            if (Kit.Hit(back)) customOpen = false;
+        }
+
+        // King of the Hill's left box: first to a score, or the most points when the timer runs out.
+        // Returns true when anything changed.
+        private bool DrawWinBox(Rect win, HillCustomRules rules)
+        {
+            bool changed = false;
             Kit.Block(win, ArcadeLobbyScreen.BoxNavy, ArcadeLobbyScreen.EdgeBlue, 3f, Color.clear, 0f);
             Kit.Label(new Rect(win.x + 18f, win.y + 12f, 260f, 22f), "HOW TO WIN", Kit.Text(Kit.Bungee, 16, TextAnchor.MiddleLeft), ArcadeLobbyScreen.PaleBlue);
             int mode = CustomRulesGui.Choice(new Rect(win.x + 18f, win.y + 44f, win.width - 36f, 36f), new[] { "POINTS", "TIME" }, rules.winByTime ? 1 : 0, Accent);
@@ -236,17 +267,23 @@ namespace Escape4Now.Arena
             }
             Kit.Label(new Rect(win.x + 18f, win.y + 152f, win.width - 36f, win.height - 160f),
                 help + "\n\nPlayers respawn as quickly as on Normal.", Kit.Text(Kit.MonoFont, 12, TextAnchor.UpperLeft, true), Kit.Soft);
+            return changed;
+        }
 
-            changed |= CustomRulesGui.EventPicker(events, rules, Accent);
-            if (changed) { rules.Clamp(); HillCustomRules.SaveLocal(); }
-
-            // DONE goes back to the Options page, where the Custom card shows the new choices.
-            Rect back = new Rect(panel.x + 28f, panel.yMax - 84f, 190f, 56f);
-            Rect backDrawn = back;
-            if (Kit.Hover(back)) { backDrawn.x -= 2f; backDrawn.y -= 2f; }
-            Kit.Block(backDrawn, ArcadeLobbyScreen.DeepNavy, Color.white, 3f, Kit.Ink, 4f);
-            Kit.Label(backDrawn, "DONE", Kit.Text(Kit.Bungee, 20, TextAnchor.MiddleCenter), Color.white);
-            if (Kit.Hit(back)) customOpen = false;
+        // Hot Potato's left box: how many seconds the potato lasts each round. Returns true when it changed.
+        private bool DrawRoundBox(Rect box, PotatoCustomRules rules)
+        {
+            Kit.Block(box, ArcadeLobbyScreen.BoxNavy, ArcadeLobbyScreen.EdgeBlue, 3f, Color.clear, 0f);
+            Kit.Label(new Rect(box.x + 18f, box.y + 12f, 260f, 22f), "POTATO TIMER", Kit.Text(Kit.Bungee, 16, TextAnchor.MiddleLeft), ArcadeLobbyScreen.PaleBlue);
+            int step = CustomRulesGui.Stepper(new Rect(box.x + 18f, box.y + 44f, box.width - 36f, 44f), rules.roundSeconds + "s",
+                rules.roundSeconds > PotatoCustomRules.MinRoundSeconds, rules.roundSeconds < PotatoCustomRules.MaxRoundSeconds, Accent);
+            if (step != 0) rules.roundSeconds += step * PotatoCustomRules.RoundStep;
+            Kit.Label(new Rect(box.x + 18f, box.y + 100f, box.width - 36f, box.height - 108f),
+                "How long the potato lasts each round before it explodes. Whoever is holding it then is eliminated.\n\n"
+                + "From " + PotatoCustomRules.MinRoundSeconds + " to " + PotatoCustomRules.MaxRoundSeconds + " seconds, in steps of " + PotatoCustomRules.RoundStep + "."
+                + (match is HotPotatoController potato ? " Normal is " + potato.RoundSecondsFor(1).ToString("0.#") + "." : ""),
+                Kit.Text(Kit.MonoFont, 12, TextAnchor.UpperLeft, true), Kit.Soft);
+            return step != 0;
         }
 
         // The text at the top of a difficulty card, like "35s ROUNDS".

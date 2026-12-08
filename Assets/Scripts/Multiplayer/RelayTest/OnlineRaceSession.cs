@@ -69,8 +69,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
             OptionsChanged();
         }
 
-        // Online Race, Survival and King of the Hill have a Custom card. Hot Potato doesn't yet.
-        public bool SupportsCustom => modeMatch == null || HasMonsterRole || modeMatch is OnlineKingOfTheHillMatch;
+        // Every online mode has a Custom card: Race, Survival, King of the Hill and Hot Potato.
+        public bool SupportsCustom => modeMatch == null || HasMonsterRole || modeMatch is OnlineKingOfTheHillMatch || modeMatch is OnlineHotPotatoMatch;
         // The room's Custom rules for this mode: the host's, or this computer's own while not in a room.
         public CustomMatchRules MatchCustom
         {
@@ -78,6 +78,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             {
                 if (HasMonsterRole) return SurvivalCustomRules.Current;
                 if (modeMatch is OnlineKingOfTheHillMatch) return HillCustomRules.Current;
+                if (modeMatch is OnlineHotPotatoMatch) return PotatoCustomRules.Current;
                 return RaceCustomRules.Current;
             }
         }
@@ -102,6 +103,12 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 SurvivalCustomRules.SaveLocal();
                 SurvivalCustomRules.SetRoom(this, survival);
             }
+            else if (rules is PotatoCustomRules potato)
+            {
+                JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(potato), PotatoCustomRules.Local);
+                PotatoCustomRules.SaveLocal();
+                PotatoCustomRules.SetRoom(this, potato);
+            }
             else if (rules is HillCustomRules hill)
             {
                 JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(hill), HillCustomRules.Local);
@@ -122,6 +129,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             RaceCustomRules.SetRoom(this, RaceCustomRules.Local);
             SurvivalCustomRules.SetRoom(this, SurvivalCustomRules.Local);
             HillCustomRules.SetRoom(this, HillCustomRules.Local);
+            PotatoCustomRules.SetRoom(this, PotatoCustomRules.Local);
         }
 
         private void ClearCustom()
@@ -129,6 +137,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             RaceCustomRules.ClearRoom(this);
             SurvivalCustomRules.ClearRoom(this);
             HillCustomRules.ClearRoom(this);
+            PotatoCustomRules.ClearRoom(this);
         }
 
         // The host turns one display option on or off for the whole room.
@@ -268,10 +277,11 @@ namespace Escape4Now.Multiplayer.RelayTesting
             public bool hasOptions;
             // display holds the four reveal choices. revision is which rules players pressed Ready for.
             public int difficulty, optionsRevision, display;
-            // The host's Custom Race, Survival and King of the Hill. Each is only used when its enabled flag is on.
+            // The host's Custom Race, Survival, King of the Hill and Hot Potato. Each is only used when its enabled flag is on.
             public RaceCustomRules custom;
             public SurvivalCustomRules survivalCustom;
             public HillCustomRules hillCustom;
+            public PotatoCustomRules potatoCustom;
             public string name;
             public int skin, monsterSlot = -1;
             public int profileRevision;
@@ -311,6 +321,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             public RaceCustomRules custom;
             public SurvivalCustomRules survivalCustom;
             public HillCustomRules hillCustom;
+            public PotatoCustomRules potatoCustom;
             public int monsterSlot = -1, preferredSkin = Skin_Handler.NoSkin;
         }
         private static CarriedRoom carried;
@@ -326,7 +337,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 scene = gameObject.scene.name, fillWithBots = FillWithBots, monsterSlot = MonsterSlot, preferredSkin = preferredSkin,
                 difficulty = MatchDifficulty, optionsRevision = optionsRevision, display = selectedDisplay,
                 custom = RaceCustomRules.Current.Copy(), survivalCustom = SurvivalCustomRules.Current.Copy(),
-                hillCustom = HillCustomRules.Current.Copy(),
+                hillCustom = HillCustomRules.Current.Copy(), potatoCustom = PotatoCustomRules.Current.Copy(),
                 names = Enumerable.Range(0, Skin_Handler.MaxPlayers).Select(SlotName).ToArray(),
                 skins = Enumerable.Range(0, Skin_Handler.MaxPlayers).Select(ProfileSkinIndex).ToArray()
             };
@@ -377,6 +388,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             RaceCustomRules.SetRoom(this, room.custom);
             SurvivalCustomRules.SetRoom(this, room.survivalCustom);
             HillCustomRules.SetRoom(this, room.hillCustom);
+            PotatoCustomRules.SetRoom(this, room.potatoCustom);
             FillWithBots = room.fillWithBots && CanFillWithBots;
             if (!IsHost)
             {
@@ -633,6 +645,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 if (message.custom != null) RaceCustomRules.SetRoom(this, message.custom);
                 if (message.survivalCustom != null) SurvivalCustomRules.SetRoom(this, message.survivalCustom);
                 if (message.hillCustom != null) HillCustomRules.SetRoom(this, message.hillCustom);
+                if (message.potatoCustom != null) PotatoCustomRules.SetRoom(this, message.potatoCustom);
             }
             ready.Clear();
             foreach (int slot in message.readySlots) if (slot >= 0 && slot < Capacity) ready.Add(slot);
@@ -665,7 +678,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             readySlots = ready.ToArray(), monsterSlot = MonsterSlot, fillWithBots = FillWithBots,
             hasOptions = true, difficulty = MatchDifficulty, optionsRevision = optionsRevision, display = selectedDisplay,
             custom = RaceCustomRules.Current.Copy(), survivalCustom = SurvivalCustomRules.Current.Copy(),
-                hillCustom = HillCustomRules.Current.Copy(),
+                hillCustom = HillCustomRules.Current.Copy(), potatoCustom = PotatoCustomRules.Current.Copy(),
             names = Enumerable.Range(0, Capacity).Select(SlotName).ToArray(),
             skins = Enumerable.Range(0, Capacity).Select(ProfileSkinIndex).ToArray(),
             profileRevisions = acceptedProfiles.Take(Capacity).ToArray(),
