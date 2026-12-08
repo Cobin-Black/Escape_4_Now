@@ -48,6 +48,7 @@ namespace Escape4Now.Multiplayer
         {
             var state = new LanSnapshot { hasOptions = true, difficulty = Escape4Now.GameModes.ModeOptions.GetDifficulty(),
                 display = Escape4Now.GameModes.ModeOptions.CurrentDisplayMask,
+                custom = Escape4Now.GameModes.RaceCustomRules.Current.Copy(),
                 seed = map.LayoutSeed, exitX = map.ExitPosition.x,
                 exitY = map.ExitPosition.y, turn = turns.CurrentPlayerIndex, round = turns.TurnNumber,
                 turnOrder = turns.CopyTurnOrder(),
@@ -181,6 +182,7 @@ namespace Escape4Now.Multiplayer
                 Escape4Now.GameModes.ModeOptions.ApplyRoomDifficulty(state.difficulty);
                 // Use the host's reveal choices even if this is the guest's first match update.
                 Escape4Now.GameModes.ModeOptions.ApplyRoomDisplay(state.display);
+                if (state.custom != null) Escape4Now.GameModes.RaceCustomRules.ApplyRoom(state.custom);
             }
             if (!hasLayout)
             {

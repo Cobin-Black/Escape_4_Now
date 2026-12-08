@@ -24,6 +24,10 @@ namespace Escape4Now.Arena
         private readonly List<ArenaEventState> active = new List<ArenaEventState>();
         private readonly Dictionary<ArenaEventEntry, int> uses = new Dictionary<ArenaEventEntry, int>();
         private readonly Dictionary<ArenaEventEntry, float> cooldowns = new Dictionary<ArenaEventEntry, float>();
+        // A Custom match can be much longer than a normal one, so its events have no per-match cap and keep
+        // happening all match. The activation interval and each event's cooldown still space them out.
+        private bool unlimited;
+        private int Limit(ArenaEventEntry entry) => unlimited ? int.MaxValue : entry.maximumPerMatch;
         private ArenaEnvironmentalEvents effects;
         private System.Random random;
         private float nextEvent;
@@ -42,7 +46,7 @@ namespace Escape4Now.Arena
                 if (pool == null || !pool.enableEvents)
                     return false;
                 foreach (var entry in selected)
-                    if (entry.enabled && uses.TryGetValue(entry, out var count) && count < entry.maximumPerMatch)
+                    if (entry.enabled && uses.TryGetValue(entry, out var count) && count < Limit(entry))
                         return true;
                 return false;
             }
@@ -163,12 +167,18 @@ namespace Escape4Now.Arena
             effects = new ArenaEnvironmentalEvents(this, random);
             if (pool == null || !pool.enableEvents || pool.visuals == null)
                 return;
+            // A Custom match only offers the ticked events, picks the number the players asked for,
+            // and keeps them coming for the whole match.
+            var custom = owner.CustomRules;
+            unlimited = custom != null;
             var available = new List<ArenaEventEntry>();
             var kinds = new HashSet<ArenaEventKind>();
             foreach (var entry in pool.entries)
-                if (entry != null && entry.enabled && entry.Supports(owner.Map.Settings.room) && entry.weight > 0 && kinds.Add(entry.kind))
+                if (entry != null && entry.enabled && entry.Supports(owner.Map.Settings.room) && entry.weight > 0
+                    && (custom == null || custom.AllowsEvent((int)entry.kind)) && kinds.Add(entry.kind))
                     available.Add(entry);
-            int count = random.Next(Mathf.Max(0, pool.count.x), Mathf.Max(pool.count.x, pool.count.y) + 1);
+            int count = custom != null ? custom.EventTarget
+                : random.Next(Mathf.Max(0, pool.count.x), Mathf.Max(pool.count.x, pool.count.y) + 1);
             while (selected.Count < count && available.Count > 0)
             {
                 var entry = Pick(available);
@@ -298,7 +308,7 @@ namespace Escape4Now.Arena
             nextEvent -= seconds;
             if (nextEvent > 0 || active.Count >= pool.maximumSimultaneous)
                 return;
-            var ready = selected.FindAll(e => uses[e] < e.maximumPerMatch && cooldowns[e] <= 0 && !active.Exists(s => s.Rule.kind == e.kind));
+            var ready = selected.FindAll(e => uses[e] < Limit(e) && cooldowns[e] <= 0 && !active.Exists(s => s.Rule.kind == e.kind));
             bool started = false;
             while (ready.Count > 0 && !started)
             {
@@ -315,7 +325,7 @@ namespace Escape4Now.Arena
         {
             if (Match == null || !Match.Playing || Match.Paused || effects == null || entry == null || !entry.enabled || !entry.Supports(Match.Map.Settings.room) || pool == null || !pool.enableEvents || active.Count >= pool.maximumSimultaneous || active.Exists(e => e.Rule.kind == entry.kind))
                 return false;
-            if (!selected.Contains(entry) || uses[entry] >= entry.maximumPerMatch || cooldowns[entry] > 0)
+            if (!selected.Contains(entry) || uses[entry] >= Limit(entry) || cooldowns[entry] > 0)
                 return false;
             if (!effects.TryPrepare(entry, out var state))
                 return false;

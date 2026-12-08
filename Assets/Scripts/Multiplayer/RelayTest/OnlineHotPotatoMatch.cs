@@ -18,6 +18,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
             public Vector3 explosionPosition;
             public float seconds;
             public bool betweenRounds;
+            // The host's Custom Hot Potato, so guests show the same round length.
+            public Escape4Now.GameModes.PotatoCustomRules custom;
         }
 
         protected override void ListenToMode() => Potato.PotatoExploded += RecordExplosion;
@@ -31,7 +33,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
             seconds = Potato.RemainingSeconds,
             betweenRounds = Potato.BetweenRounds,
             explosion = explosion,
-            explosionPosition = explosionPosition
+            explosionPosition = explosionPosition,
+            custom = Escape4Now.GameModes.PotatoCustomRules.Current.Copy()
         };
 
         // Read the Hot Potato fields together with the shared arena state.
@@ -44,6 +47,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
         protected override void ApplyMode(Snapshot snapshot)
         {
             var state = (PotatoSnapshot)snapshot;
+            if (state.custom != null) Escape4Now.GameModes.PotatoCustomRules.ApplyRoom(state.custom);
             float transit = !state.paused && !state.betweenRounds ? EstimatedTransitSeconds : 0;
             Potato.ApplyOnlineRound(state.round, Mathf.Max(0, state.seconds - transit), state.holder, state.betweenRounds);
             // The same explosion can appear in multiple packets. Play it once per guest.

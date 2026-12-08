@@ -37,6 +37,8 @@ namespace Escape4Now.Menus
         private bool hidOldLobby;
 
         private bool optionsOpen;
+        // The Custom page (Custom Race or Custom Survival), opened from the Custom card on the Options page.
+        private bool customOpen;
 
         private Escape4Now.TurnSystem.GameTimer timer;
 
@@ -121,7 +123,8 @@ namespace Escape4Now.Menus
             if (k.escapeKey.wasPressedThisFrame)
             {
                 //Escape first stops a controller reassignment that is waiting for a button press.
-                if (optionsOpen && k.escapeKey.wasPressedThisFrame) { optionsOpen = false; return; }
+                if (customOpen) { customOpen = false; return; }
+                if (optionsOpen) { optionsOpen = false; return; }
                 if (ControllerHandling.ListeningSlot >= 0) ControllerHandling.CancelAssign();
                 else if (GUIUtility.keyboardControl != 0) GUIUtility.keyboardControl = 0;
                 else BackToMenu();
@@ -236,7 +239,9 @@ namespace Escape4Now.Menus
             bool linking = linkingSlot >= 0;
             GUI.enabled = !linking;
             DrawHeader(ox);
-            if (optionsOpen)
+            if (optionsOpen && customOpen)
+    DrawCustomPage(new Rect(ox + 56f, 118f, 1168f + ControllerGap + ControllerPanelWidth, 470f));
+    else if (optionsOpen)
     DrawOptions(new Rect(ox + 56f, 118f, 1168f + ControllerGap + ControllerPanelWidth, 470f));
     else
     {
@@ -257,31 +262,47 @@ private void DrawOptions(Rect r)
     Block(r, PanelNavy, Color.white, 3f, Ink, 6f);
     Label(new Rect(r.x + 28f, r.y + 18f, 600f, 44f), "OPTIONS", Text(Bungee, 34, TextAnchor.MiddleLeft), Color.white);
     Label(new Rect(r.x + 28f, r.y + 84f, 500f, 30f), "DIFFICULTY", Text(Bungee, 22, TextAnchor.MiddleLeft), Color.white);
-    Label(new Rect(r.x + 28f, r.y + 116f, 800f, 26f), "Pick how tough the match is. Normal keeps the standard rules.", Text(MonoFont, 14, TextAnchor.MiddleLeft), OffText);
+    Label(new Rect(r.x + 28f, r.y + 116f, 800f, 26f), OptionsText.DifficultyIntro, Text(MonoFont, 14, TextAnchor.MiddleLeft), OffText);
 
     if (timer == null) timer = FindFirstObjectByType<Escape4Now.TurnSystem.GameTimer>(FindObjectsInactive.Include);
     // Get each level's time from the timer so it matches the game. Set on the scene's Game Timer.
     string[] names = { "EASY", "NORMAL", "HARD" };
     string[] times = new string[3];
-    for (int n = 0; n < 3; n++) times[n] = Clock(timer != null ? timer.LimitForDifficulty(n) : 300f);
-    string[] blurbs = IsSurvival
-        ? new[] { "Extra time to solve the puzzles and reach an exit. A good pick for learning the map.", "The standard rules. Solve the puzzles, unlock the exits, and escape before time runs out.", "Much less time. Rush the puzzles and run for the exit before the clock hits zero." }
-        : new[] { "Extra time to find the hidden key and reach the exit. A good pick for learning the map.", "The standard rules. Find the key, battle for it, and carry it to the exit first.", "Much less time to search. Grab the key fast and get out before the clock hits zero." };
+    for (int n = 0; n < 3; n++) times[n] = OptionsText.TimerHeading(timer != null ? timer.LimitForDifficulty(n) : 300f);
+    // The card and rules wording is shared with the online Options page.
+    var textMode = IsSurvival ? OptionsText.Mode.Survival : OptionsText.Mode.Race;
 
     int current = ModeOptions.GetDifficulty();
+    // A fourth card, Custom, opens its own page for this mode.
+    CustomMatchRules custom = LocalCustom;
+    bool customOn = custom.enabled;
+    int cards = 4;
     float gap = 20f;
-    float cw = (r.width - 56f - gap * 2f) / 3f;
-    for (int i = 0; i < 3; i++)
+    float cw = (r.width - 56f - gap * (cards - 1)) / cards;
+    for (int i = 0; i < cards; i++)
     {
         Rect card = new Rect(r.x + 28f + i * (cw + gap), r.y + 160f, cw, 170f);
         Rect drawn = card;
         if (Hover(card)) { drawn.x -= 2f; drawn.y -= 2f; }
-        bool selected = i == current;
+        bool isCustom = i == 3;
+        bool selected = isCustom ? customOn : !customOn && i == current;
         Block(drawn, selected ? DeepNavy : CardNavy, selected ? accent : EdgeBlue, 4f, Color.clear, 0f);
-        Label(new Rect(drawn.x + 18f, drawn.y + 14f, drawn.width - 36f, 30f), names[i], Text(Bungee, 24, TextAnchor.MiddleLeft), selected ? accent : Color.white);
-        Label(new Rect(drawn.x + 18f, drawn.y + 50f, drawn.width - 36f, 20f), "MATCH TIMER " + times[i], Text(MonoBoldFont, 13, TextAnchor.MiddleLeft), selected ? accent : SoftBlue);
-        Label(new Rect(drawn.x + 18f, drawn.y + 80f, drawn.width - 36f, 80f), blurbs[i], Text(MonoFont, 13, TextAnchor.UpperLeft, true), Soft);
-        if (Hit(card)) ModeOptions.SetDifficulty(i);
+        Label(new Rect(drawn.x + 18f, drawn.y + 14f, drawn.width - 36f, 30f), isCustom ? "CUSTOM" : names[i], Text(Bungee, 24, TextAnchor.MiddleLeft), selected ? accent : Color.white);
+        Label(new Rect(drawn.x + 18f, drawn.y + 50f, drawn.width - 36f, 20f), isCustom ? OptionsText.CustomHeading(custom) : times[i], Text(MonoBoldFont, 13, TextAnchor.MiddleLeft), selected ? accent : SoftBlue);
+        Label(new Rect(drawn.x + 18f, drawn.y + 80f, drawn.width - 36f, 80f), isCustom ? OptionsText.CustomSummary(custom) : OptionsText.DifficultyBlurb(textMode, i), Text(MonoFont, 13, TextAnchor.UpperLeft, true), Soft);
+        if (!Hit(card)) continue;
+        if (isCustom)
+        {
+            // Picking Custom turns it on and opens its page, so players see what they are choosing.
+            custom.enabled = true;
+            SaveLocalCustom();
+            customOpen = true;
+        }
+        else
+        {
+            ModeOptions.SetDifficulty(i);
+            if (custom.enabled) { custom.enabled = false; SaveLocalCustom(); }
+        }
     }
 
     // Rules on the left, display options on the right. These used to be in the pause menu.
@@ -301,14 +322,95 @@ private void DrawOptions(Rect r)
     }
     Block(rules, BoxNavy, EdgeBlue, 3f, Color.clear, 0f);
     Label(new Rect(rules.x + 18f, rules.y + 10f, 300f, 24f), "RULES", Text(Bungee, 16, TextAnchor.MiddleLeft), PaleBlue);
-    string ruleText = IsSurvival
-        ? "Solve puzzles as a team to unlock the exits. Each survivor escapes on their own. If time runs out before you escape, you lose. Don't get caught."
-        : "One key is hidden in a locker. Find it, battle for it, and carry it through the EXIT first. Beat the clock.";
+    string ruleText = OptionsText.Rules(textMode);
     Label(new Rect(rules.x + 18f, rules.y + 38f, rules.width - 36f, 56f), ruleText, Text(MonoFont, 13, TextAnchor.UpperLeft, true), Soft);
 }
        
 
 
+
+// This mode's saved Custom rules: Custom Survival in Survival, Custom Race in Race.
+private CustomMatchRules LocalCustom => IsSurvival ? SurvivalCustomRules.Local : (CustomMatchRules)RaceCustomRules.Local;
+
+private void SaveLocalCustom()
+{
+    if (IsSurvival) SurvivalCustomRules.SaveLocal();
+    else RaceCustomRules.SaveLocal();
+}
+
+// The Custom page: the match timer and events, which every mode shares, then items for Race or tasks for Survival.
+// Every change is saved straight away, so the next match and the next time the game opens use it.
+private void DrawCustomPage(Rect r)
+{
+    CustomMatchRules rules = LocalCustom;
+    bool changed = false;
+    Block(r, PanelNavy, Color.white, 3f, Ink, 6f);
+    Label(new Rect(r.x + 28f, r.y + 18f, 600f, 44f), OptionsText.CustomTitle(rules), Text(Bungee, 34, TextAnchor.MiddleLeft), Color.white);
+    Label(new Rect(r.x + 28f, r.y + 64f, 1000f, 26f), OptionsText.CustomIntro(rules), Text(MonoFont, 14, TextAnchor.MiddleLeft), OffText);
+
+    float top = r.y + 104f;
+    float height = r.height - 104f - 24f;
+    Rect match = new Rect(r.x + 28f, top, 300f, height);
+    Rect extra = new Rect(r.xMax - 28f - 340f, top, 340f, height);
+    Rect events = new Rect(match.xMax + 20f, top, extra.x - 20f - match.xMax - 20f, height);
+
+    // Match timer.
+    Block(match, BoxNavy, EdgeBlue, 3f, Color.clear, 0f);
+    Label(new Rect(match.x + 18f, match.y + 12f, 260f, 22f), "MATCH TIMER", Text(Bungee, 16, TextAnchor.MiddleLeft), PaleBlue);
+    int step = Stepper(new Rect(match.x + 18f, match.y + 44f, match.width - 36f, 44f), Clock(rules.timerSeconds),
+        rules.timerSeconds > CustomMatchRules.MinTimerSeconds, rules.timerSeconds < rules.MaxTimerSeconds);
+    if (step != 0) { rules.timerSeconds += step * CustomMatchRules.TimerStep; changed = true; }
+    Label(new Rect(match.x + 18f, match.y + 100f, match.width - 36f, 120f),
+        OptionsText.TimerNote(rules, timer != null ? timer.LimitForDifficulty(1) : -1f), Text(MonoFont, 13, TextAnchor.UpperLeft, true), Soft);
+
+    changed |= DrawEventPicker(events, rules);
+    if (rules is RaceCustomRules race) changed |= DrawRaceItems(extra, race);
+    else if (rules is SurvivalCustomRules survival) changed |= DrawSurvivalTasks(extra, survival);
+
+    if (changed) SaveLocalCustom();
+}
+
+// The events box, shared with the arena Options page. Returns true when anything changed.
+private bool DrawEventPicker(Rect events, CustomMatchRules rules) => CustomRulesGui.EventPicker(events, rules, accent);
+
+// Race's items box. Returns true when anything changed.
+private bool DrawRaceItems(Rect items, RaceCustomRules rules)
+{
+    bool changed = false;
+    Block(items, BoxNavy, EdgeBlue, 3f, Color.clear, 0f);
+    Label(new Rect(items.x + 18f, items.y + 12f, 120f, 22f), "ITEMS", Text(Bungee, 16, TextAnchor.MiddleLeft), PaleBlue);
+    int step = Stepper(new Rect(items.xMax - 18f - 180f, items.y + 6f, 180f, 36f), rules.ItemTarget.ToString(),
+        rules.ItemTarget > 0, rules.ItemTarget < rules.ItemLimit);
+    if (step != 0) { rules.itemCount = rules.ItemTarget + step; changed = true; }
+    bool dup = CheckRow(new Rect(items.x + 18f, items.y + 52f, items.width - 36f, 20f), "Allow duplicates", rules.itemDuplicates);
+    if (dup != rules.itemDuplicates) { rules.itemDuplicates = dup; changed = true; }
+    Label(new Rect(items.x + 18f, items.y + 84f, 300f, 20f), "WHICH ITEMS CAN APPEAR", Text(MonoBoldFont, 12, TextAnchor.MiddleLeft), SoftBlue);
+    for (int i = 0; i < RaceCustomRules.ItemKinds; i++)
+    {
+        var kind = (RaceItemKind)i;
+        bool on = CheckRow(new Rect(items.x + 18f, items.y + 116f + i * 26f, items.width - 36f, 22f), RaceCustomRules.ItemName(kind), rules.AllowsItem(kind));
+        if (on != rules.AllowsItem(kind)) { rules.SetItem(kind, on); changed = true; }
+    }
+    Label(new Rect(items.x + 18f, items.y + 210f, items.width - 36f, 100f), OptionsText.ItemsNote, Text(MonoFont, 12, TextAnchor.UpperLeft, true), OffText);
+    return changed;
+}
+
+// Survival's tasks box: extra puzzles on top of the usual number. Returns true when anything changed.
+private bool DrawSurvivalTasks(Rect tasks, SurvivalCustomRules rules)
+{
+    bool changed = false;
+    Block(tasks, BoxNavy, EdgeBlue, 3f, Color.clear, 0f);
+    Label(new Rect(tasks.x + 18f, tasks.y + 12f, 160f, 22f), "EXTRA TASKS", Text(Bungee, 16, TextAnchor.MiddleLeft), PaleBlue);
+    int step = Stepper(new Rect(tasks.xMax - 18f - 140f, tasks.y + 6f, 140f, 36f), "+" + rules.extraTasks,
+        rules.extraTasks > 0, rules.extraTasks < SurvivalCustomRules.MaxExtraTasks);
+    if (step != 0) { rules.extraTasks += step; changed = true; }
+    Label(new Rect(tasks.x + 18f, tasks.y + 58f, tasks.width - 36f, 240f), OptionsText.TasksNote, Text(MonoFont, 12, TextAnchor.UpperLeft, true), Soft);
+    return changed;
+}
+
+// The Custom page controls live in CustomRulesGui so the arena Options page draws the same ones.
+private int Stepper(Rect r, string value, bool canDown, bool canUp) => CustomRulesGui.Stepper(r, value, canDown, canUp, accent);
+private bool CheckRow(Rect row, string label, bool on) => CustomRulesGui.CheckRow(row, label, on, accent);
 
 // One display option: a box that fills in when it's on, and its name. Saved on this computer and used
 // when the match starts.
@@ -935,8 +1037,13 @@ private int OptionChoice(Rect row, string label, string note, string[] names, in
             Rect optDrawn = opt;
             if (Hover(opt)) { optDrawn.x -= 3f; optDrawn.y -= 3f; }
             Block(optDrawn, PanelNavy, Color.white, 3f, Ink, 5f);
-            Label(optDrawn, optionsOpen ? "BACK" : "OPTIONS", Text(Bungee, 20, TextAnchor.MiddleCenter), Color.white);
-            if (Hit(opt)) optionsOpen = !optionsOpen;
+            Label(optDrawn, optionsOpen && customOpen ? "DONE" : optionsOpen ? "BACK" : "OPTIONS", Text(Bungee, 20, TextAnchor.MiddleCenter), Color.white);
+            // From the Custom page this goes back to Options, the same as Escape.
+            if (Hit(opt))
+            {
+                if (optionsOpen && customOpen) customOpen = false;
+                else { optionsOpen = !optionsOpen; customOpen = false; }
+            }
 
 
 

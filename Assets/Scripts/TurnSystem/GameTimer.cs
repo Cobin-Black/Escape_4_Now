@@ -25,6 +25,10 @@ namespace Escape4Now.TurnSystem
         // The Options page shows these same values, so what players pick is what they get.
         public float LimitForDifficulty(int level) => Escape4Now.GameModes.ModeOptions.PickForDifficulty(level,
             timeLimit * easyTimeMultiplier, timeLimit, timeLimit * hardTimeMultiplier);
+        // The time this match uses: a Custom Race or Custom Survival's own timer, otherwise the selected difficulty's.
+        public float CurrentLimit => Escape4Now.GameModes.RaceCustomRules.InPlay ? Escape4Now.GameModes.RaceCustomRules.Current.timerSeconds
+            : Escape4Now.GameModes.SurvivalCustomRules.InPlay ? Escape4Now.GameModes.SurvivalCustomRules.Current.timerSeconds
+            : LimitForDifficulty(Escape4Now.GameModes.ModeOptions.GetDifficulty());
         //How long the match has been running, not counting pauses.
         public float Elapsed => activeLimit - timeRemaining;
         
@@ -37,7 +41,7 @@ namespace Escape4Now.TurnSystem
         //Starts the timer at the selected time limit.
         private void Start()
         {
-             activeLimit = LimitForDifficulty(Escape4Now.GameModes.ModeOptions.GetDifficulty());
+            activeLimit = CurrentLimit;
             if (Escape4Now.Multiplayer.LanMultiplayerSession.IsClient) return;
             timeRemaining = activeLimit;
             timerRunning = true;
@@ -70,8 +74,8 @@ namespace Escape4Now.TurnSystem
         public void ApplyNetworkTime(float seconds)
         {
             if (!Escape4Now.Multiplayer.LanMultiplayerSession.IsClient) return;
-            // A guest's elapsed-time display must use the host's selected difficulty too.
-            activeLimit = LimitForDifficulty(Escape4Now.GameModes.ModeOptions.GetDifficulty());
+            // A guest's elapsed-time display must use the host's selected difficulty or Custom timer too.
+            activeLimit = CurrentLimit;
             timeRemaining = seconds;
             hasStarted = true;
             if (seconds <= 0f) Time.timeScale = 0f;

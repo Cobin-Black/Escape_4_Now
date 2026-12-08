@@ -49,6 +49,9 @@ namespace Escape4Now.Items
 
         //Lets other spawners wait until item locations are reserved.
         public bool HasSpawnedItems { get; private set; }
+        // Set while a Custom Race is placing its items: which items may appear and which are already used.
+        private RaceCustomRules customRules;
+        private readonly HashSet<int> usedKinds = new HashSet<int>();
         //Obstacles can be placed after special-room item locations are chosen.
         public bool HasReservedSpecialRoomItems { get; private set; }
 
@@ -145,11 +148,16 @@ namespace Escape4Now.Items
             yield return new WaitUntil(() => obstacles == null || !obstacles.isActiveAndEnabled || obstacles.HasSpawnedObstacles);
             if (map.SecondarySpaces.Count > 0 && (obstacles == null || !obstacles.isActiveAndEnabled))
                 throw new System.InvalidOperationException("Special rooms need the obstacle spawner to place their items.");
+            // A Custom Race hides exactly the number of items the players picked, special-room rewards included.
+            customRules = RaceCustomRules.InPlay ? RaceCustomRules.Current : null;
+            usedKinds.Clear();
+            int customPlaced = 0;
             if (obstacles != null && obstacles.isActiveAndEnabled)
             {
                 var containers = new List<ObstacleStorage>(map.GetComponentsInChildren<ObstacleStorage>());
                 foreach (SchoolSecondarySpace room in map.SecondarySpaces)
                 {
+                    if (customRules != null && customPlaced >= customRules.ItemTarget) break;
                     var roomChoices = containers.FindAll(storage => IsAvailableStorage(storage, room.Type));
                     if (roomChoices.Count == 0)
                         throw new System.InvalidOperationException("A special room needs an empty obstacle for its item.");
@@ -157,26 +165,58 @@ namespace Escape4Now.Items
                     ObstacleStorage roomStorage = roomChoices[Random.Range(0, roomChoices.Count)];
                     if (!roomStorage.TryStoreItem(roomItem))
                         throw new System.InvalidOperationException("A special-room item could not be stored.");
+                    MarkUsed(roomItem);
+                    customPlaced++;
                 }
 
                 //Gamemode items, such as the Race key, go in before ordinary items are assigned.
                 GameMode mode = GameMode.Current;
                 if (mode != null) mode.PlaceGuaranteedItems(this);
 
-                //Shuffle containers so items do not always go to the same obstacles.
-                int ordinaryItems = 0;
-                // This limit applies only to ordinary items; guaranteed mode items and special-room rewards were handled first.
-                while (containers.Count > 0 && ordinaryItems < maximumOrdinaryItems)
+                if (customRules != null) PlaceCustomItems(containers, customPlaced);
+                else
                 {
-                    int index = Random.Range(0, containers.Count);
-                    ObstacleStorage storage = containers[index];
-                    containers.RemoveAt(index);
-                    if (!IsAvailableStorage(storage, SchoolSpaceType.None)) continue;
-                    obstacles.FillStorage(storage);
-                    if (storage.HasItem) ordinaryItems++;
+                    //Shuffle containers so items do not always go to the same obstacles.
+                    int ordinaryItems = 0;
+                    // This limit applies only to ordinary items; guaranteed mode items and special-room rewards were handled first.
+                    while (containers.Count > 0 && ordinaryItems < maximumOrdinaryItems)
+                    {
+                        int index = Random.Range(0, containers.Count);
+                        ObstacleStorage storage = containers[index];
+                        containers.RemoveAt(index);
+                        if (!IsAvailableStorage(storage, SchoolSpaceType.None)) continue;
+                        obstacles.FillStorage(storage);
+                        if (storage.HasItem) ordinaryItems++;
+                    }
                 }
             }
             HasSpawnedItems = true;
+            customRules = null;
+        }
+
+        // Fills random lockers until the Custom Race's item count is reached. Unlike normal matches every
+        // chosen locker gets an item, so the count is exact unless the map runs out of free lockers.
+        private void PlaceCustomItems(List<ObstacleStorage> containers, int placed)
+        {
+            int target = customRules.ItemTarget;
+            while (containers.Count > 0 && placed < target)
+            {
+                int index = Random.Range(0, containers.Count);
+                ObstacleStorage storage = containers[index];
+                containers.RemoveAt(index);
+                if (!IsAvailableStorage(storage, SchoolSpaceType.None)) continue;
+                if (!TryPickItem(out Item item)) break;
+                if (!storage.TryStoreItem(item)) continue;
+                MarkUsed(item);
+                placed++;
+            }
+            if (placed < target) Debug.Log($"[Item System] Custom Race asked for {target} items; the map had room for {placed}.");
+        }
+
+        // Remembers a placed item so a Custom Race without duplicates does not pick it again.
+        private void MarkUsed(Item item)
+        {
+            if (customRules != null) usedKinds.Add(RaceCustomRules.KindOf(item));
         }
 
         //Stores an item in a random empty obstacle outside the special rooms. Used by gamemodes for their own items.
@@ -210,6 +250,14 @@ namespace Escape4Now.Items
             return TryPickItem(out prefab);
         }
 
+        // A Custom Race only uses the items the players turned on, and each one once unless duplicates are allowed.
+        private bool AllowedByCustomRules(Item prefab)
+        {
+            int kind = RaceCustomRules.KindOf(prefab);
+            return kind >= 0 && customRules.AllowsItem((RaceItemKind)kind)
+                && (customRules.itemDuplicates || !usedKinds.Contains(kind));
+        }
+
         //Weighted pick from the current gamemode's list, using each item's spawn chance.
         private bool TryPickItem(out Item prefab)
         {
@@ -221,6 +269,7 @@ namespace Escape4Now.Items
             {
                 if (option == null || option.Prefab == null || option.SpawnChance <= 0f || option.Prefab is KeyItem
                     || (option.Prefab is KeyStealerItem && mode != GameModeType.Race)) continue;
+                if (customRules != null && !AllowedByCustomRules(option.Prefab)) continue;
                 choices.Add(option);
                 total += option.SpawnChance;
             }

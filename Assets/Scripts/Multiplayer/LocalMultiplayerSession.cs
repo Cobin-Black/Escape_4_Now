@@ -75,8 +75,20 @@ namespace Escape4Now.Multiplayer
         public static bool MatchIsRunning => instance != null && instance.MatchStarted;
         public static bool MatchHasEnded => instance != null && instance.MatchStarted && instance.HasMatchFinished();
         public static bool GameplayPaused => instance != null && instance.pauseMenuOpen;
-        public static bool ShowItemObstacles => instance != null && instance.showItemObstacles;
-        public static bool ShowKeyLocation => instance != null && instance.showKeyLocation;
+        // Locker reveals go dark during Blackout like the rest of the map, for people and bots alike.
+        public static bool ShowItemObstacles => instance != null && instance.showItemObstacles && !instance.InBlackout;
+        public static bool ShowKeyLocation => instance != null && instance.showKeyLocation && !instance.InBlackout;
+        private MapEventController mapEvents;
+        // True while a Blackout event is running. Guests get the count from the host's match updates.
+        private bool InBlackout
+        {
+            get
+            {
+                if (gameMode is SurvivalModeController survival) return survival.Events != null && survival.Events.BlackoutTurns > 0;
+                if (mapEvents == null && map != null) mapEvents = map.GetComponent<MapEventController>();
+                return mapEvents != null && mapEvents.BlackoutTurns > 0;
+            }
+        }
 
         // The local device slot (0-3) allowed to drive the shared actions, or -1 for any device.
         // Online always uses this computer's first slot; local play follows the turn's lobby slot.
@@ -633,11 +645,15 @@ namespace Escape4Now.Multiplayer
                 int slot = monsterPlayerIndex >= 0 && i >= monsterPlayerIndex ? i + 1 : i;
                 bool won = survival != null ? survival.OutcomeOf(participants[i]) == SurvivorOutcome.Escaped : participants[i] == winner;
                 anyoneEscaped |= won;
-                float seconds = !won ? 0f : survival != null ? survival.EscapeTimeOf(participants[i]) : matchTimer.Elapsed;
+                // A Custom match can have any timer and no events, so its wins count but its times are not records.
+                bool custom = RaceCustomRules.InPlay || SurvivalCustomRules.InPlay;
+                float seconds = !won || custom ? 0f
+                    : survival != null ? survival.EscapeTimeOf(participants[i]) : matchTimer.Elapsed;
                 if (!IsBotPlayer(slot)) stats.Add(new MatchStat(slot, mode, won, players, seconds));
             }
             if (monsterPlayerIndex >= 0 && !IsBotPlayer(monsterPlayerIndex))
-                stats.Add(new MatchStat(monsterPlayerIndex, AccountStats.MonsterRole, !anyoneEscaped, players, anyoneEscaped ? 0f : matchTimer.Elapsed));
+                stats.Add(new MatchStat(monsterPlayerIndex, AccountStats.MonsterRole, !anyoneEscaped, players,
+                    anyoneEscaped || SurvivalCustomRules.InPlay ? 0f : matchTimer.Elapsed));
             AccountStats.Report(stats);
         }
 
