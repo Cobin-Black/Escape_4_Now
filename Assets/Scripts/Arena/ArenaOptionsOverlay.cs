@@ -18,6 +18,8 @@ namespace Escape4Now.Arena
         private ArenaMatch match;
         private CanvasGroup lobbyGroup;
         private bool open;
+        // The Custom page, opened from the Custom card on the Options page.
+        private bool customOpen;
         private bool savedInteractable;
         private bool savedBlocks;
         private readonly Vector3[] corners = new Vector3[4];
@@ -49,6 +51,7 @@ namespace Escape4Now.Arena
         private void SetOpen(bool value)
         {
             open = value;
+            customOpen = false;
             if (view == null) return;
             if (lobbyGroup == null && !view.TryGetComponent(out lobbyGroup))
                 lobbyGroup = view.gameObject.AddComponent<CanvasGroup>();
@@ -73,7 +76,8 @@ namespace Escape4Now.Arena
             float s = Screen.height / 720f;
             Matrix4x4 old = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1f));
-            if (open) DrawPage(Screen.width / s);
+            if (open && customOpen) DrawCustomPage(Screen.width / s);
+            else if (open) DrawPage(Screen.width / s);
             else DrawButton(s);
             GUI.matrix = old;
         }
@@ -131,19 +135,40 @@ namespace Escape4Now.Arena
         : new[] { "", "", "" };
 
     int level = ModeOptions.GetDifficulty();
+    // King of the Hill has a fourth card, Custom, which opens its own page. Hot Potato doesn't yet.
+    HillCustomRules custom = hill ? HillCustomRules.Local : null;
+    bool customOn = custom != null && custom.enabled;
+    int cards = custom != null ? 4 : 3;
     float gap = 20f;
-    float cw = (panel.width - 56f - gap * 2f) / 3f;
-    for (int i = 0; i < 3; i++)
+    float cw = (panel.width - 56f - gap * (cards - 1)) / cards;
+    for (int i = 0; i < cards; i++)
     {
         Rect card = new Rect(x + i * (cw + gap), panel.y + 150f, cw, 160f);
         Rect drawn = card;
         if (Kit.Hover(card)) { drawn.x -= 2f; drawn.y -= 2f; }
-        bool selected = i == level;
+        bool isCustom = i == 3;
+        bool selected = isCustom ? customOn : !customOn && i == level;
+        string head = isCustom ? custom.WinSummary : heads[i];
+        string blurb = isCustom
+            ? custom.EventTarget + (custom.EventTarget == 1 ? " event" : " events") + ". Pick it to choose your own events and how the match is won."
+            : blurbs[i];
         Kit.Block(drawn, selected ? ArcadeLobbyScreen.DeepNavy : ArcadeLobbyScreen.CardNavy, selected ? Accent : ArcadeLobbyScreen.EdgeBlue, 4f, Color.clear, 0f);
-        Kit.Label(new Rect(drawn.x + 18f, drawn.y + 14f, drawn.width - 36f, 30f), names[i], Kit.Text(Kit.Bungee, 24, TextAnchor.MiddleLeft), selected ? Accent : Color.white);
-        Kit.Label(new Rect(drawn.x + 18f, drawn.y + 50f, drawn.width - 36f, 20f), heads[i], Kit.Text(Kit.MonoBoldFont, 13, TextAnchor.MiddleLeft), selected ? Accent : ArcadeLobbyScreen.SoftBlue);
-        Kit.Label(new Rect(drawn.x + 18f, drawn.y + 80f, drawn.width - 36f, 70f), blurbs[i], Kit.Text(Kit.MonoFont, 13, TextAnchor.UpperLeft, true), Kit.Soft);
-        if (Kit.Hit(card)) ModeOptions.SetDifficulty(i);
+        Kit.Label(new Rect(drawn.x + 18f, drawn.y + 14f, drawn.width - 36f, 30f), isCustom ? "CUSTOM" : names[i], Kit.Text(Kit.Bungee, 24, TextAnchor.MiddleLeft), selected ? Accent : Color.white);
+        Kit.Label(new Rect(drawn.x + 18f, drawn.y + 50f, drawn.width - 36f, 20f), head, Kit.Text(Kit.MonoBoldFont, 13, TextAnchor.MiddleLeft), selected ? Accent : ArcadeLobbyScreen.SoftBlue);
+        Kit.Label(new Rect(drawn.x + 18f, drawn.y + 80f, drawn.width - 36f, 70f), blurb, Kit.Text(Kit.MonoFont, 13, TextAnchor.UpperLeft, true), Kit.Soft);
+        if (!Kit.Hit(card)) continue;
+        if (isCustom)
+        {
+            // Picking Custom turns it on and opens its page, so players see what they are choosing.
+            custom.enabled = true;
+            HillCustomRules.SaveLocal();
+            customOpen = true;
+        }
+        else
+        {
+            ModeOptions.SetDifficulty(i);
+            if (customOn) { custom.enabled = false; HillCustomRules.SaveLocal(); }
+        }
     }
 
     // King of the Hill and Hot Potato have no display options, so the rules use the full width.
@@ -154,7 +179,9 @@ namespace Escape4Now.Arena
         ? "Pass the potato before it explodes. Whoever is holding it when the timer ends is eliminated. Last player standing wins."
         : hill
         ? "Stay on the hill to score points. The hill moves every " + ((KingOfTheHillController)match).HillSeconds.ToString("0.#")
-            + " seconds. The first player to the target score wins, and eliminated players respawn after a short delay."
+            + (customOn && custom.winByTime
+                ? " seconds. Whoever has the most points when the timer runs out wins. A tie goes to overtime, and eliminated players respawn after a short delay."
+                : " seconds. The first player to the target score wins, and eliminated players respawn after a short delay.")
         : "";
     Kit.Label(new Rect(rules.x + 18f, rules.y + 32f, rules.width - 36f, 64f), ruleText, Kit.Text(Kit.MonoFont, 13, TextAnchor.UpperLeft, true), Kit.Soft);
 
@@ -165,6 +192,62 @@ namespace Escape4Now.Arena
     Kit.Label(backDrawn, "BACK", Kit.Text(Kit.Bungee, 20, TextAnchor.MiddleCenter), Color.white);
     if (Kit.Hit(back)) SetOpen(false);
 }
+
+        // The Custom King of the Hill page: how the match is won on the left, the events on the right.
+        // Every change is saved straight away, so the next match and the next time the game opens use it.
+        private void DrawCustomPage(float w)
+        {
+            var rules = HillCustomRules.Local;
+            bool changed = false;
+            Kit.Fill(new Rect(0f, 0f, w, 720f), Background);
+            Rect panel = new Rect(56f, 90f, w - 112f, 540f);
+            Kit.Block(panel, ArcadeLobbyScreen.PanelNavy, Color.white, 4f, ArcadeLobbyScreen.CardNavy, 8f);
+            Kit.Label(new Rect(panel.x + 28f, panel.y + 18f, 800f, 44f), "CUSTOM KING OF THE HILL", Kit.Text(Kit.Bungee, 34, TextAnchor.MiddleLeft), Color.white);
+            Kit.Label(new Rect(panel.x + 28f, panel.y + 64f, 1000f, 26f), "Set up your own match: how it is won and which gym events can happen.",
+                Kit.Text(Kit.MonoFont, 14, TextAnchor.MiddleLeft), ArcadeLobbyScreen.OffText);
+
+            float top = panel.y + 104f;
+            float height = panel.height - 104f - 100f;
+            Rect win = new Rect(panel.x + 28f, top, 320f, height);
+            Rect events = new Rect(win.xMax + 20f, top, panel.xMax - 28f - win.xMax - 20f, height);
+
+            // How to win: first to a score, or the most points when the timer runs out.
+            Kit.Block(win, ArcadeLobbyScreen.BoxNavy, ArcadeLobbyScreen.EdgeBlue, 3f, Color.clear, 0f);
+            Kit.Label(new Rect(win.x + 18f, win.y + 12f, 260f, 22f), "HOW TO WIN", Kit.Text(Kit.Bungee, 16, TextAnchor.MiddleLeft), ArcadeLobbyScreen.PaleBlue);
+            int mode = CustomRulesGui.Choice(new Rect(win.x + 18f, win.y + 44f, win.width - 36f, 36f), new[] { "POINTS", "TIME" }, rules.winByTime ? 1 : 0, Accent);
+            if ((mode == 1) != rules.winByTime) { rules.winByTime = mode == 1; changed = true; }
+            Rect stepRect = new Rect(win.x + 18f, win.y + 96f, win.width - 36f, 44f);
+            string help;
+            if (rules.winByTime)
+            {
+                int step = CustomRulesGui.Stepper(stepRect, HillCustomRules.Clock(rules.timerSeconds),
+                    rules.timerSeconds > CustomMatchRules.MinTimerSeconds, rules.timerSeconds < rules.MaxTimerSeconds, Accent);
+                if (step != 0) { rules.timerSeconds += step * CustomMatchRules.TimerStep; changed = true; }
+                help = "Whoever has the most points when the timer runs out wins. If the top players are tied, overtime goes on until one of them scores.\n\n"
+                    + "From " + HillCustomRules.Clock(CustomMatchRules.MinTimerSeconds) + " to " + HillCustomRules.Clock(rules.MaxTimerSeconds) + ", in " + CustomMatchRules.TimerStep + " second steps.";
+            }
+            else
+            {
+                int step = CustomRulesGui.Stepper(stepRect, rules.scoreToWin + " PTS",
+                    rules.scoreToWin > HillCustomRules.MinScore, rules.scoreToWin < HillCustomRules.MaxScore, Accent);
+                if (step != 0) { rules.scoreToWin += step * HillCustomRules.ScoreStep; changed = true; }
+                help = "The first player to this score wins.\n\nFrom " + HillCustomRules.MinScore + " to " + HillCustomRules.MaxScore + ", in steps of " + HillCustomRules.ScoreStep + "."
+                    + (match is KingOfTheHillController hill ? " Normal is " + hill.ScoreToWinFor(1) + "." : "");
+            }
+            Kit.Label(new Rect(win.x + 18f, win.y + 152f, win.width - 36f, win.height - 160f),
+                help + "\n\nPlayers respawn as quickly as on Normal.", Kit.Text(Kit.MonoFont, 12, TextAnchor.UpperLeft, true), Kit.Soft);
+
+            changed |= CustomRulesGui.EventPicker(events, rules, Accent);
+            if (changed) { rules.Clamp(); HillCustomRules.SaveLocal(); }
+
+            // DONE goes back to the Options page, where the Custom card shows the new choices.
+            Rect back = new Rect(panel.x + 28f, panel.yMax - 84f, 190f, 56f);
+            Rect backDrawn = back;
+            if (Kit.Hover(back)) { backDrawn.x -= 2f; backDrawn.y -= 2f; }
+            Kit.Block(backDrawn, ArcadeLobbyScreen.DeepNavy, Color.white, 3f, Kit.Ink, 4f);
+            Kit.Label(backDrawn, "DONE", Kit.Text(Kit.Bungee, 20, TextAnchor.MiddleCenter), Color.white);
+            if (Kit.Hit(back)) customOpen = false;
+        }
 
         // The text at the top of a difficulty card, like "35s ROUNDS".
         public string CardHeading(int level)

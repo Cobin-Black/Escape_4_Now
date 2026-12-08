@@ -44,8 +44,22 @@ namespace Escape4Now.Arena
         public float RespawnSecondsFor(int level) => ModeOptions.PickForDifficulty(level, easyRespawnSeconds, respawnDuration, hardRespawnSeconds);
         // How long the hill stays in one spot. The Options page shows this too.
         public float HillSeconds => hillDuration;
-        // Points to win for the current difficulty. Online this is the host's pick.
-        public int ScoreToWin => ScoreToWinFor(ModeOptions.GetDifficulty());
+        // Points to win: a Custom match's own target, otherwise the current difficulty's. Online this is the host's pick.
+        public int ScoreToWin => HillCustomRules.InPlay && !HillCustomRules.Current.winByTime
+            ? HillCustomRules.Current.scoreToWin : ScoreToWinFor(ModeOptions.GetDifficulty());
+        // Respawn wait for this match. A Custom match uses Normal's.
+        public float RespawnSeconds => RespawnSecondsFor(HillCustomRules.InPlay ? 1 : ModeOptions.GetDifficulty());
+        public override CustomMatchRules CustomRules => HillCustomRules.InPlay ? HillCustomRules.Current : null;
+
+        // A Custom match can be won on time: the clock runs down and the most points wins.
+        // If the top players are tied, play goes on until one of them scores again (overtime).
+        public bool WinsOnTime => HillCustomRules.InPlay && HillCustomRules.Current.winByTime;
+        public float TimeLeft => timeLeft;
+        public bool Overtime => WinsOnTime && timeLeft <= 0f;
+        private float timeLeft;
+
+        // Guests show the host's clock.
+        public void ApplyOnlineTime(float seconds) => timeLeft = Mathf.Max(0f, seconds);
 
         public override string Objective => objective;
 
@@ -89,6 +103,7 @@ namespace Escape4Now.Arena
                 scores[participant] = 0;
                 scoringTimers[participant] = 0f;
             }
+            timeLeft = WinsOnTime ? HillCustomRules.Current.timerSeconds : 0f;
 
             if (itemSpawner != null)
                 itemSpawner.SpawnItems(this);
@@ -109,7 +124,7 @@ namespace Escape4Now.Arena
         // Start the respawn countdown when a player is eliminated.
         protected override void ParticipantEliminated(ArenaParticipant player)
         {
-            respawnTimers[player] = RespawnSecondsFor(ModeOptions.GetDifficulty());
+            respawnTimers[player] = RespawnSeconds;
             scoringTimers[player] = 0f;
 
             var inventory = player.GetComponent<PlayerInventory>();
@@ -190,10 +205,32 @@ namespace Escape4Now.Arena
             return true;
         }
 
+        // Time is up: the single highest score wins. A tie keeps the match going until the tie breaks.
+        private bool TryEndOnTime()
+        {
+            ArenaParticipant leader = null;
+            int best = -1;
+            bool tied = false;
+            foreach (ArenaParticipant participant in Players)
+            {
+                int score = GetScore(participant);
+                if (score > best) { best = score; leader = participant; tied = false; }
+                else if (score == best) tied = true;
+            }
+            if (leader == null || tied) return false;
+            EndMatch(leader.name + " wins King of the Hill with " + best + (best == 1 ? " point!" : " points!"), leader);
+            return true;
+        }
+
         // Allow players to continue using their existing items.
         protected override void Tick(float dt)
         {
             UpdateRespawns(dt);
+            if (WinsOnTime)
+            {
+                timeLeft = Mathf.Max(0f, timeLeft - dt);
+                if (timeLeft <= 0f && TryEndOnTime()) return;
+            }
 
             // The Input System's Attack action uses the held item (ruler swing, spit ball, ...).
             foreach (ArenaParticipant participant in Players)
@@ -231,7 +268,8 @@ namespace Escape4Now.Arena
                     Debug.Log(participant.name + " Score: " + scores[participant]);
 
                     // Use the difficulty's target, the same number the HUD shows, not the Inspector value.
-                    if (scores[participant] >= ScoreToWin)
+                    // A match won on time has no target; the clock decides it instead.
+                    if (!WinsOnTime && scores[participant] >= ScoreToWin)
                     {
                         EndMatch(participant.name + " wins King of the Hill!", participant);
                         return;

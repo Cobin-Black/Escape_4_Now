@@ -36,7 +36,10 @@ namespace Escape4Now.Arena
             remaining.text = string.Format(remainingFormat, match.Remaining);
             if (match is KingOfTheHillController hill)
             {
-                objective.text = "POINTS TO WIN: " + hill.ScoreToWin;
+                // A Custom match won on time shows its clock instead of a target score.
+                objective.text = !hill.WinsOnTime ? "POINTS TO WIN: " + hill.ScoreToWin
+                    : hill.Overtime ? "OVERTIME: BREAK THE TIE TO WIN"
+                    : "MOST POINTS IN " + Escape4Now.GameModes.HillCustomRules.Clock(hill.TimeLeft);
             }
             else
             {

@@ -100,6 +100,8 @@ namespace Escape4Now.Arena
         }
 
         public virtual string MatchInfo => "";
+        // The Custom rules this match is using, or null when it uses Easy, Normal or Hard.
+        public virtual Escape4Now.GameModes.CustomMatchRules CustomRules => null;
         public abstract string Objective { get; }
 
         // Enable Pause if needed and listen for changes to assigned controllers.

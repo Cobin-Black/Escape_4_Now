@@ -21,6 +21,9 @@ namespace Escape4Now.Multiplayer.RelayTesting
             public Vector2 hillCenter;
             public FreeForAllItemSpawner.OnlinePickup[] pickups;
             public Projectile[] projectiles;
+            // The host's Custom King of the Hill and its clock, so guests show the same win rule and time.
+            public Escape4Now.GameModes.HillCustomRules custom;
+            public float timeLeft;
         }
 
         [Serializable]
@@ -38,6 +41,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
             {
                 hillActive = center.HasValue,
                 hillCenter = center.GetValueOrDefault(),
+                custom = Escape4Now.GameModes.HillCustomRules.Current.Copy(),
+                timeLeft = Hill.TimeLeft,
                 pickups = Hill.Items?.CaptureOnlinePickups(),
                 projectiles = FindObjectsByType<SpitballProjectile>(FindObjectsSortMode.None)
                     .Select(projectile => new Projectile
@@ -86,6 +91,9 @@ namespace Escape4Now.Multiplayer.RelayTesting
         protected override void ApplyMode(Snapshot snapshot)
         {
             var state = (HillSnapshot)snapshot;
+            if (state.custom != null) Escape4Now.GameModes.HillCustomRules.ApplyRoom(state.custom);
+            if (float.IsNaN(state.timeLeft) || float.IsInfinity(state.timeLeft)) state.timeLeft = 0f;
+            Hill.ApplyOnlineTime(state.timeLeft);
             Hill.ApplyOnlineHill(state.hillActive, state.hillCenter);
             Hill.Items?.ApplyOnlinePickups(state.pickups);
             ApplyProjectiles(state.projectiles);

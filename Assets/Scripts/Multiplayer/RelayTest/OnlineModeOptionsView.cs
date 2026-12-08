@@ -23,17 +23,22 @@ namespace Escape4Now.Multiplayer.RelayTesting
         private GameObject modal;
         private Button options, close;
         private Text buttonLabel, note;
-        // Easy, Normal, Hard, and Custom in Online Race and Online Survival.
+        // Easy, Normal, Hard, and Custom in Online Race, Survival and King of the Hill.
         private readonly Button[] choices = new Button[4];
         private readonly Image[] borders = new Image[4];
         private int cardCount = 3;
         private Text customCardValue, customCardText;
         // The Custom page, shown in place of the Options panel. Race fills the third box with items,
-        // Survival with extra tasks, so only one of those sets of controls exists.
+        // Survival with extra tasks, so only one of those sets of controls exists. King of the Hill has
+        // no third box; its first box picks how the match is won instead of only the timer.
         private GameObject optionsPanel, customPanel;
         private Text customNote, timerValue, eventValue, itemValue, taskValue, eventNote;
         private Button timerDown, timerUp, eventDown, eventUp, itemDown, itemUp, taskDown, taskUp, eventsAll, eventsNone, customDone;
         private CheckRowView eventDuplicates, itemDuplicates;
+        // King of the Hill's POINTS and TIME buttons, and the note under its stepper.
+        private ChoiceView winPoints, winTime;
+        private Text winNote;
+        private sealed class ChoiceView { public Button button; public Image fill; public Text label; }
         // The event the player is pointing at on the Custom page, or -1. Its description replaces the note.
         private int pointedEvent = -1;
         private readonly List<(int type, CheckRowView row)> eventRows = new List<(int, CheckRowView)>();
@@ -179,30 +184,37 @@ namespace Escape4Now.Multiplayer.RelayTesting
         {
             CustomMatchRules start = session.MatchCustom;
             bool survival = start is SurvivalCustomRules;
+            bool hill = start is HillCustomRules;
             var panel = Rect(frame, "Custom Panel", Vector2.zero, Vector2.one, Vector2.one * 4, Vector2.one * -4);
             panel.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.PanelNavy;
             customPanel = panel.gameObject;
-            Label(panel, "Heading", survival ? "CUSTOM SURVIVAL" : "CUSTOM RACE", 30, true, 26, 18, 650, 44);
+            Label(panel, "Heading", survival ? "CUSTOM SURVIVAL" : hill ? "CUSTOM KING OF THE HILL" : "CUSTOM RACE", 30, true, 26, 18, 800, 44);
             customNote = Label(panel, "Note", "", 13, false, 26, 68, 1100, 24);
             customNote.color = ArcadeLobbyScreen.OffText;
 
-            var match = Box(panel, "Timer Box", new Vector2(0, 1), new Vector2(.24f, 1), new Vector2(26, -432), new Vector2(-8, -100));
-            Label(match, "Heading", "MATCH TIMER", 16, true, 18, 10, 260, 22).color = ArcadeLobbyScreen.PaleBlue;
-            (timerDown, timerValue, timerUp) = Stepper(match, false, 220, 42, 40);
-            timerDown.onClick.AddListener(() => EditCustom(r => r.timerSeconds -= CustomMatchRules.TimerStep));
-            timerUp.onClick.AddListener(() => EditCustom(r => r.timerSeconds += CustomMatchRules.TimerStep));
-            var timerNote = Label(match, "Note", "From " + Clock(CustomMatchRules.MinTimerSeconds) + " to " + Clock(start.MaxTimerSeconds)
-                + ", in " + CustomMatchRules.TimerStep + " second steps.\n\nWins in a Custom match still count, but their times are not saved as fastest times.", 12, false, 18, 96, 100, 200);
-            Stretch(timerNote, 18);
+            // King of the Hill has no third box, so its first box is a little wider and the events fill the rest.
+            float firstEnd = hill ? .28f : .24f;
+            var match = Box(panel, hill ? "Win Box" : "Timer Box", new Vector2(0, 1), new Vector2(firstEnd, 1), new Vector2(26, -432), new Vector2(-8, -100));
+            if (hill) BuildWinBox(match);
+            else
+            {
+                Label(match, "Heading", "MATCH TIMER", 16, true, 18, 10, 260, 22).color = ArcadeLobbyScreen.PaleBlue;
+                (timerDown, timerValue, timerUp) = Stepper(match, false, 220, 42, 40);
+                timerDown.onClick.AddListener(() => EditCustom(r => r.timerSeconds -= CustomMatchRules.TimerStep));
+                timerUp.onClick.AddListener(() => EditCustom(r => r.timerSeconds += CustomMatchRules.TimerStep));
+                var timerNote = Label(match, "Note", "From " + Clock(CustomMatchRules.MinTimerSeconds) + " to " + Clock(start.MaxTimerSeconds)
+                    + ", in " + CustomMatchRules.TimerStep + " second steps.\n\nWins in a Custom match still count, but their times are not saved as fastest times.", 12, false, 18, 96, 100, 200);
+                Stretch(timerNote, 18);
+            }
 
-            var events = Box(panel, "Events Box", new Vector2(.24f, 1), new Vector2(.72f, 1), new Vector2(8, -432), new Vector2(-8, -100));
+            var events = Box(panel, "Events Box", new Vector2(firstEnd, 1), new Vector2(hill ? 1 : .72f, 1), new Vector2(8, -432), new Vector2(hill ? -26 : -8, -100));
             Label(events, "Heading", "EVENTS", 16, true, 18, 10, 200, 22).color = ArcadeLobbyScreen.PaleBlue;
             (eventDown, eventValue, eventUp) = Stepper(events, true, 200, 6, 32);
             eventDown.onClick.AddListener(() => EditCustom(r => r.StepEvents(-1)));
             eventUp.onClick.AddListener(() => EditCustom(r => r.StepEvents(1)));
             eventDuplicates = CheckRow(events, start.DuplicatesLabel, 0, 1, 50);
             eventDuplicates.button.onClick.AddListener(() => EditCustom(r => r.eventDuplicates = !r.eventDuplicates));
-            Label(events, "Pick Heading", survival ? "WHICH EVENTS CAN HAPPEN" : "WHICH EVENTS CAN APPEAR", 12, true, 18, 80, 300, 20).color = ArcadeLobbyScreen.SoftBlue;
+            Label(events, "Pick Heading", start is RaceCustomRules ? "WHICH EVENTS CAN APPEAR" : "WHICH EVENTS CAN HAPPEN", 12, true, 18, 80, 300, 20).color = ArcadeLobbyScreen.SoftBlue;
             eventsAll = SmallButton(events, "ALL", 160, 78);
             eventsAll.onClick.AddListener(() => EditCustom(r => r.SetAllEvents(true)));
             eventsNone = SmallButton(events, "NONE", 84, 78);
@@ -222,9 +234,12 @@ namespace Escape4Now.Multiplayer.RelayTesting
             Stretch(eventNote, 18);
             eventNote.color = ArcadeLobbyScreen.OffText;
 
-            var extra = Box(panel, survival ? "Tasks Box" : "Items Box", new Vector2(.72f, 1), new Vector2(1, 1), new Vector2(8, -432), new Vector2(-26, -100));
-            if (survival) BuildTasksBox(extra);
-            else BuildItemsBox(extra);
+            if (!hill)
+            {
+                var extra = Box(panel, survival ? "Tasks Box" : "Items Box", new Vector2(.72f, 1), new Vector2(1, 1), new Vector2(8, -432), new Vector2(-26, -100));
+                if (survival) BuildTasksBox(extra);
+                else BuildItemsBox(extra);
+            }
 
             var done = Rect(panel, "Done", new Vector2(0, 1), new Vector2(0, 1), new Vector2(26, -494), new Vector2(216, -448));
             done.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.DeepNavy;
@@ -270,6 +285,46 @@ namespace Escape4Now.Multiplayer.RelayTesting
             Stretch(taskNote, 18);
         }
 
+        // King of the Hill's first box: win at a target score, or by having the most points when the timer runs out.
+        // One stepper changes the score or the timer, whichever way of winning is picked.
+        private void BuildWinBox(RectTransform win)
+        {
+            Label(win, "Heading", "HOW TO WIN", 16, true, 18, 10, 260, 22).color = ArcadeLobbyScreen.PaleBlue;
+            winPoints = ChoiceButton(win, "POINTS", 0, .5f, 40);
+            winPoints.button.onClick.AddListener(() => EditHill(r => r.winByTime = false));
+            winTime = ChoiceButton(win, "TIME", .5f, 1, 40);
+            winTime.button.onClick.AddListener(() => EditHill(r => r.winByTime = true));
+            (timerDown, timerValue, timerUp) = Stepper(win, false, 240, 86, 40);
+            timerDown.onClick.AddListener(() => EditHill(r => { if (r.winByTime) r.timerSeconds -= CustomMatchRules.TimerStep; else r.scoreToWin -= HillCustomRules.ScoreStep; }));
+            timerUp.onClick.AddListener(() => EditHill(r => { if (r.winByTime) r.timerSeconds += CustomMatchRules.TimerStep; else r.scoreToWin += HillCustomRules.ScoreStep; }));
+            winNote = Label(win, "Note", "", 12, false, 18, 138, 100, 190);
+            Stretch(winNote, 18);
+        }
+
+        // One of two side-by-side choices in a box, between two fractions of its width.
+        private static ChoiceView ChoiceButton(RectTransform parent, string text, float from, float to, float y)
+        {
+            var rect = Rect(parent, text, new Vector2(from, 1), new Vector2(to, 1), new Vector2(from == 0 ? 18 : 4, -y - 34), new Vector2(to == 1 ? -18 : -4, -y));
+            rect.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.EdgeBlue;
+            var fill = Rect(rect, "Fill", Vector2.zero, Vector2.one, Vector2.one * 2, Vector2.one * -2);
+            var image = fill.gameObject.AddComponent<Image>();
+            var label = Label(fill, "Label", text, 15, true, 0, 0, 10, 10);
+            label.rectTransform.anchorMin = Vector2.zero; label.rectTransform.anchorMax = Vector2.one;
+            label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
+            label.alignment = TextAnchor.MiddleCenter;
+            var button = rect.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            return new ChoiceView { button = button, fill = image, label = label };
+        }
+
+        // The picked choice is filled in. Guests see which one the host picked but cannot click.
+        private static void PaintChoice(ChoiceView choice, bool on, bool edit)
+        {
+            choice.button.interactable = edit;
+            choice.fill.color = on ? ArcadeMenuKit.Teal : ArcadeLobbyScreen.DeepNavy;
+            choice.label.color = on ? ArcadeMenuKit.Ink : Color.white;
+        }
+
         // Changes a copy of the room's Custom rules and sends it through the room, which checks it is the host.
         private void EditCustom(System.Action<CustomMatchRules> change)
         {
@@ -280,6 +335,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
 
         private void EditRace(System.Action<RaceCustomRules> change) => EditCustom(r => { if (r is RaceCustomRules race) change(race); });
         private void EditSurvival(System.Action<SurvivalCustomRules> change) => EditCustom(r => { if (r is SurvivalCustomRules survival) change(survival); });
+        private void EditHill(System.Action<HillCustomRules> change) => EditCustom(r => { if (r is HillCustomRules hill) change(hill); });
 
         // Swap between the Options panel and the Custom page.
         private void ShowCustomPage(bool show)
@@ -401,18 +457,41 @@ namespace Escape4Now.Multiplayer.RelayTesting
             bool edit = session.CanEditMatchOptions;
             var race = rules as RaceCustomRules;
             var survival = rules as SurvivalCustomRules;
-            customCardValue.text = "MATCH TIMER " + Clock(rules.timerSeconds);
+            var hill = rules as HillCustomRules;
+            customCardValue.text = hill != null ? hill.WinSummary : "MATCH TIMER " + Clock(rules.timerSeconds);
             string events = rules.EventTarget + (rules.EventTarget == 1 ? " event" : " events");
             customCardText.text = race != null
                 ? events + ", " + race.ItemTarget + (race.ItemTarget == 1 ? " item" : " items") + " and one key."
-                : events + (survival.extraTasks > 0 ? " and " + survival.extraTasks + (survival.extraTasks == 1 ? " extra task." : " extra tasks.") : ", no extra tasks.");
+                : survival != null
+                ? events + (survival.extraTasks > 0 ? " and " + survival.extraTasks + (survival.extraTasks == 1 ? " extra task." : " extra tasks.") : ", no extra tasks.")
+                : events + ". Choose your own events and how the match is won.";
             if (!customPanel.activeSelf) return;
             customNote.text = !session.OptionsAvailable ? "Waiting for the host's settings..."
                 : edit ? "Set up your own match. Changing it clears everyone's Ready choice."
                 : "The host sets up the Custom match. It applies to everyone in the room.";
-            timerValue.text = Clock(rules.timerSeconds);
-            timerDown.interactable = edit && rules.timerSeconds > CustomMatchRules.MinTimerSeconds;
-            timerUp.interactable = edit && rules.timerSeconds < rules.MaxTimerSeconds;
+            if (hill != null && !hill.winByTime)
+            {
+                // First to a score: the stepper changes the target score.
+                timerValue.text = hill.scoreToWin + " PTS";
+                timerDown.interactable = edit && hill.scoreToWin > HillCustomRules.MinScore;
+                timerUp.interactable = edit && hill.scoreToWin < HillCustomRules.MaxScore;
+            }
+            else
+            {
+                timerValue.text = Clock(rules.timerSeconds);
+                timerDown.interactable = edit && rules.timerSeconds > CustomMatchRules.MinTimerSeconds;
+                timerUp.interactable = edit && rules.timerSeconds < rules.MaxTimerSeconds;
+            }
+            if (hill != null && winNote != null)
+            {
+                PaintChoice(winPoints, !hill.winByTime, edit);
+                PaintChoice(winTime, hill.winByTime, edit);
+                winNote.text = (hill.winByTime
+                    ? "Whoever has the most points when the timer runs out wins. If the top players are tied, overtime goes on until one of them scores.\n\nFrom "
+                        + Clock(CustomMatchRules.MinTimerSeconds) + " to " + Clock(hill.MaxTimerSeconds) + ", in " + CustomMatchRules.TimerStep + " second steps."
+                    : "The first player to this score wins.\n\nFrom " + HillCustomRules.MinScore + " to " + HillCustomRules.MaxScore + ", in steps of " + HillCustomRules.ScoreStep + ".")
+                    + "\n\nPlayers respawn as quickly as on Normal.";
+            }
             eventValue.text = rules.EventTarget.ToString();
             eventDown.interactable = edit && rules.EventTarget > 0;
             eventUp.interactable = edit && rules.EventTarget < rules.EventLimit;
@@ -427,7 +506,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             else
             {
                 eventNote.text = rules.AllowedEventKinds == 0 ? "No events are picked, so the match has none."
-                    : survival != null ? "Events are picked at random from the ticked ones. Point at an i to see what an event does."
+                    : race == null ? "Events are picked at random from the ticked ones. Point at an i to see what an event does."
                     : "Events need free, safe tiles, so a crowded map may fit fewer. Point at an i to see what an event does.";
                 eventNote.color = ArcadeLobbyScreen.OffText;
             }
