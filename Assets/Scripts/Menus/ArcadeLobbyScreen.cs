@@ -407,17 +407,29 @@ private bool DrawEventPicker(Rect events, CustomMatchRules rules)
     // Survival offers more events, so its rows sit a little closer together.
     float rowHeight = choices.Length > 15 ? 23f : 26f;
     float colWidth = (events.width - 36f) / 3f;
+    int pointed = -1;
     for (int i = 0; i < choices.Length; i++)
     {
         int type = choices[i];
-        Rect row = new Rect(events.x + 18f + (i % 3) * colWidth, events.y + 116f + (i / 3) * rowHeight, colWidth - 10f, 22f);
+        Rect cell = new Rect(events.x + 18f + (i % 3) * colWidth, events.y + 116f + (i / 3) * rowHeight, colWidth - 10f, 22f);
+        // The row toggles the event; the i beside it only explains it, so clicking it changes nothing.
+        Rect row = new Rect(cell.x, cell.y, cell.width - 24f, cell.height);
+        Rect info = new Rect(row.xMax + 4f, cell.center.y - 9f, 18f, 18f);
+        if (InfoIcon(info) || Hover(row)) pointed = type;
         bool on = CheckRow(row, rules.EventLabel(type), rules.AllowsEvent(type));
         if (on != rules.AllowsEvent(type)) { rules.SetEvent(type, on); changed = true; }
     }
-    string note = rules.AllowedEventKinds == 0 ? "No events are picked, so the match has none."
-        : rules is SurvivalCustomRules ? "Events are picked at random from the ticked ones. Some need a matching area."
-        : "Events need free, safe tiles, so a crowded map may fit fewer.";
-    Label(new Rect(events.x + 18f, events.yMax - 30f, events.width - 36f, 24f), note, Text(MonoFont, 12, TextAnchor.MiddleLeft), OffText);
+    // The line under the list explains the event being pointed at, otherwise how events are placed.
+    Rect noteRect = new Rect(events.x + 18f, events.yMax - 40f, events.width - 36f, 34f);
+    if (pointed >= 0)
+        Label(noteRect, rules.EventLabel(pointed).ToUpperInvariant() + ": " + rules.EventInfo(pointed), Text(MonoBoldFont, 12, TextAnchor.MiddleLeft, true), accent);
+    else
+    {
+        string note = rules.AllowedEventKinds == 0 ? "No events are picked, so the match has none."
+            : rules is SurvivalCustomRules ? "Events are picked at random from the ticked ones. Point at an i to see what an event does."
+            : "Events need free, safe tiles, so a crowded map may fit fewer. Point at an i to see what an event does.";
+        Label(noteRect, note, Text(MonoFont, 12, TextAnchor.MiddleLeft, true), OffText);
+    }
     return changed;
 }
 
@@ -501,6 +513,16 @@ private int AllOrNone(Rect r, int mask, int all)
     if (Hit(allRect)) return all;
     if (Hit(noneRect)) return 0;
     return mask;
+}
+
+// A small "i" badge. Returns true while the mouse is over it, and swallows clicks so they don't toggle the row.
+private bool InfoIcon(Rect r)
+{
+    bool hover = Hover(r);
+    Block(r, hover ? accent : DeepNavy, hover ? Ink : SoftBlue, 2f, Color.clear, 0f);
+    Label(r, "i", Text(MonoBoldFont, 12, TextAnchor.MiddleCenter), hover ? Ink : SoftBlue);
+    Hit(r);
+    return hover;
 }
 
 // An on/off row that looks like the Display options. Returns the value after this frame's click.

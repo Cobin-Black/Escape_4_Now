@@ -34,6 +34,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
         private Text customNote, timerValue, eventValue, itemValue, taskValue, eventNote;
         private Button timerDown, timerUp, eventDown, eventUp, itemDown, itemUp, taskDown, taskUp, eventsAll, eventsNone, customDone;
         private CheckRowView eventDuplicates, itemDuplicates;
+        // The event the player is pointing at on the Custom page, or -1. Its description replaces the note.
+        private int pointedEvent = -1;
         private readonly List<(int type, CheckRowView row)> eventRows = new List<(int, CheckRowView)>();
         private readonly List<CheckRowView> itemRows = new List<CheckRowView>();
         // One on/off row on the Custom page.
@@ -105,9 +107,10 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 borders[i] = card.gameObject.AddComponent<Image>();
                 var inside = Rect(card, "Fill", Vector2.zero, Vector2.one, Vector2.one * 3, Vector2.one * -3);
                 inside.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.DeepNavy;
-                Label(inside, "Name", difficultyNames[i], 24, true, 16, 14, 280, 34);
-                Label(inside, "Rule Value", RuleValue(i), 13, true, 16, 60, 350, 36);
-                Label(inside, "Description", Description(i), 13, false, 16, 100, 350, 56);
+                // Card text wraps inside the card, which is narrower now that there can be four cards.
+                Stretch(Label(inside, "Name", difficultyNames[i], 24, true, 16, 14, 280, 34), 16);
+                Stretch(Label(inside, "Rule Value", RuleValue(i), 13, true, 16, 60, 350, 36), 16);
+                Stretch(Label(inside, "Description", Description(i), 13, false, 16, 96, 350, 60), 16);
                 choices[i] = card.gameObject.AddComponent<Button>();
                 choices[i].targetGraphic = inside.GetComponent<Image>();
                 var colors = choices[i].colors;
@@ -156,9 +159,11 @@ namespace Escape4Now.Multiplayer.RelayTesting
             borders[3] = card.gameObject.AddComponent<Image>();
             var inside = Rect(card, "Fill", Vector2.zero, Vector2.one, Vector2.one * 3, Vector2.one * -3);
             inside.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.DeepNavy;
-            Label(inside, "Name", "CUSTOM", 24, true, 16, 14, 280, 34);
+            Stretch(Label(inside, "Name", "CUSTOM", 24, true, 16, 14, 280, 34), 16);
             customCardValue = Label(inside, "Rule Value", "", 13, true, 16, 60, 350, 36);
-            customCardText = Label(inside, "Description", "", 13, false, 16, 100, 350, 56);
+            Stretch(customCardValue, 16);
+            customCardText = Label(inside, "Description", "", 13, false, 16, 96, 350, 60);
+            Stretch(customCardText, 16);
             choices[3] = card.gameObject.AddComponent<Button>();
             choices[3].targetGraphic = inside.GetComponent<Image>();
             choices[3].onClick.AddListener(() =>
@@ -210,9 +215,10 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 int type = kinds[i];
                 var row = CheckRow(events, start.EventLabel(type), (i % 3) / 3f, (i % 3 + 1) / 3f, 108 + (i / 3) * rowStep);
                 row.button.onClick.AddListener(() => EditCustom(r => r.SetEvent(type, !r.AllowsEvent(type))));
+                AddInfo(row, type);
                 eventRows.Add((type, row));
             }
-            eventNote = Label(events, "Note", "", 12, false, 18, 108 + ((kinds.Length + 2) / 3) * rowStep + 8, 100, 40);
+            eventNote = Label(events, "Note", "", 12, false, 18, 108 + ((kinds.Length + 2) / 3) * rowStep + 6, 100, 32);
             Stretch(eventNote, 18);
             eventNote.color = ArcadeLobbyScreen.OffText;
 
@@ -354,6 +360,33 @@ namespace Escape4Now.Multiplayer.RelayTesting
             return new CheckRowView { button = button, box = box, label = label };
         }
 
+        // Adds an "i" badge to an event row. Pointing at the row or the badge, or moving to it with a controller,
+        // shows what the event does in the line under the list. The badge has its own button so clicking it
+        // explains the event without ticking or unticking it.
+        private void AddInfo(CheckRowView row, int type)
+        {
+            var rowRect = (RectTransform)row.button.transform;
+            row.label.rectTransform.offsetMax = new Vector2(-24, 0);
+            var badge = Rect(rowRect, "Info", new Vector2(1, .5f), new Vector2(1, .5f), new Vector2(-20, -9), new Vector2(-2, 9));
+            var image = badge.gameObject.AddComponent<Image>();
+            image.color = ArcadeLobbyScreen.DeepNavy;
+            var outline = badge.gameObject.AddComponent<Outline>();
+            outline.effectColor = ArcadeLobbyScreen.SoftBlue;
+            outline.effectDistance = new Vector2(1, -1);
+            var letter = Label(badge, "Label", "i", 12, true, 0, 0, 18, 18);
+            letter.alignment = TextAnchor.MiddleCenter;
+            letter.color = ArcadeLobbyScreen.SoftBlue;
+            var button = badge.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.onClick.AddListener(() => pointedEvent = type);
+            System.Action<bool> changed = over => { if (over) pointedEvent = type; else if (pointedEvent == type) pointedEvent = -1; };
+            // Pointing at the badge also counts as pointing at its row, so only the row listens for the pointer.
+            rowRect.gameObject.AddComponent<EventInfoPointer>().Changed = changed;
+            var badgePointer = badge.gameObject.AddComponent<EventInfoPointer>();
+            badgePointer.Changed = changed;
+            badgePointer.SelectionOnly = true;
+        }
+
         // Let a label use the box's full width, keeping the same padding on both sides.
         private static void Stretch(Text label, float padding)
         {
@@ -386,9 +419,18 @@ namespace Escape4Now.Multiplayer.RelayTesting
             eventsAll.interactable = eventsNone.interactable = edit;
             PaintRow(eventDuplicates, rules.eventDuplicates, edit);
             foreach (var (type, row) in eventRows) PaintRow(row, rules.AllowsEvent(type), edit);
-            eventNote.text = rules.AllowedEventKinds == 0 ? "No events are picked, so the match has none."
-                : survival != null ? "Events are picked at random from the ticked ones. Some need a matching area."
-                : "Events need free, safe tiles, so a crowded map may fit fewer.";
+            if (pointedEvent >= 0)
+            {
+                eventNote.text = rules.EventLabel(pointedEvent).ToUpperInvariant() + ": " + rules.EventInfo(pointedEvent);
+                eventNote.color = ArcadeMenuKit.Teal;
+            }
+            else
+            {
+                eventNote.text = rules.AllowedEventKinds == 0 ? "No events are picked, so the match has none."
+                    : survival != null ? "Events are picked at random from the ticked ones. Point at an i to see what an event does."
+                    : "Events need free, safe tiles, so a crowded map may fit fewer. Point at an i to see what an event does.";
+                eventNote.color = ArcadeLobbyScreen.OffText;
+            }
             if (race != null && itemValue != null)
             {
                 itemValue.text = race.ItemTarget.ToString();
@@ -519,8 +561,11 @@ namespace Escape4Now.Multiplayer.RelayTesting
         {
             if (FindFirstObjectByType<KingOfTheHillController>(FindObjectsInactive.Include) != null)
                 return level == 0 ? "A lower score target and quicker respawns." : level == 2 ? "A higher score target and slower respawns." : "The standard hill score and respawn rules.";
-            return level == 0 ? "More time to complete the objective. A good choice for learning."
-                : level == 2 ? "Less time to complete the objective. Every decision counts." : "The standard rules and time limit.";
+            if (session.HasMonsterRole)
+                return level == 0 ? "Extra time to solve the puzzles and escape." : level == 2 ? "Less time. Rush the puzzles and run." : "The standard rules and time limit.";
+            if (session.SupportsCustom)
+                return level == 0 ? "Extra time to find the key and reach the exit." : level == 2 ? "Less time. Grab the key fast and get out." : "The standard rules and time limit.";
+            return level == 0 ? "More time to complete the objective." : level == 2 ? "Less time. Every decision counts." : "The standard rules and time limit.";
         }
         // The mode's rules, shown under the cards.
         private string Rules() => FindFirstObjectByType<KingOfTheHillController>(FindObjectsInactive.Include) != null
@@ -547,5 +592,17 @@ namespace Escape4Now.Multiplayer.RelayTesting
             text.alignment = TextAnchor.UpperLeft; text.horizontalOverflow = HorizontalWrapMode.Wrap;
             return text;
         }
+    }
+
+    // Tells the Options page when the pointer or a controller's selection is on an event row or its "i" badge.
+    internal sealed class EventInfoPointer : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, ISelectHandler, IDeselectHandler
+    {
+        public System.Action<bool> Changed;
+        // Set on the badge, whose parent row already reports the pointer.
+        public bool SelectionOnly;
+        public void OnPointerEnter(PointerEventData eventData) { if (!SelectionOnly) Changed?.Invoke(true); }
+        public void OnPointerExit(PointerEventData eventData) { if (!SelectionOnly) Changed?.Invoke(false); }
+        public void OnSelect(BaseEventData eventData) => Changed?.Invoke(true);
+        public void OnDeselect(BaseEventData eventData) => Changed?.Invoke(false);
     }
 }

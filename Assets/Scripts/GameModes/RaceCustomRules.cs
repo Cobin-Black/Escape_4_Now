@@ -34,6 +34,26 @@ namespace Escape4Now.GameModes
         public override int EventLimit => eventDuplicates ? MaxEvents : AllowedEventKinds;
         public override string DuplicatesLabel => "Allow duplicates (the same event can appear more than once)";
         public override string EventLabel(int type) => EventName((MapEventType)type);
+        public override string EventInfo(int type)
+        {
+            switch ((MapEventType)type)
+            {
+                case MapEventType.Warp: return "Teleports you to a safe spot. You keep unused moves.";
+                case MapEventType.RandomEvent: return "Moves you forward or back, changes your next roll, freezes you, or teleports you.";
+                case MapEventType.Freeze: return "You miss your next turn.";
+                case MapEventType.Blackout: return "Lowers everyone's visibility for a few turns.";
+                case MapEventType.LuckyRoll: return "Roll twice next turn and keep the higher number.";
+                case MapEventType.LocationSwitch: return "Players swap positions.";
+                case MapEventType.ExtraStep: return "Gives you 2 extra moves this turn.";
+                case MapEventType.SecondChance: return "Blocks the next harmful event that hits only you.";
+                case MapEventType.BadRoll: return "Roll twice next turn and keep the lower number.";
+                case MapEventType.Stumble: return "Removes up to 2 of your remaining moves.";
+                case MapEventType.WrongRoom: return "Teleports you to another room.";
+                case MapEventType.FireDrill: return "Moves everyone to separate safe hallway spots.";
+                case MapEventType.GoodLuckDay: return "Everyone gets +1 on their next normal roll.";
+                default: return "";
+            }
+        }
 
         // This computer's saved Custom Race, ignoring any online room.
         public static RaceCustomRules Local => CustomRulesStore<RaceCustomRules>.Local(SaveKey);

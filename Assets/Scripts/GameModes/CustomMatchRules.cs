@@ -29,6 +29,8 @@ namespace Escape4Now.GameModes
         // Wording for the duplicates checkbox, since each mode repeats events differently.
         public abstract string DuplicatesLabel { get; }
         public abstract string EventLabel(int type);
+        // One line on what the event does, shown when a player points at it on the Custom page.
+        public abstract string EventInfo(int type);
 
         // Every offered event turned on.
         public int ChoiceMask
