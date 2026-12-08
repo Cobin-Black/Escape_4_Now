@@ -15,14 +15,14 @@ namespace Escape4Now.Multiplayer.RelayTesting
     public sealed class OnlineModeOptionsView : MonoBehaviour
     {
         [SerializeField] private string[] difficultyNames = { "EASY", "NORMAL", "HARD" };
-        [SerializeField] private string optionsTitle = "MATCH OPTIONS";
-        [SerializeField] private string hostNote = "The host chooses the difficulty and display options. Changing them clears everyone's Ready choice.";
-        [SerializeField] private string guestNote = "The host controls these options. They apply to everyone in the room.";
+        [SerializeField] private string optionsTitle = "OPTIONS";
+        [SerializeField] private string hostNote = "You are the host. Changing the options clears everyone's Ready choice.";
+        [SerializeField] private string guestNote = "The host chooses these options. They apply to everyone in the room.";
         private OnlineRaceSession session;
         private CanvasGroup controls;
         private GameObject modal;
         private Button options, close;
-        private Text buttonLabel, note;
+        private Text buttonLabel, note, ruleText;
         // Easy, Normal, Hard, and Custom in Online Race, Survival and King of the Hill.
         private readonly Button[] choices = new Button[4];
         private readonly Image[] borders = new Image[4];
@@ -94,9 +94,11 @@ namespace Escape4Now.Multiplayer.RelayTesting
             panel.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.PanelNavy;
             optionsPanel = panel.gameObject;
             cardCount = session.SupportsCustom ? 4 : 3;
+            FindMode();
             Label(panel, "Heading", optionsTitle, 30, true, 26, 18, 650, 44);
             Label(panel, "Difficulty Heading", "DIFFICULTY", 20, true, 26, 76, 500, 30);
-            note = Label(panel, "Authority Note", "", 13, false, 26, 110, 1100, 36);
+            // The same line as the local Options pages. Who can change the options is said next to BACK.
+            Label(panel, "Difficulty Intro", OptionsText.DifficultyIntro, 14, false, 26, 110, 1100, 24).color = ArcadeLobbyScreen.OffText;
 
             var cards = Rect(panel, "Difficulty Cards", new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -318), new Vector2(-26, -150));
             var layout = cards.gameObject.AddComponent<HorizontalLayoutGroup>();
@@ -114,8 +116,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 inside.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.DeepNavy;
                 // Card text wraps inside the card, which is narrower now that there can be four cards.
                 Stretch(Label(inside, "Name", difficultyNames[i], 24, true, 16, 14, 280, 34), 16);
-                Stretch(Label(inside, "Rule Value", RuleValue(i), 13, true, 16, 60, 350, 36), 16);
-                Stretch(Label(inside, "Description", Description(i), 13, false, 16, 96, 350, 60), 16);
+                CardText(inside, RuleValue(i), OptionsText.DifficultyBlurb(TextMode, i));
                 choices[i] = card.gameObject.AddComponent<Button>();
                 choices[i].targetGraphic = inside.GetComponent<Image>();
                 var colors = choices[i].colors;
@@ -129,7 +130,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
             bool arena = FindFirstObjectByType<ArenaMatch>(FindObjectsInactive.Include) != null;
             var rules = Box(panel, "Rules Box", new Vector2(0, 1), new Vector2(arena ? 1 : .6f, 1), new Vector2(26, -432), new Vector2(arena ? -26 : -10, -334));
             Label(rules, "Rules Heading", "RULES", 16, true, 18, 8, 300, 22).color = ArcadeLobbyScreen.PaleBlue;
-            var ruleText = Label(rules, "Rules", Rules(), 13, false, 18, 34, 100, 58);
+            ruleText = Label(rules, "Rules", Rules(), 13, false, 18, 34, 100, 58);
+            ruleText.color = ArcadeMenuKit.Soft;
             ruleText.rectTransform.anchorMax = new Vector2(1, 1);
             ruleText.rectTransform.offsetMax = new Vector2(-18, -34);
             if (!arena)
@@ -152,6 +154,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             close.onClick.AddListener(Close);
             var caption = Label(back, "Label", "BACK", 18, true, 0, 0, 190, 48);
             caption.alignment = TextAnchor.MiddleCenter;
+            note = AuthorityNote(panel);
             if (session.SupportsCustom) BuildCustomPage(frame);
             modal.SetActive(false);
         }
@@ -165,10 +168,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             var inside = Rect(card, "Fill", Vector2.zero, Vector2.one, Vector2.one * 3, Vector2.one * -3);
             inside.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.DeepNavy;
             Stretch(Label(inside, "Name", "CUSTOM", 24, true, 16, 14, 280, 34), 16);
-            customCardValue = Label(inside, "Rule Value", "", 13, true, 16, 60, 350, 36);
-            Stretch(customCardValue, 16);
-            customCardText = Label(inside, "Description", "", 13, false, 16, 96, 350, 60);
-            Stretch(customCardText, 16);
+            (customCardValue, customCardText) = CardText(inside, "", "");
             choices[3] = card.gameObject.AddComponent<Button>();
             choices[3].targetGraphic = inside.GetComponent<Image>();
             choices[3].onClick.AddListener(() =>
@@ -190,9 +190,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
             var panel = Rect(frame, "Custom Panel", Vector2.zero, Vector2.one, Vector2.one * 4, Vector2.one * -4);
             panel.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.PanelNavy;
             customPanel = panel.gameObject;
-            Label(panel, "Heading", survival ? "CUSTOM SURVIVAL" : hill ? "CUSTOM KING OF THE HILL" : potato ? "CUSTOM HOT POTATO" : "CUSTOM RACE", 30, true, 26, 18, 800, 44);
-            customNote = Label(panel, "Note", "", 13, false, 26, 68, 1100, 24);
-            customNote.color = ArcadeLobbyScreen.OffText;
+            Label(panel, "Heading", OptionsText.CustomTitle(start), 30, true, 26, 18, 800, 44);
+            Label(panel, "Intro", OptionsText.CustomIntro(start), 14, false, 26, 66, 1100, 24).color = ArcadeLobbyScreen.OffText;
 
             // King of the Hill and Hot Potato have no third box, so their first box is a little wider and the events fill the rest.
             float firstEnd = arena ? .28f : .24f;
@@ -205,9 +204,10 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 (timerDown, timerValue, timerUp) = Stepper(match, false, 220, 42, 40);
                 timerDown.onClick.AddListener(() => EditCustom(r => r.timerSeconds -= CustomMatchRules.TimerStep));
                 timerUp.onClick.AddListener(() => EditCustom(r => r.timerSeconds += CustomMatchRules.TimerStep));
-                var timerNote = Label(match, "Note", "From " + Clock(CustomMatchRules.MinTimerSeconds) + " to " + Clock(start.MaxTimerSeconds)
-                    + ", in " + CustomMatchRules.TimerStep + " second steps.\n\nWins in a Custom match still count, but their times are not saved as fastest times.", 12, false, 18, 96, 100, 200);
+                var timer = FindFirstObjectByType<GameTimer>(FindObjectsInactive.Include);
+                var timerNote = Label(match, "Note", OptionsText.TimerNote(start, timer != null ? timer.LimitForDifficulty(1) : -1f), 12, false, 18, 96, 100, 200);
                 Stretch(timerNote, 18);
+                timerNote.color = ArcadeMenuKit.Soft;
             }
 
             var events = Box(panel, "Events Box", new Vector2(firstEnd, 1), new Vector2(arena ? 1 : .72f, 1), new Vector2(8, -432), new Vector2(arena ? -26 : -8, -100));
@@ -221,8 +221,13 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 eventDuplicates.button.onClick.AddListener(() => EditCustom(r => r.eventDuplicates = !r.eventDuplicates));
             }
             // Modes without the choice say how their events repeat in the same spot.
-            else Stretch(Label(events, "Repeat Note", start.DuplicatesLabel, 13, false, 18, 50, 100, 20), 18);
-            Label(events, "Pick Heading", start is RaceCustomRules ? "WHICH EVENTS CAN APPEAR" : "WHICH EVENTS CAN HAPPEN", 12, true, 18, 80, 300, 20).color = ArcadeLobbyScreen.SoftBlue;
+            else
+            {
+                var repeatNote = Label(events, "Repeat Note", start.DuplicatesLabel, 13, false, 18, 50, 100, 20);
+                Stretch(repeatNote, 18);
+                repeatNote.color = ArcadeMenuKit.Soft;
+            }
+            SubHeading(events, OptionsText.EventsHeading(start));
             eventsAll = SmallButton(events, "ALL", 160, 78);
             eventsAll.onClick.AddListener(() => EditCustom(r => r.SetAllEvents(true)));
             eventsNone = SmallButton(events, "NONE", 84, 78);
@@ -255,6 +260,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             customDone.targetGraphic = done.GetComponent<Image>();
             customDone.onClick.AddListener(() => ShowCustomPage(false));
             Label(done, "Label", "DONE", 18, true, 0, 0, 190, 48).alignment = TextAnchor.MiddleCenter;
+            customNote = AuthorityNote(panel);
             customPanel.SetActive(false);
         }
 
@@ -267,7 +273,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             itemUp.onClick.AddListener(() => EditRace(r => r.itemCount = r.ItemTarget + 1));
             itemDuplicates = CheckRow(items, "Allow duplicates", 0, 1, 50);
             itemDuplicates.button.onClick.AddListener(() => EditRace(r => r.itemDuplicates = !r.itemDuplicates));
-            Label(items, "Pick Heading", "WHICH ITEMS CAN APPEAR", 12, true, 18, 80, 300, 20).color = ArcadeLobbyScreen.SoftBlue;
+            SubHeading(items, "WHICH ITEMS CAN APPEAR");
             for (int i = 0; i < RaceCustomRules.ItemKinds; i++)
             {
                 var kind = (RaceItemKind)i;
@@ -275,7 +281,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 row.button.onClick.AddListener(() => EditRace(r => r.SetItem(kind, !r.AllowsItem(kind))));
                 itemRows.Add(row);
             }
-            var itemNote = Label(items, "Note", "The key is never duplicated and is not counted here. Special-room rewards are part of this number.", 12, false, 18, 196, 100, 80);
+            var itemNote = Label(items, "Note", OptionsText.ItemsNote, 12, false, 18, 196, 100, 80);
             Stretch(itemNote, 18);
             itemNote.color = ArcadeLobbyScreen.OffText;
         }
@@ -287,10 +293,9 @@ namespace Escape4Now.Multiplayer.RelayTesting
             (taskDown, taskValue, taskUp) = Stepper(tasks, true, 130, 6, 32);
             taskDown.onClick.AddListener(() => EditSurvival(r => r.extraTasks--));
             taskUp.onClick.AddListener(() => EditSurvival(r => r.extraTasks++));
-            var taskNote = Label(tasks, "Note", "Puzzles the team must solve on top of the usual number before the exits unlock.\n\n"
-                + "The usual number depends on how many survivors are playing.\n\n"
-                + "Each puzzle type only counts once, so the extra tasks stop where the game runs out of different puzzles.", 12, false, 18, 56, 100, 240);
+            var taskNote = Label(tasks, "Note", OptionsText.TasksNote, 12, false, 18, 56, 100, 240);
             Stretch(taskNote, 18);
+            taskNote.color = ArcadeMenuKit.Soft;
         }
 
         // King of the Hill's first box: win at a target score, or by having the most points when the timer runs out.
@@ -307,6 +312,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             timerUp.onClick.AddListener(() => EditHill(r => { if (r.winByTime) r.timerSeconds += CustomMatchRules.TimerStep; else r.scoreToWin += HillCustomRules.ScoreStep; }));
             winNote = Label(win, "Note", "", 12, false, 18, 138, 100, 190);
             Stretch(winNote, 18);
+            winNote.color = ArcadeMenuKit.Soft;
         }
 
         // Hot Potato's first box: how many seconds the potato lasts each round before it explodes.
@@ -317,10 +323,9 @@ namespace Escape4Now.Multiplayer.RelayTesting
             timerDown.onClick.AddListener(() => EditPotato(r => r.roundSeconds -= PotatoCustomRules.RoundStep));
             timerUp.onClick.AddListener(() => EditPotato(r => r.roundSeconds += PotatoCustomRules.RoundStep));
             var potato = FindFirstObjectByType<HotPotatoController>(FindObjectsInactive.Include);
-            var roundNote = Label(box, "Note", "How long the potato lasts each round before it explodes. Whoever is holding it then is eliminated.\n\n"
-                + "From " + PotatoCustomRules.MinRoundSeconds + " to " + PotatoCustomRules.MaxRoundSeconds + " seconds, in steps of " + PotatoCustomRules.RoundStep + "."
-                + (potato != null ? " Normal is " + potato.RoundSecondsFor(1).ToString("0.#") + "." : ""), 12, false, 18, 96, 100, 220);
+            var roundNote = Label(box, "Note", OptionsText.RoundNote(potato != null ? potato.RoundSecondsFor(1) : -1f), 12, false, 18, 96, 100, 220);
             Stretch(roundNote, 18);
+            roundNote.color = ArcadeMenuKit.Soft;
         }
 
         // One of two side-by-side choices in a box, between two fractions of its width.
@@ -482,35 +487,30 @@ namespace Escape4Now.Multiplayer.RelayTesting
             var survival = rules as SurvivalCustomRules;
             var hill = rules as HillCustomRules;
             var potato = rules as PotatoCustomRules;
-            customCardValue.text = hill != null ? hill.WinSummary : potato != null ? potato.RoundSummary : "MATCH TIMER " + Clock(rules.timerSeconds);
-            string events = rules.EventTarget + (rules.EventTarget == 1 ? " event" : " events");
-            customCardText.text = race != null
-                ? events + ", " + race.ItemTarget + (race.ItemTarget == 1 ? " item" : " items") + " and one key."
-                : survival != null
-                ? events + (survival.extraTasks > 0 ? " and " + survival.extraTasks + (survival.extraTasks == 1 ? " extra task." : " extra tasks.") : ", no extra tasks.")
-                : hill != null ? events + ". Choose your own events and how the match is won."
-                : events + ". Choose your own events and how long the potato lasts.";
+            // The card and page wording is shared with the local Options pages.
+            customCardValue.text = OptionsText.CustomHeading(rules);
+            customCardText.text = OptionsText.CustomSummary(rules);
             if (!customPanel.activeSelf) return;
             customNote.text = !session.OptionsAvailable ? "Waiting for the host's settings..."
-                : edit ? "Set up your own match. Changing it clears everyone's Ready choice."
+                : edit ? "You are the host. Changing the Custom match clears everyone's Ready choice."
                 : "The host sets up the Custom match. It applies to everyone in the room.";
             if (hill != null && !hill.winByTime)
             {
                 // First to a score: the stepper changes the target score.
-                timerValue.text = hill.scoreToWin + " PTS";
+                timerValue.text = OptionsText.WinValue(hill);
                 timerDown.interactable = edit && hill.scoreToWin > HillCustomRules.MinScore;
                 timerUp.interactable = edit && hill.scoreToWin < HillCustomRules.MaxScore;
             }
             else if (potato != null)
             {
                 // Hot Potato's stepper changes how long the potato lasts each round.
-                timerValue.text = potato.roundSeconds + "s";
+                timerValue.text = OptionsText.RoundValue(potato);
                 timerDown.interactable = edit && potato.roundSeconds > PotatoCustomRules.MinRoundSeconds;
                 timerUp.interactable = edit && potato.roundSeconds < PotatoCustomRules.MaxRoundSeconds;
             }
             else
             {
-                timerValue.text = Clock(rules.timerSeconds);
+                timerValue.text = OptionsText.Clock(rules.timerSeconds);
                 timerDown.interactable = edit && rules.timerSeconds > CustomMatchRules.MinTimerSeconds;
                 timerUp.interactable = edit && rules.timerSeconds < rules.MaxTimerSeconds;
             }
@@ -518,11 +518,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             {
                 PaintChoice(winPoints, !hill.winByTime, edit);
                 PaintChoice(winTime, hill.winByTime, edit);
-                winNote.text = (hill.winByTime
-                    ? "Whoever has the most points when the timer runs out wins. If the top players are tied, overtime goes on until one of them scores.\n\nFrom "
-                        + Clock(CustomMatchRules.MinTimerSeconds) + " to " + Clock(hill.MaxTimerSeconds) + ", in " + CustomMatchRules.TimerStep + " second steps."
-                    : "The first player to this score wins.\n\nFrom " + HillCustomRules.MinScore + " to " + HillCustomRules.MaxScore + ", in steps of " + HillCustomRules.ScoreStep + ".")
-                    + "\n\nPlayers respawn as quickly as on Normal.";
+                winNote.text = OptionsText.WinNote(hill, hillController != null ? hillController.ScoreToWinFor(1) : -1);
             }
             eventValue.text = rules.EventTarget.ToString();
             eventDown.interactable = edit && rules.EventTarget > 0;
@@ -530,18 +526,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
             eventsAll.interactable = eventsNone.interactable = edit;
             if (eventDuplicates != null) PaintRow(eventDuplicates, rules.eventDuplicates, edit);
             foreach (var (type, row) in eventRows) PaintRow(row, rules.AllowsEvent(type), edit);
-            if (pointedEvent >= 0)
-            {
-                eventNote.text = rules.EventLabel(pointedEvent).ToUpperInvariant() + ": " + rules.EventInfo(pointedEvent);
-                eventNote.color = ArcadeMenuKit.Teal;
-            }
-            else
-            {
-                eventNote.text = rules.AllowedEventKinds == 0 ? "No events are picked, so the match has none."
-                    : race == null ? "Events are picked at random from the ticked ones. Point at an i to see what an event does."
-                    : "Events need free, safe tiles, so a crowded map may fit fewer. Point at an i to see what an event does.";
-                eventNote.color = ArcadeLobbyScreen.OffText;
-            }
+            eventNote.text = OptionsText.EventNote(rules, pointedEvent);
+            eventNote.color = pointedEvent >= 0 ? ArcadeMenuKit.Teal : ArcadeLobbyScreen.OffText;
             if (race != null && itemValue != null)
             {
                 itemValue.text = race.ItemTarget.ToString();
@@ -565,8 +551,6 @@ namespace Escape4Now.Multiplayer.RelayTesting
             row.box.color = on ? ArcadeMenuKit.Teal : ArcadeLobbyScreen.DeepNavy;
             row.label.color = on ? Color.white : ArcadeLobbyScreen.OffText;
         }
-
-        private static string Clock(int seconds) => seconds / 60 + ":" + (seconds % 60).ToString("00");
 
         // A dark box with a blue edge, like the RULES box on the local Options pages.
         private static RectTransform Box(RectTransform parent, string name, Vector2 min, Vector2 max, Vector2 insetMin, Vector2 insetMax)
@@ -634,6 +618,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
             if (!IsOpen) return;
             note.text = !session.OptionsAvailable ? "Waiting for the host's settings..."
                 : session.CanEditMatchOptions ? hostNote : guestNote;
+            // King of the Hill's rules change when the host picks a Custom match won on time.
+            ruleText.text = Rules();
             foreach (var row in displayRows)
             {
                 // Read the accepted room value, not the guest's private saved preference.
@@ -654,39 +640,63 @@ namespace Escape4Now.Multiplayer.RelayTesting
         // Never leave the lobby locked if the page is turned off while open.
         private void OnDisable() => Close();
 
+        // Which mode's wording to use, found once when the page is built. The wording itself is shared
+        // with the local Options pages.
+        private OptionsText.Mode TextMode;
+        private KingOfTheHillController hillController;
+
+        private void FindMode()
+        {
+            hillController = FindFirstObjectByType<KingOfTheHillController>(FindObjectsInactive.Include);
+            TextMode = hillController != null ? OptionsText.Mode.Hill
+                : FindFirstObjectByType<HotPotatoController>(FindObjectsInactive.Include) != null ? OptionsText.Mode.Potato
+                : session.HasMonsterRole ? OptionsText.Mode.Survival : OptionsText.Mode.Race;
+        }
+
         // Use the same difficulty values as the existing local modes, including Inspector values for Normal.
         private string RuleValue(int level)
         {
             var potato = FindFirstObjectByType<HotPotatoController>(FindObjectsInactive.Include);
-            if (potato != null) return potato.RoundSecondsFor(level).ToString("0.#") + "s ROUNDS";
+            if (potato != null) return OptionsText.PotatoHeading(potato.RoundSecondsFor(level));
             var hill = FindFirstObjectByType<KingOfTheHillController>(FindObjectsInactive.Include);
-            if (hill != null) return hill.ScoreToWinFor(level) + " POINTS / "
-                + hill.RespawnSecondsFor(level).ToString("0.#") + "s RESPAWN";
+            if (hill != null) return OptionsText.HillHeading(hill.ScoreToWinFor(level), hill.RespawnSecondsFor(level));
             var timer = FindFirstObjectByType<GameTimer>(FindObjectsInactive.Include);
-            int seconds = Mathf.RoundToInt(timer != null ? timer.LimitForDifficulty(level) : 300);
-            return "MATCH TIMER " + seconds / 60 + ":" + (seconds % 60).ToString("00");
+            return OptionsText.TimerHeading(timer != null ? timer.LimitForDifficulty(level) : 300f);
         }
 
-        // Short explanation shown on a difficulty card.
-        private string Description(int level)
+        // The mode's rules, shown under the cards. King of the Hill's depend on the room's Custom choice.
+        private string Rules()
+            => OptionsText.Rules(TextMode, hillController != null ? hillController.HillSeconds : 0f, session.SupportsCustom ? session.MatchCustom : null);
+
+        // A card's line under its name and its description, placed and styled like the local Options cards.
+        private static (Text value, Text description) CardText(RectTransform inside, string value, string description)
         {
-            if (FindFirstObjectByType<KingOfTheHillController>(FindObjectsInactive.Include) != null)
-                return level == 0 ? "A lower score target and quicker respawns." : level == 2 ? "A higher score target and slower respawns." : "The standard hill score and respawn rules.";
-            // Checked before Race's text below, since Hot Potato has a Custom card too now.
-            if (FindFirstObjectByType<HotPotatoController>(FindObjectsInactive.Include) != null)
-                return level == 0 ? "More time to pass the potato on." : level == 2 ? "The potato explodes fast. Every pass counts." : "The standard potato timer.";
-            if (session.HasMonsterRole)
-                return level == 0 ? "Extra time to solve the puzzles and escape." : level == 2 ? "Less time. Rush the puzzles and run." : "The standard rules and time limit.";
-            if (session.SupportsCustom)
-                return level == 0 ? "Extra time to find the key and reach the exit." : level == 2 ? "Less time. Grab the key fast and get out." : "The standard rules and time limit.";
-            return level == 0 ? "More time to complete the objective." : level == 2 ? "Less time. Every decision counts." : "The standard rules and time limit.";
+            var valueText = Label(inside, "Rule Value", value, 13, false, 16, 56, 350, 22);
+            valueText.font = ArcadeMenuKit.MonoBoldFont;
+            valueText.color = ArcadeLobbyScreen.SoftBlue;
+            Stretch(valueText, 16);
+            var descriptionText = Label(inside, "Description", description, 13, false, 16, 86, 350, 76);
+            descriptionText.color = ArcadeMenuKit.Soft;
+            Stretch(descriptionText, 16);
+            return (valueText, descriptionText);
         }
-        // The mode's rules, shown under the cards.
-        private string Rules() => FindFirstObjectByType<KingOfTheHillController>(FindObjectsInactive.Include) != null
-            ? "Control the hill and reach the selected target score. Eliminated players respawn after the selected delay."
-            : FindFirstObjectByType<ArenaMatch>(FindObjectsInactive.Include)?.Objective
-            ?? (session.HasMonsterRole ? "Solve puzzles together, unlock the exits, and escape before time runs out."
-                : "Find the hidden key, battle for it, and carry it through the exit before time runs out.");
+
+        // A small heading inside a box, such as WHICH EVENTS CAN HAPPEN, in the same font as the local pages.
+        private static void SubHeading(RectTransform box, string text)
+        {
+            var heading = Label(box, "Pick Heading", text, 12, false, 18, 80, 300, 20);
+            heading.font = ArcadeMenuKit.MonoBoldFont;
+            heading.color = ArcadeLobbyScreen.SoftBlue;
+        }
+
+        // Online only: who can change the options, shown beside the BACK or DONE button.
+        private static Text AuthorityNote(RectTransform panel)
+        {
+            var text = Label(panel, "Authority Note", "", 13, false, 236, 448, 900, 46);
+            text.alignment = TextAnchor.MiddleLeft;
+            text.color = ArcadeLobbyScreen.OffText;
+            return text;
+        }
 
         // Add a UI rectangle stretched between anchors, with the given insets.
         private static RectTransform Rect(Transform parent, string name, Vector2 min, Vector2 max, Vector2 insetMin, Vector2 insetMax)

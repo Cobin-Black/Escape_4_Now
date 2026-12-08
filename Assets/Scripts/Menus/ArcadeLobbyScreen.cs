@@ -262,16 +262,15 @@ private void DrawOptions(Rect r)
     Block(r, PanelNavy, Color.white, 3f, Ink, 6f);
     Label(new Rect(r.x + 28f, r.y + 18f, 600f, 44f), "OPTIONS", Text(Bungee, 34, TextAnchor.MiddleLeft), Color.white);
     Label(new Rect(r.x + 28f, r.y + 84f, 500f, 30f), "DIFFICULTY", Text(Bungee, 22, TextAnchor.MiddleLeft), Color.white);
-    Label(new Rect(r.x + 28f, r.y + 116f, 800f, 26f), "Pick how tough the match is. Normal keeps the standard rules.", Text(MonoFont, 14, TextAnchor.MiddleLeft), OffText);
+    Label(new Rect(r.x + 28f, r.y + 116f, 800f, 26f), OptionsText.DifficultyIntro, Text(MonoFont, 14, TextAnchor.MiddleLeft), OffText);
 
     if (timer == null) timer = FindFirstObjectByType<Escape4Now.TurnSystem.GameTimer>(FindObjectsInactive.Include);
     // Get each level's time from the timer so it matches the game. Set on the scene's Game Timer.
     string[] names = { "EASY", "NORMAL", "HARD" };
     string[] times = new string[3];
-    for (int n = 0; n < 3; n++) times[n] = Clock(timer != null ? timer.LimitForDifficulty(n) : 300f);
-    string[] blurbs = IsSurvival
-        ? new[] { "Extra time to solve the puzzles and reach an exit. A good pick for learning the map.", "The standard rules. Solve the puzzles, unlock the exits, and escape before time runs out.", "Much less time. Rush the puzzles and run for the exit before the clock hits zero." }
-        : new[] { "Extra time to find the hidden key and reach the exit. A good pick for learning the map.", "The standard rules. Find the key, battle for it, and carry it to the exit first.", "Much less time to search. Grab the key fast and get out before the clock hits zero." };
+    for (int n = 0; n < 3; n++) times[n] = OptionsText.TimerHeading(timer != null ? timer.LimitForDifficulty(n) : 300f);
+    // The card and rules wording is shared with the online Options page.
+    var textMode = IsSurvival ? OptionsText.Mode.Survival : OptionsText.Mode.Race;
 
     int current = ModeOptions.GetDifficulty();
     // A fourth card, Custom, opens its own page for this mode.
@@ -289,8 +288,8 @@ private void DrawOptions(Rect r)
         bool selected = isCustom ? customOn : !customOn && i == current;
         Block(drawn, selected ? DeepNavy : CardNavy, selected ? accent : EdgeBlue, 4f, Color.clear, 0f);
         Label(new Rect(drawn.x + 18f, drawn.y + 14f, drawn.width - 36f, 30f), isCustom ? "CUSTOM" : names[i], Text(Bungee, 24, TextAnchor.MiddleLeft), selected ? accent : Color.white);
-        Label(new Rect(drawn.x + 18f, drawn.y + 50f, drawn.width - 36f, 20f), "MATCH TIMER " + (isCustom ? Clock(custom.timerSeconds) : times[i]), Text(MonoBoldFont, 13, TextAnchor.MiddleLeft), selected ? accent : SoftBlue);
-        Label(new Rect(drawn.x + 18f, drawn.y + 80f, drawn.width - 36f, 80f), isCustom ? CustomSummary(custom) : blurbs[i], Text(MonoFont, 13, TextAnchor.UpperLeft, true), Soft);
+        Label(new Rect(drawn.x + 18f, drawn.y + 50f, drawn.width - 36f, 20f), isCustom ? OptionsText.CustomHeading(custom) : times[i], Text(MonoBoldFont, 13, TextAnchor.MiddleLeft), selected ? accent : SoftBlue);
+        Label(new Rect(drawn.x + 18f, drawn.y + 80f, drawn.width - 36f, 80f), isCustom ? OptionsText.CustomSummary(custom) : OptionsText.DifficultyBlurb(textMode, i), Text(MonoFont, 13, TextAnchor.UpperLeft, true), Soft);
         if (!Hit(card)) continue;
         if (isCustom)
         {
@@ -323,9 +322,7 @@ private void DrawOptions(Rect r)
     }
     Block(rules, BoxNavy, EdgeBlue, 3f, Color.clear, 0f);
     Label(new Rect(rules.x + 18f, rules.y + 10f, 300f, 24f), "RULES", Text(Bungee, 16, TextAnchor.MiddleLeft), PaleBlue);
-    string ruleText = IsSurvival
-        ? "Solve puzzles as a team to unlock the exits. Each survivor escapes on their own. If time runs out before you escape, you lose. Don't get caught."
-        : "One key is hidden in a locker. Find it, battle for it, and carry it through the EXIT first. Beat the clock.";
+    string ruleText = OptionsText.Rules(textMode);
     Label(new Rect(rules.x + 18f, rules.y + 38f, rules.width - 36f, 56f), ruleText, Text(MonoFont, 13, TextAnchor.UpperLeft, true), Soft);
 }
        
@@ -341,18 +338,6 @@ private void SaveLocalCustom()
     else RaceCustomRules.SaveLocal();
 }
 
-// What the Custom card says about the saved Custom rules.
-private static string CustomSummary(CustomMatchRules rules)
-{
-    string events = rules.EventTarget + (rules.EventTarget == 1 ? " event" : " events");
-    if (rules is SurvivalCustomRules survival)
-        return events + (survival.extraTasks > 0 ? " and " + survival.extraTasks + (survival.extraTasks == 1 ? " extra task" : " extra tasks") : ", no extra tasks")
-            + ". Pick it to choose your own events, tasks and timer.";
-    var race = (RaceCustomRules)rules;
-    return events + ", " + race.ItemTarget + (race.ItemTarget == 1 ? " item" : " items")
-        + " and one key. Pick it to choose your own events, items and timer.";
-}
-
 // The Custom page: the match timer and events, which every mode shares, then items for Race or tasks for Survival.
 // Every change is saved straight away, so the next match and the next time the game opens use it.
 private void DrawCustomPage(Rect r)
@@ -360,9 +345,8 @@ private void DrawCustomPage(Rect r)
     CustomMatchRules rules = LocalCustom;
     bool changed = false;
     Block(r, PanelNavy, Color.white, 3f, Ink, 6f);
-    Label(new Rect(r.x + 28f, r.y + 18f, 600f, 44f), IsSurvival ? "CUSTOM SURVIVAL" : "CUSTOM RACE", Text(Bungee, 34, TextAnchor.MiddleLeft), Color.white);
-    Label(new Rect(r.x + 28f, r.y + 64f, 1000f, 26f), IsSurvival ? "Set up your own match: the timer, which events can happen, and extra puzzles to solve."
-        : "Set up your own match. There is always exactly one key to find.", Text(MonoFont, 14, TextAnchor.MiddleLeft), OffText);
+    Label(new Rect(r.x + 28f, r.y + 18f, 600f, 44f), OptionsText.CustomTitle(rules), Text(Bungee, 34, TextAnchor.MiddleLeft), Color.white);
+    Label(new Rect(r.x + 28f, r.y + 64f, 1000f, 26f), OptionsText.CustomIntro(rules), Text(MonoFont, 14, TextAnchor.MiddleLeft), OffText);
 
     float top = r.y + 104f;
     float height = r.height - 104f - 24f;
@@ -377,10 +361,7 @@ private void DrawCustomPage(Rect r)
         rules.timerSeconds > CustomMatchRules.MinTimerSeconds, rules.timerSeconds < rules.MaxTimerSeconds);
     if (step != 0) { rules.timerSeconds += step * CustomMatchRules.TimerStep; changed = true; }
     Label(new Rect(match.x + 18f, match.y + 100f, match.width - 36f, 120f),
-        "From " + Clock(CustomMatchRules.MinTimerSeconds) + " to " + Clock(rules.MaxTimerSeconds) + ", in " + CustomMatchRules.TimerStep + " second steps."
-        + (timer != null ? " Normal is " + Clock(timer.LimitForDifficulty(1)) + "." : "")
-        + "\n\nWins in a Custom match still count, but their times are not saved as fastest times.",
-        Text(MonoFont, 13, TextAnchor.UpperLeft, true), Soft);
+        OptionsText.TimerNote(rules, timer != null ? timer.LimitForDifficulty(1) : -1f), Text(MonoFont, 13, TextAnchor.UpperLeft, true), Soft);
 
     changed |= DrawEventPicker(events, rules);
     if (rules is RaceCustomRules race) changed |= DrawRaceItems(extra, race);
@@ -410,9 +391,7 @@ private bool DrawRaceItems(Rect items, RaceCustomRules rules)
         bool on = CheckRow(new Rect(items.x + 18f, items.y + 116f + i * 26f, items.width - 36f, 22f), RaceCustomRules.ItemName(kind), rules.AllowsItem(kind));
         if (on != rules.AllowsItem(kind)) { rules.SetItem(kind, on); changed = true; }
     }
-    Label(new Rect(items.x + 18f, items.y + 210f, items.width - 36f, 100f),
-        "The key is never duplicated and is not counted here. Special-room rewards are part of this number.",
-        Text(MonoFont, 12, TextAnchor.UpperLeft, true), OffText);
+    Label(new Rect(items.x + 18f, items.y + 210f, items.width - 36f, 100f), OptionsText.ItemsNote, Text(MonoFont, 12, TextAnchor.UpperLeft, true), OffText);
     return changed;
 }
 
@@ -425,11 +404,7 @@ private bool DrawSurvivalTasks(Rect tasks, SurvivalCustomRules rules)
     int step = Stepper(new Rect(tasks.xMax - 18f - 140f, tasks.y + 6f, 140f, 36f), "+" + rules.extraTasks,
         rules.extraTasks > 0, rules.extraTasks < SurvivalCustomRules.MaxExtraTasks);
     if (step != 0) { rules.extraTasks += step; changed = true; }
-    Label(new Rect(tasks.x + 18f, tasks.y + 58f, tasks.width - 36f, 240f),
-        "Puzzles the team must solve on top of the usual number before the exits unlock.\n\n"
-        + "The usual number depends on how many survivors are playing.\n\n"
-        + "Each puzzle type only counts once, so the extra tasks stop where the game runs out of different puzzles.",
-        Text(MonoFont, 12, TextAnchor.UpperLeft, true), Soft);
+    Label(new Rect(tasks.x + 18f, tasks.y + 58f, tasks.width - 36f, 240f), OptionsText.TasksNote, Text(MonoFont, 12, TextAnchor.UpperLeft, true), Soft);
     return changed;
 }
 

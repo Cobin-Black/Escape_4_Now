@@ -120,7 +120,7 @@ namespace Escape4Now.Arena
 
     float x = panel.x + 28f;
     Kit.Label(new Rect(x, panel.y + 78f, 500f, 30f), "DIFFICULTY", Kit.Text(Kit.Bungee, 22, TextAnchor.MiddleLeft), Color.white);
-    Kit.Label(new Rect(x, panel.y + 110f, 800f, 26f), "Pick how tough the match is. Normal keeps the standard rules.", Kit.Text(Kit.MonoFont, 14, TextAnchor.MiddleLeft), ArcadeLobbyScreen.OffText);
+    Kit.Label(new Rect(x, panel.y + 110f, 800f, 26f), OptionsText.DifficultyIntro, Kit.Text(Kit.MonoFont, 14, TextAnchor.MiddleLeft), ArcadeLobbyScreen.OffText);
 
     bool potato = match is HotPotatoController;
     bool hill = match is KingOfTheHillController;
@@ -128,11 +128,8 @@ namespace Escape4Now.Arena
     // Read the numbers from the mode's Inspector values, the same ones the match uses.
     string[] heads = new string[3];
     for (int n = 0; n < 3; n++) heads[n] = CardHeading(n);
-    string[] blurbs = potato
-        ? new[] { "More time to pass the potato on before it explodes. A good pick for learning the arena.", "The standard rules. Keep the potato moving and don't be holding it when it goes off.", "The potato explodes fast. Every pass counts and there is almost no time to think." }
-        : hill
-        ? new[] { "A short race to the score and a quick respawn. Matches end fast and mistakes cost little.", "The standard rules. Hold the hill, score points, and win at the target score.", "A long fight to the score and a slow respawn. Holding the hill matters and mistakes hurt." }
-        : new[] { "", "", "" };
+    // The card and rules wording is shared with the online Options page.
+    var textMode = potato ? OptionsText.Mode.Potato : OptionsText.Mode.Hill;
 
     int level = ModeOptions.GetDifficulty();
     // A fourth card, Custom, opens this mode's own Custom page.
@@ -143,20 +140,18 @@ namespace Escape4Now.Arena
     float cw = (panel.width - 56f - gap * (cards - 1)) / cards;
     for (int i = 0; i < cards; i++)
     {
-        Rect card = new Rect(x + i * (cw + gap), panel.y + 150f, cw, 160f);
+        // Tall enough for a four-line description under the heading.
+        Rect card = new Rect(x + i * (cw + gap), panel.y + 150f, cw, 174f);
         Rect drawn = card;
         if (Kit.Hover(card)) { drawn.x -= 2f; drawn.y -= 2f; }
         bool isCustom = i == 3;
         bool selected = isCustom ? customOn : !customOn && i == level;
-        string head = !isCustom ? heads[i] : custom is HillCustomRules hillRules ? hillRules.WinSummary : ((PotatoCustomRules)custom).RoundSummary;
-        string blurb = isCustom
-            ? custom.EventTarget + (custom.EventTarget == 1 ? " event" : " events")
-                + (hill ? ". Pick it to choose your own events and how the match is won." : ". Pick it to choose your own events and how long the potato lasts.")
-            : blurbs[i];
+        string head = isCustom ? OptionsText.CustomHeading(custom) : heads[i];
+        string blurb = isCustom ? OptionsText.CustomSummary(custom) : OptionsText.DifficultyBlurb(textMode, i);
         Kit.Block(drawn, selected ? ArcadeLobbyScreen.DeepNavy : ArcadeLobbyScreen.CardNavy, selected ? Accent : ArcadeLobbyScreen.EdgeBlue, 4f, Color.clear, 0f);
         Kit.Label(new Rect(drawn.x + 18f, drawn.y + 14f, drawn.width - 36f, 30f), isCustom ? "CUSTOM" : names[i], Kit.Text(Kit.Bungee, 24, TextAnchor.MiddleLeft), selected ? Accent : Color.white);
         Kit.Label(new Rect(drawn.x + 18f, drawn.y + 50f, drawn.width - 36f, 20f), head, Kit.Text(Kit.MonoBoldFont, 13, TextAnchor.MiddleLeft), selected ? Accent : ArcadeLobbyScreen.SoftBlue);
-        Kit.Label(new Rect(drawn.x + 18f, drawn.y + 80f, drawn.width - 36f, 70f), blurb, Kit.Text(Kit.MonoFont, 13, TextAnchor.UpperLeft, true), Kit.Soft);
+        Kit.Label(new Rect(drawn.x + 18f, drawn.y + 80f, drawn.width - 36f, 84f), blurb, Kit.Text(Kit.MonoFont, 13, TextAnchor.UpperLeft, true), Kit.Soft);
         if (!Kit.Hit(card)) continue;
         if (isCustom)
         {
@@ -173,16 +168,11 @@ namespace Escape4Now.Arena
     }
 
     // King of the Hill and Hot Potato have no display options, so the rules use the full width.
-    Rect rules = new Rect(x, panel.y + 330f, panel.width - 56f, 100f);
+    Rect rules = new Rect(x, panel.y + 342f, panel.width - 56f, 100f);
     Kit.Block(rules, ArcadeLobbyScreen.BoxNavy, ArcadeLobbyScreen.EdgeBlue, 3f, Color.clear, 0f);
     Kit.Label(new Rect(rules.x + 18f, rules.y + 8f, 300f, 22f), "RULES", Kit.Text(Kit.Bungee, 16, TextAnchor.MiddleLeft), ArcadeLobbyScreen.PaleBlue);
-    string ruleText = potato
-        ? "Pass the potato before it explodes. Whoever is holding it when the timer ends is eliminated. Last player standing wins."
-        : hill
-        ? "Stay on the hill to score points. The hill moves every " + ((KingOfTheHillController)match).HillSeconds.ToString("0.#")
-            + (customOn && custom is HillCustomRules { winByTime: true }
-                ? " seconds. Whoever has the most points when the timer runs out wins. A tie goes to overtime, and eliminated players respawn after a short delay."
-                : " seconds. The first player to the target score wins, and eliminated players respawn after a short delay.")
+    string ruleText = potato || hill
+        ? OptionsText.Rules(textMode, hill ? ((KingOfTheHillController)match).HillSeconds : 0f, custom)
         : "";
     Kit.Label(new Rect(rules.x + 18f, rules.y + 32f, rules.width - 36f, 64f), ruleText, Kit.Text(Kit.MonoFont, 13, TextAnchor.UpperLeft, true), Kit.Soft);
 
@@ -210,15 +200,11 @@ namespace Escape4Now.Arena
         {
             CustomMatchRules rules = LocalCustom;
             if (rules == null) { customOpen = false; return; }
-            bool potato = rules is PotatoCustomRules;
             Kit.Fill(new Rect(0f, 0f, w, 720f), Background);
             Rect panel = new Rect(56f, 90f, w - 112f, 540f);
             Kit.Block(panel, ArcadeLobbyScreen.PanelNavy, Color.white, 4f, ArcadeLobbyScreen.CardNavy, 8f);
-            Kit.Label(new Rect(panel.x + 28f, panel.y + 18f, 800f, 44f), potato ? "CUSTOM HOT POTATO" : "CUSTOM KING OF THE HILL", Kit.Text(Kit.Bungee, 34, TextAnchor.MiddleLeft), Color.white);
-            Kit.Label(new Rect(panel.x + 28f, panel.y + 64f, 1000f, 26f),
-                potato ? "Set up your own match: how long the potato lasts and which auditorium events can happen."
-                    : "Set up your own match: how it is won and which gym events can happen.",
-                Kit.Text(Kit.MonoFont, 14, TextAnchor.MiddleLeft), ArcadeLobbyScreen.OffText);
+            Kit.Label(new Rect(panel.x + 28f, panel.y + 18f, 800f, 44f), OptionsText.CustomTitle(rules), Kit.Text(Kit.Bungee, 34, TextAnchor.MiddleLeft), Color.white);
+            Kit.Label(new Rect(panel.x + 28f, panel.y + 64f, 1000f, 26f), OptionsText.CustomIntro(rules), Kit.Text(Kit.MonoFont, 14, TextAnchor.MiddleLeft), ArcadeLobbyScreen.OffText);
 
             float top = panel.y + 104f;
             float height = panel.height - 104f - 100f;
@@ -247,26 +233,20 @@ namespace Escape4Now.Arena
             Kit.Label(new Rect(win.x + 18f, win.y + 12f, 260f, 22f), "HOW TO WIN", Kit.Text(Kit.Bungee, 16, TextAnchor.MiddleLeft), ArcadeLobbyScreen.PaleBlue);
             int mode = CustomRulesGui.Choice(new Rect(win.x + 18f, win.y + 44f, win.width - 36f, 36f), new[] { "POINTS", "TIME" }, rules.winByTime ? 1 : 0, Accent);
             if ((mode == 1) != rules.winByTime) { rules.winByTime = mode == 1; changed = true; }
+            // One stepper changes the timer or the target score, whichever way of winning is picked.
             Rect stepRect = new Rect(win.x + 18f, win.y + 96f, win.width - 36f, 44f);
-            string help;
-            if (rules.winByTime)
+            bool canDown = rules.winByTime ? rules.timerSeconds > CustomMatchRules.MinTimerSeconds : rules.scoreToWin > HillCustomRules.MinScore;
+            bool canUp = rules.winByTime ? rules.timerSeconds < rules.MaxTimerSeconds : rules.scoreToWin < HillCustomRules.MaxScore;
+            int step = CustomRulesGui.Stepper(stepRect, OptionsText.WinValue(rules), canDown, canUp, Accent);
+            if (step != 0)
             {
-                int step = CustomRulesGui.Stepper(stepRect, HillCustomRules.Clock(rules.timerSeconds),
-                    rules.timerSeconds > CustomMatchRules.MinTimerSeconds, rules.timerSeconds < rules.MaxTimerSeconds, Accent);
-                if (step != 0) { rules.timerSeconds += step * CustomMatchRules.TimerStep; changed = true; }
-                help = "Whoever has the most points when the timer runs out wins. If the top players are tied, overtime goes on until one of them scores.\n\n"
-                    + "From " + HillCustomRules.Clock(CustomMatchRules.MinTimerSeconds) + " to " + HillCustomRules.Clock(rules.MaxTimerSeconds) + ", in " + CustomMatchRules.TimerStep + " second steps.";
+                if (rules.winByTime) rules.timerSeconds += step * CustomMatchRules.TimerStep;
+                else rules.scoreToWin += step * HillCustomRules.ScoreStep;
+                changed = true;
             }
-            else
-            {
-                int step = CustomRulesGui.Stepper(stepRect, rules.scoreToWin + " PTS",
-                    rules.scoreToWin > HillCustomRules.MinScore, rules.scoreToWin < HillCustomRules.MaxScore, Accent);
-                if (step != 0) { rules.scoreToWin += step * HillCustomRules.ScoreStep; changed = true; }
-                help = "The first player to this score wins.\n\nFrom " + HillCustomRules.MinScore + " to " + HillCustomRules.MaxScore + ", in steps of " + HillCustomRules.ScoreStep + "."
-                    + (match is KingOfTheHillController hill ? " Normal is " + hill.ScoreToWinFor(1) + "." : "");
-            }
+            int normalScore = match is KingOfTheHillController hill ? hill.ScoreToWinFor(1) : -1;
             Kit.Label(new Rect(win.x + 18f, win.y + 152f, win.width - 36f, win.height - 160f),
-                help + "\n\nPlayers respawn as quickly as on Normal.", Kit.Text(Kit.MonoFont, 12, TextAnchor.UpperLeft, true), Kit.Soft);
+                OptionsText.WinNote(rules, normalScore), Kit.Text(Kit.MonoFont, 12, TextAnchor.UpperLeft, true), Kit.Soft);
             return changed;
         }
 
@@ -275,23 +255,20 @@ namespace Escape4Now.Arena
         {
             Kit.Block(box, ArcadeLobbyScreen.BoxNavy, ArcadeLobbyScreen.EdgeBlue, 3f, Color.clear, 0f);
             Kit.Label(new Rect(box.x + 18f, box.y + 12f, 260f, 22f), "POTATO TIMER", Kit.Text(Kit.Bungee, 16, TextAnchor.MiddleLeft), ArcadeLobbyScreen.PaleBlue);
-            int step = CustomRulesGui.Stepper(new Rect(box.x + 18f, box.y + 44f, box.width - 36f, 44f), rules.roundSeconds + "s",
+            int step = CustomRulesGui.Stepper(new Rect(box.x + 18f, box.y + 44f, box.width - 36f, 44f), OptionsText.RoundValue(rules),
                 rules.roundSeconds > PotatoCustomRules.MinRoundSeconds, rules.roundSeconds < PotatoCustomRules.MaxRoundSeconds, Accent);
             if (step != 0) rules.roundSeconds += step * PotatoCustomRules.RoundStep;
+            float normal = match is HotPotatoController potato ? potato.RoundSecondsFor(1) : -1f;
             Kit.Label(new Rect(box.x + 18f, box.y + 100f, box.width - 36f, box.height - 108f),
-                "How long the potato lasts each round before it explodes. Whoever is holding it then is eliminated.\n\n"
-                + "From " + PotatoCustomRules.MinRoundSeconds + " to " + PotatoCustomRules.MaxRoundSeconds + " seconds, in steps of " + PotatoCustomRules.RoundStep + "."
-                + (match is HotPotatoController potato ? " Normal is " + potato.RoundSecondsFor(1).ToString("0.#") + "." : ""),
-                Kit.Text(Kit.MonoFont, 12, TextAnchor.UpperLeft, true), Kit.Soft);
+                OptionsText.RoundNote(normal), Kit.Text(Kit.MonoFont, 12, TextAnchor.UpperLeft, true), Kit.Soft);
             return step != 0;
         }
 
         // The text at the top of a difficulty card, like "35s ROUNDS".
         public string CardHeading(int level)
         {
-            if (match is HotPotatoController potato) return potato.RoundSecondsFor(level).ToString("0.#") + "s ROUNDS";
-            if (match is KingOfTheHillController hill)
-                return hill.ScoreToWinFor(level) + " POINTS · " + hill.RespawnSecondsFor(level).ToString("0.#") + "s RESPAWN";
+            if (match is HotPotatoController potato) return OptionsText.PotatoHeading(potato.RoundSecondsFor(level));
+            if (match is KingOfTheHillController hill) return OptionsText.HillHeading(hill.ScoreToWinFor(level), hill.RespawnSecondsFor(level));
             return "";
         }
 

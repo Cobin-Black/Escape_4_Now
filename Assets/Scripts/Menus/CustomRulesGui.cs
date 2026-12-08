@@ -27,9 +27,7 @@ namespace Escape4Now.Menus
             }
             // Modes without the choice say how their events repeat in the same spot.
             else Label(repeatRow, rules.DuplicatesLabel, Text(MonoFont, 13, TextAnchor.MiddleLeft), Soft);
-            // Race events appear on the map's tiles; the other modes' events happen during the match.
-            bool race = rules is RaceCustomRules;
-            Label(new Rect(events.x + 18f, events.y + 84f, 300f, 20f), race ? "WHICH EVENTS CAN APPEAR" : "WHICH EVENTS CAN HAPPEN", Text(MonoBoldFont, 12, TextAnchor.MiddleLeft), SoftBlue);
+            Label(new Rect(events.x + 18f, events.y + 84f, 300f, 20f), OptionsText.EventsHeading(rules), Text(MonoBoldFont, 12, TextAnchor.MiddleLeft), SoftBlue);
             int mask = AllOrNone(new Rect(events.xMax - 18f - 150f, events.y + 80f, 150f, 26f), rules.eventMask, rules.ChoiceMask, accent);
             if (mask != rules.eventMask) { rules.SetAllEvents(mask != 0); changed = true; }
             int[] choices = rules.EventChoices;
@@ -50,15 +48,9 @@ namespace Escape4Now.Menus
             }
             // The line under the list explains the event being pointed at, otherwise how events are placed.
             Rect noteRect = new Rect(events.x + 18f, events.yMax - 40f, events.width - 36f, 34f);
-            if (pointed >= 0)
-                Label(noteRect, rules.EventLabel(pointed).ToUpperInvariant() + ": " + rules.EventInfo(pointed), Text(MonoBoldFont, 12, TextAnchor.MiddleLeft, true), accent);
-            else
-            {
-                string note = rules.AllowedEventKinds == 0 ? "No events are picked, so the match has none."
-                    : race ? "Events need free, safe tiles, so a crowded map may fit fewer. Point at an i to see what an event does."
-                    : "Events are picked at random from the ticked ones. Point at an i to see what an event does.";
-                Label(noteRect, note, Text(MonoFont, 12, TextAnchor.MiddleLeft, true), OffText);
-            }
+            // The wording is shared with the online Custom page.
+            if (pointed >= 0) Label(noteRect, OptionsText.EventNote(rules, pointed), Text(MonoBoldFont, 12, TextAnchor.MiddleLeft, true), accent);
+            else Label(noteRect, OptionsText.EventNote(rules, -1), Text(MonoFont, 12, TextAnchor.MiddleLeft, true), OffText);
             return changed;
         }
 

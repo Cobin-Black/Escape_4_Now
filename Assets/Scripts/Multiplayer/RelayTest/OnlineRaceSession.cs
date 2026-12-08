@@ -251,6 +251,9 @@ namespace Escape4Now.Multiplayer.RelayTesting
             "Player " + (slot + 1) + (slot == 0 ? " (Host)" : "") + ": " + (ready.Contains(slot) ? "Ready" : "Not ready / waiting")));
 
         private const string LobbyName = "e4n.race.lobby.v1";
+        // Largest lobby message accepted. The host's message carries all four Custom rule sets, which is more than one packet.
+        // It stays under the transport's Max Payload Size (6144 in the online scenes), the most one message can be.
+        private const int MaxLobbyBytes = 6000;
         private readonly Dictionary<ulong, RelayMessageChannel> channels = new Dictionary<ulong, RelayMessageChannel>();
         private readonly HashSet<int> ready = new HashSet<int>();
         private bool listening;
@@ -515,7 +518,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
         // The host assigns a slot to each connection and shares the accepted profiles and readiness.
         private void ReceiveLobby(ulong sender, FastBufferReader reader)
         {
-            if (!relay.Active || Playing || reader.Length > 1024) return;
+            if (!relay.Active || Playing || reader.Length > MaxLobbyBytes) return;
             LobbyMessage message;
             try
             {
@@ -737,9 +740,14 @@ namespace Escape4Now.Multiplayer.RelayTesting
         // Send lobby data reliably through the existing Relay messaging manager.
         private void SendLobby(ulong peer, LobbyMessage message)
         {
-            using var writer = new FastBufferWriter(1024, Allocator.Temp);
-            writer.WriteValueSafe(JsonUtility.ToJson(message));
-            relay.Network.CustomMessagingManager.SendNamedMessage(LobbyName, peer, writer, NetworkDelivery.ReliableSequenced);
+            string json = JsonUtility.ToJson(message);
+            // Strings are written two bytes a character after a length, so size the buffer to fit this message.
+            int size = sizeof(int) + json.Length * 2;
+            if (size > MaxLobbyBytes) { Debug.LogWarning("Online lobby message is too large to send."); return; }
+            using var writer = new FastBufferWriter(size, Allocator.Temp);
+            writer.WriteValueSafe(json);
+            // The fragmented channel splits messages bigger than one packet and still keeps them in order.
+            relay.Network.CustomMessagingManager.SendNamedMessage(LobbyName, peer, writer, NetworkDelivery.ReliableFragmentedSequenced);
         }
 
         // Only the host starts the match once the required players are ready.
