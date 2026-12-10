@@ -207,7 +207,20 @@ namespace Escape4Now.Multiplayer.RelayTesting
             BuildLoggedInRow(account, rowH);
 
             portrait = Find<RectTransform>(card, "Skin Portrait");
-            if (portrait != null) portraitRest = portrait.anchoredPosition;
+            if (portrait != null)
+            {
+                CenterPivot(portrait);
+                portraitRest = portrait.anchoredPosition;
+            }
+        }
+
+        // A kept-aspect Image lines its sprite up with the pivot, so a top-left pivot pushed the narrow skin
+        // to the left of its box. A centered pivot (same box on screen) draws it in the middle, like the Race lobby.
+        private static void CenterPivot(RectTransform rect)
+        {
+            Vector2 center = new Vector2(.5f, .5f);
+            rect.anchoredPosition += Vector2.Scale(center - rect.pivot, rect.sizeDelta);
+            rect.pivot = center;
         }
 
         // Survival lockers use the shorter offline skin window so the role switch fits underneath.

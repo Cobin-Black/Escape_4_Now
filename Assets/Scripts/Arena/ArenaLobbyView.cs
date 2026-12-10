@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Escape4Now.Accounts;
 using Escape4Now.Multiplayer;
 using Escape4Now.UI;
 using UnityEngine;
@@ -89,6 +90,9 @@ namespace Escape4Now.Arena
         private RectTransform controllerOverlay;
         private Button controllerButton;
         private InputAction controllerCancel;
+        // Race-style card parts (skin squares and the account row) and the login popup they open.
+        private ArenaLockerCard[] lockerCards;
+        private AccountLinkUI accountLinks;
         public int PlayerCount => playerCount;
         public ArenaInterfaceStyle Style => style;
 
@@ -146,7 +150,10 @@ namespace Escape4Now.Arena
             start.onClick.AddListener(StartMatch);
             if (back != null) back.onClick.AddListener(() => goBack());
             // Bots never link an account.
-            AccountLinkUI.Create(gameObject, names, slot => !IsBot(slot), match.GetPlayerColor);
+            accountLinks = AccountLinkUI.Create(gameObject, names, slot => !IsBot(slot), match.GetPlayerColor);
+            // Linking happens from each card's LINK ACCOUNT row, like the Race lobby, not a chain in the name box.
+            accountLinks.NameChains = false;
+            BuildLockerCards();
             ControllerHandling.AssignmentsChanged += Refresh;
             if (showControllerPanel)
                 BuildControllerPanel();
@@ -166,10 +173,31 @@ namespace Escape4Now.Arena
 
         private bool IsBot(int slot) => slot > 0 && slot < botSlots.Length && botSlots[slot];
 
+        // Lay every card out like the Race lobby's locker. The cards call back here for skins, bots and linking.
+        private void BuildLockerCards()
+        {
+            var owner = new ArenaLockerCard.Owner
+            {
+                SkinCount = () => match.Skins != null ? match.Skins.Count : 0,
+                SkinOf = SkinOf,
+                SkinOwner = SkinOwner,
+                SlotColor = match.GetPlayerColor,
+                // A clicked square takes that skin when it is free; the dropdown change refreshes the portrait.
+                PickSkin = (slot, skin) => { if (SkinUsable(skin) && SkinOwner(skin, slot) < 0) skins[slot].value = skin + 1; },
+                IsBot = IsBot,
+                ToggleLink = slot => accountLinks.ToggleLink(slot),
+            };
+            lockerCards = new ArenaLockerCard[rows.Length];
+            for (int i = 0; i < rows.Length; i++)
+                lockerCards[i] = new ArenaLockerCard((RectTransform)rows[i].transform, i, owner, AccountLinkUI.ChainSprite);
+        }
+
         // Player 1 stays a person so there is always someone at the keyboard or controller.
         private void SetBot(int slot, bool bot)
         {
             if (slot <= 0 || slot >= botSlots.Length || botSlots[slot] == bot) return;
+            // A linked player must be unlinked before their slot can become a bot, as in the Race lobby.
+            if (bot && AccountService.IsLinked(slot)) return;
             botSlots[slot] = bot;
             names[slot].text = bot ? "BOT " + (slot + 1) : "Player " + (slot + 1);
             names[slot].interactable = !bot;
@@ -368,7 +396,11 @@ namespace Escape4Now.Arena
             {
                 portraitRest = new Vector2[portraits.Length];
                 for (int i = 0; i < portraits.Length; i++)
-                    if (portraits[i] != null) portraitRest[i] = portraits[i].rectTransform.anchoredPosition;
+                {
+                    if (portraits[i] == null) continue;
+                    CenterPivot(portraits[i].rectTransform);
+                    portraitRest[i] = portraits[i].rectTransform.anchoredPosition;
+                }
             }
             float t = Time.unscaledTime;
             for (int i = 0; i < portraits.Length; i++)
@@ -380,10 +412,25 @@ namespace Escape4Now.Arena
             }
         }
 
+        // A kept-aspect Image lines its sprite up with the pivot, so a top-left pivot pushed the narrow skin
+        // to the left of its box. A centered pivot (same box on screen) draws it in the middle, like the Race lobby.
+        private static void CenterPivot(RectTransform rect)
+        {
+            Vector2 center = new Vector2(.5f, .5f);
+            rect.anchoredPosition += Vector2.Scale(center - rect.pivot, rect.sizeDelta);
+            rect.pivot = center;
+        }
+
         // Refresh controller feedback and let Cancel close assignment or the controller panel.
         private void Update()
         {
             BobPortraits();
+            if (lockerCards != null)
+            {
+                foreach (var card in lockerCards) card.Refresh();
+                // Linking or unlinking can change whether BOT is allowed, so the switch is repainted too.
+                RefreshRoles();
+            }
             if (padFooter == null)
                 return;
             for (int i = 0; i < padButtons.Length; i++)
@@ -577,8 +624,9 @@ namespace Escape4Now.Arena
                 bool bot = IsBot(i);
                 Color color = match.GetPlayerColor(i);
                 PaintRole(humanRoles[i], !bot, color, true);
-                PaintRole(botRoles[i], bot, color, i > 0);
-                botRoles[i].interactable = i > 0;
+                bool canBot = i > 0 && (bot || !AccountService.IsLinked(i));
+                PaintRole(botRoles[i], bot, color, canBot);
+                botRoles[i].interactable = canBot;
                 if (roleBadges != null && i < roleBadges.Length && roleBadges[i] != null)
                     roleBadges[i].text = bot ? "BOT" : "PLAYER";
             }
@@ -602,9 +650,11 @@ namespace Escape4Now.Arena
             var skin = match.Skins != null ? match.Skins.GetSkin(chosen >= 0 ? chosen : slot) : null;
             portraits[slot].sprite = skin != null ? skin.front : null;
             portraits[slot].enabled = portraits[slot].sprite != null;
+            // Always the skin's number, like the Race lobby. "Default" is just the skin with the player's own number.
             if (skinLabels != null && slot < skinLabels.Length)
-                skinLabels[slot].text = chosen < 0 ? defaultSkinLabel.ToUpperInvariant()
-                    : "SKIN " + (chosen + 1) + " / " + match.Skins.Count;
+                skinLabels[slot].text = match.Skins != null && match.Skins.Count > 0
+                    ? "SKIN " + (SkinOf(slot) + 1) + " / " + match.Skins.Count
+                    : "NO SKIN";
         }
 
         public void StartMatch()
