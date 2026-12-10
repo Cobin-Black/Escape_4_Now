@@ -46,6 +46,14 @@ namespace Escape4Now.UI
         private InputField usernameField;
         private InputField passwordField;
         private int linkingSlot;
+        private static Sprite sharedChain;
+
+        //Off when the lobby links accounts from its own LINK ACCOUNT row (the King of the Hill and Hot Potato cards),
+        //so the name boxes keep no chain button of their own.
+        public bool NameChains { get; set; } = true;
+
+        //The two-ring chain picture, made once and shared with the lobby cards.
+        public static Sprite ChainSprite => sharedChain != null ? sharedChain : sharedChain = CreateChainSprite();
 
         //Adds the chains to a lobby's name boxes. slotCanLink hides a slot's chain, such as for bots.
         //slotColor tints the popup's top band to match that player's card; older callers use the normal menu accent.
@@ -67,7 +75,7 @@ namespace Escape4Now.UI
             chains = new Button[names.Length];
             typedNames = new string[names.Length];
             showingAccount = new bool[names.Length];
-            Sprite chainSprite = CreateChainSprite();
+            Sprite chainSprite = ChainSprite;
             for (int i = 1; i < names.Length; i++)
                 chains[i] = BuildChain(i, chainSprite);
             BuildPopup((RectTransform)names[0].GetComponentInParent<Canvas>(true).rootCanvas.transform);
@@ -93,7 +101,8 @@ namespace Escape4Now.UI
             return button;
         }
 
-        private void ToggleLink(int slot)
+        //Opens the login popup for an unlinked player, or unlinks a linked one.
+        public void ToggleLink(int slot)
         {
             if (AccountService.IsBusy) return;
             if (AccountService.IsLinked(slot)) AccountService.UnlinkPlayer(slot);
@@ -110,7 +119,7 @@ namespace Escape4Now.UI
                 if (chains[i] == null) continue;
                 bool linked = AccountService.IsLinked(i);
                 bool canLink = slotCanLink == null || slotCanLink(i);
-                chains[i].gameObject.SetActive(AccountService.IsSignedIn && canLink);
+                chains[i].gameObject.SetActive(NameChains && AccountService.IsSignedIn && canLink);
                 chains[i].image.color = linked ? LinkedChainColor : UnlinkedChainColor;
             }
         }
