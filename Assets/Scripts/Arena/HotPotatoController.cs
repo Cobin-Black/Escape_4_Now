@@ -39,8 +39,8 @@ namespace Escape4Now.Arena
         private bool dashEnabled = true;
         [SerializeField, Min(0f), Tooltip("Seconds before a player can dash again. Inspector only; not in the Options page.")]
         private float dashCooldown = 3f;
-        [SerializeField, Min(0f), Tooltip("How far a dash carries the player, in world units.")]
-        private float dashDistance = 2.5f;
+        [SerializeField, Min(0f), Tooltip("How far a dash carries the player, in world units (about one tile at 1). Keep it short.")]
+        private float dashDistance = 1f;
         [SerializeField, Min(.01f), Tooltip("How long the dash burst lasts, in seconds.")]
         private float dashSeconds = .15f;
 
