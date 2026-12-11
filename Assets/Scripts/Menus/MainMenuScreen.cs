@@ -78,6 +78,11 @@ namespace Escape4Now.Menus
 
         private int music = 5;
         private int sfx = DefaultSfx;
+        // True while a keyboard or controller is changing the Settings page. settingsRow is the row it is on:
+        // 0 Music, 1 Sound effects, 2 Screen.
+        private bool editingSettings;
+        private int settingsRow;
+        private const int SettingsRows = 3;
         private string toast = "";
         private float toastUntil;
         private GUIStyle h2, menuTitle, menuSub, body, small, smallBold, button, tagStyle, logoShade, logoNow, idStyle, passTitle, stamp, keyName;
@@ -126,6 +131,11 @@ namespace Escape4Now.Menus
                 else if (submitAction?.WasPressedThisFrame() == true) StartSurvivalTutorial(tutorialChoiceIndex);
                 return;
             }
+            if (editingSettings)
+            {
+                UpdateSettingsInput(navigation, previous);
+                return;
+            }
             if (section == Section.GameMode && infoMode < 0 && TutorialKeyPressed())
             {
                 StartTutorial();
@@ -154,6 +164,7 @@ namespace Escape4Now.Menus
         private void SetSection(Section next)
         {
             if (section != next) tutorialChoice = false;
+            if (section != next) editingSettings = false;
             if (section != next) infoMode = -1;
             section = next;
         }
@@ -173,6 +184,7 @@ namespace Escape4Now.Menus
             {
                 case Section.Online: StartOnlineMode(); break;
                 case Section.GameMode: StartMode(); break;
+                case Section.Settings: editingSettings = true; settingsRow = 0; break;
                 case Section.Quit: QuitGame(); break;
             }
         }
@@ -502,6 +514,13 @@ namespace Escape4Now.Menus
             DrawSlider(new Rect(inner.x, inner.y + 70f, inner.width, 44f), "Music", ref music, MusicKey);
             DrawSlider(new Rect(inner.x, inner.y + 128f, inner.width, 44f), "Sound effects", ref sfx, SfxKey);
             GameVolume.ApplySoundEffects(sfx);
+            DrawScreenToggle(new Rect(inner.x, inner.y + 186f, inner.width, 44f));
+            // Outline the row a keyboard or controller is changing, and say how to start or stop.
+            if (editingSettings) Outline(new Rect(inner.x - 10f, inner.y + 64f + settingsRow * 58f, inner.width + 20f, 56f), 3f, accent);
+            string hint = editingSettings
+                ? "Up / down picks a setting, left / right changes it. " + CancelLabel() + " when you're done."
+                : "Press " + SubmitLabel() + " to change these with a keyboard or controller.";
+            Label(new Rect(inner.x, inner.y + 252f, inner.width, 30f), hint, small, Muted);
 
             
         }
@@ -529,6 +548,62 @@ namespace Escape4Now.Menus
                 PlayerPrefs.SetInt(key, value);
                 PlayerPrefs.Save();
             }
+        }
+
+        // Keyboard and controller control of the Settings page. Cancel goes back to the menu on the left.
+        private void UpdateSettingsInput(Vector2 navigation, Vector2 previous)
+        {
+            if (cancelAction?.WasPressedThisFrame() == true) { editingSettings = false; return; }
+            if (navigation.y > navigationThreshold && previous.y <= navigationThreshold) settingsRow = (settingsRow + SettingsRows - 1) % SettingsRows;
+            if (navigation.y < -navigationThreshold && previous.y >= -navigationThreshold) settingsRow = (settingsRow + 1) % SettingsRows;
+            int step = 0;
+            if (navigation.x > navigationThreshold && previous.x <= navigationThreshold) step = 1;
+            if (navigation.x < -navigationThreshold && previous.x >= -navigationThreshold) step = -1;
+            bool submit = submitAction?.WasPressedThisFrame() == true;
+            switch (settingsRow)
+            {
+                case 0: ChangeSetting(ref music, step, MusicKey); break;
+                case 1: ChangeSetting(ref sfx, step, SfxKey); GameVolume.ApplySoundEffects(sfx); break;
+                case 2: if (step != 0 || submit) ToggleFullscreen(); break;
+            }
+        }
+
+        // Moves a volume slider one step and saves it, the same as clicking its - or + button.
+        private static void ChangeSetting(ref int value, int step, string key)
+        {
+            int next = Mathf.Clamp(value + step, 0, GameVolume.Steps);
+            if (next == value) return;
+            value = next;
+            PlayerPrefs.SetInt(key, value);
+            PlayerPrefs.Save();
+        }
+
+        // The Screen row: shows fullscreen or windowed, and switches when clicked.
+        private void DrawScreenToggle(Rect row)
+        {
+            Label(new Rect(row.x, row.y, 150f, row.height), "Screen", Text(MonoFont, 16), Color.white);
+            Rect choice = new Rect(row.x + 164f, row.y, 44f + 14f + 8f * 25f + 44f, 44f);
+            Block(choice, Ink, Hex("#44444f"), 2f, Color.clear, 0f);
+            Label(choice, Screen.fullScreenMode == FullScreenMode.Windowed ? "WINDOWED" : "FULLSCREEN", Text(Bungee, 18, TextAnchor.MiddleCenter), Color.white);
+            if (Hit(choice)) ToggleFullscreen();
+        }
+
+        // Switches between fullscreen and a 1280x720 window. Unity remembers the choice for the next launch.
+        private static void ToggleFullscreen()
+        {
+            if (Screen.fullScreenMode == FullScreenMode.Windowed)
+                Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow);
+            else
+                Screen.SetResolution(Mathf.Min(1280, Display.main.systemWidth), Mathf.Min(720, Display.main.systemHeight), FullScreenMode.Windowed);
+        }
+
+        // Button names for the Settings hint: the keyboard keys, or the controller's A / Cross and B / Circle.
+        private static string SubmitLabel() => PadButtonLabel("buttonSouth", "ENTER");
+        private static string CancelLabel() => PadButtonLabel("buttonEast", "ESC");
+        private static string PadButtonLabel(string control, string key)
+        {
+            Gamepad pad = Gamepad.current;
+            return pad != null ? Escape4Now.Input.ControllerGlyphs.ControlName(Escape4Now.Input.ControllerGlyphs.FamilyOf(pad), control) : key;
         }
 
         private void DrawAccount(Rect inner)
