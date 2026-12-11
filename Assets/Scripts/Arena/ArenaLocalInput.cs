@@ -14,11 +14,12 @@ namespace Escape4Now.Arena
         private const string MoveAction = "Move";
         private const string PassAction = "Potato Pass";
         private const string AttackAction = "Attack";
+        private const string DashAction = "Dash";
         // Older keyboard layouts only have one action key named Tag; it doubles as Pass and Attack.
         private const string LegacyActionKey = "Tag";
 
         private InputActionAsset owned;
-        private InputAction move, passAction, attackAction;
+        private InputAction move, passAction, attackAction, dashAction;
         // A bot slot has no keyboard or controller. ArenaBotController sets these values instead.
         private bool isBot, botPass, botAttack;
         private Vector2 botMovement;
@@ -26,6 +27,8 @@ namespace Escape4Now.Arena
         public Vector2 Move => isBot ? botMovement : move != null ? Vector2.ClampMagnitude(move.ReadValue<Vector2>(), 1) : Vector2.zero;
         public bool PassPressed => isBot ? botPass : passAction != null && passAction.WasPressedThisFrame();
         public bool AttackPressed => isBot ? botAttack : attackAction != null && attackAction.WasPressedThisFrame();
+        // Hot Potato dash. Bots do not dash.
+        public bool DashPressed => !isBot && dashAction != null && dashAction.WasPressedThisFrame();
         // Kept for existing callers.
         public bool TagPressed => PassPressed;
         public bool UseItemPressed => AttackPressed;
@@ -45,6 +48,7 @@ namespace Escape4Now.Arena
             move = map.FindAction(MoveAction, true);
             passAction = map.FindAction(PassAction, false);
             attackAction = map.FindAction(AttackAction, false);
+            dashAction = map.FindAction(DashAction, false);
             map.Enable();
         }
 
@@ -63,8 +67,9 @@ namespace Escape4Now.Arena
             move = map.FindAction(MoveAction, true);
             passAction = map.FindAction(PassAction, false);
             attackAction = map.FindAction(AttackAction, false);
+            dashAction = map.FindAction(DashAction, false);
             if (reservedKeys != null && reservedKeys.Count > 0)
-                foreach (InputAction action in new[] { move, passAction, attackAction })
+                foreach (InputAction action in new[] { move, passAction, attackAction, dashAction })
                     DisableReservedKeys(action, reservedKeys);
             map.Enable();
         }
@@ -109,6 +114,7 @@ namespace Escape4Now.Arena
             move = map.FindAction(MoveAction, true);
             passAction = map.FindAction(PassAction, false) ?? map.FindAction(LegacyActionKey, false);
             attackAction = map.FindAction(AttackAction, false) ?? map.FindAction(LegacyActionKey, false);
+            dashAction = map.FindAction(DashAction, false);
             map.Enable();
         }
 
@@ -147,7 +153,7 @@ namespace Escape4Now.Arena
             }
 
             owned = null;
-            move = passAction = attackAction = null;
+            move = passAction = attackAction = dashAction = null;
             Gamepad = null;
             KeyboardLayout = -1;
             isBot = botPass = botAttack = false;

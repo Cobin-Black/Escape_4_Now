@@ -73,6 +73,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             public Vector2 move;
             // These saved packet names carry Potato Pass and Attack, respectively.
             public bool tag, useItem;
+            public bool dash;
             public int pause;
             public int sequence;
         }
@@ -322,7 +323,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
         {
             if (arena.Playing && !arena.Paused && slot < arena.Players.Count && arena.Players[slot].Alive)
             {
-                arena.Players[slot].SetOnlineInput(packet.move, packet.tag, packet.useItem);
+                arena.Players[slot].SetOnlineInput(packet.move, packet.tag, packet.useItem, packet.dash);
                 appliedInput[slot] = packet.sequence;
                 inputAge[slot] = 0;
                 inputArrived[slot] = Time.unscaledTime;
@@ -353,14 +354,15 @@ namespace Escape4Now.Multiplayer.RelayTesting
             if (!arena.Playing || input == null) return;
             bool tag = input.PassPressed;
             bool useItem = input.AttackPressed;
+            bool dash = input.DashPressed;
             Vector2 movement = input.Move;
             bool changed = (movement - lastSentMovement).sqrMagnitude >= inputChangeThreshold * inputChangeThreshold;
-            if (!tag && !useItem && !changed && Time.unscaledTime < nextInput) return;
+            if (!tag && !useItem && !dash && !changed && Time.unscaledTime < nextInput) return;
             nextInput = Time.unscaledTime + 1f / inputUpdatesPerSecond;
             lastSentMovement = movement;
             session.SubmitModeInput(JsonUtility.ToJson(new InputPacket
             {
-                move = movement, tag = tag, useItem = useItem, sequence = presentation != null ? presentation.InputSequence : 0
+                move = movement, tag = tag, useItem = useItem, dash = dash, sequence = presentation != null ? presentation.InputSequence : 0
             }));
         }
 

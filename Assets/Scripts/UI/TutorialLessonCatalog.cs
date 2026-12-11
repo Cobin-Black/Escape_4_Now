@@ -5,8 +5,8 @@ using UnityEngine;
 
 namespace Escape4Now.UI
 {
-    public enum TutorialTarget { None, Hud, Player, Item, Inventory, Storage, Event, Exit }
-    public enum TutorialAction { None, Roll, Move, Interact, UseItem }
+    public enum TutorialTarget { None, Hud, Player, Item, Inventory, Storage, Event, Exit, Opponent }
+    public enum TutorialAction { None, Roll, Move, Interact, UseItem, KeyBattle }
     [CreateAssetMenu(menuName = "Escape 4 Now/Tutorial Lesson Catalog")]
     public sealed class TutorialLessonCatalog : ScriptableObject
     {

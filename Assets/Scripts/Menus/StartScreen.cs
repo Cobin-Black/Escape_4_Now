@@ -47,6 +47,29 @@ namespace Escape4Now.Menus
                 return;
             }
             if (keyboard != null && (keyboard.spaceKey.wasPressedThisFrame || keyboard.enterKey.wasPressedThisFrame)) GoToMainMenu();
+            // A controller starts the game with Start or A (Cross on PlayStation).
+            else foreach (Gamepad pad in Gamepad.all)
+                if (pad.startButton.wasPressedThisFrame || pad.buttonSouth.wasPressedThisFrame) { GoToMainMenu(); break; }
+        }
+
+        // With a controller plugged in, the prompt also names its Start and A / Cross buttons.
+        private static string PressPrompt()
+        {
+            Gamepad pad = Gamepad.current;
+            if (pad == null) return "PRESS SPACE TO ROLL IN";
+            var family = Escape4Now.Input.ControllerGlyphs.FamilyOf(pad);
+            return "PRESS SPACE, " + Escape4Now.Input.ControllerGlyphs.ControlName(family, "start") + " OR "
+                + Escape4Now.Input.ControllerGlyphs.ControlName(family, "buttonSouth") + " TO ROLL IN";
+        }
+
+        //Closes the game. In the editor this stops Play mode, since Application.Quit does nothing there.
+        private static void QuitGame()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         private void GoToMainMenu()
@@ -98,7 +121,10 @@ namespace Escape4Now.Menus
             DrawFloatingDie(new Rect(ox + 1006f, 470f, 44f, 44f), -30f, 2f, Hex("#5b1f6e"), 0, t);
 
             DrawTape(new Rect(-40f, 28f, w + 80f, 46f), -3f, t * 45f, "DO NOT CROSS · SCHOOL CLOSED");
-            DrawExitSign(new Rect(ox + 1280f - 60f - 132f, 100f, 132f, 44f), t);
+            Rect exitSign = new Rect(ox + 1280f - 60f - 132f, 100f, 132f, 44f);
+            DrawExitSign(exitSign, t);
+            //The EXIT sign closes the game. It was only drawn before, so clicking it did nothing.
+            if (!showLogin && Hit(exitSign)) QuitGame();
 
             //Title, gently bobbing.
             float bob = Mathf.Sin(t * Mathf.PI * 2f / 3f) * 3f - 3f;
@@ -126,7 +152,7 @@ namespace Escape4Now.Menus
             Block(key, Ink, Color.white, 4f, Color.clear, 0f);
             Label(key, "S P A C E", keyStyle, Color.white);
             if ((t % 1.1f) < 0.55f)
-                Label(new Rect(ox, 560f, DesignWidth, 40f), "PRESS SPACE TO ROLL IN", pressStyle, Color.white, default, 0f, Navy, 3f);
+                Label(new Rect(ox, 560f, DesignWidth, 40f), PressPrompt(), pressStyle, Color.white, default, 0f, Navy, 3f);
             if (!showLogin && (Hit(key) || Hit(new Rect(ox + 300f, 560f, 680f, 40f)))) GoToMainMenu();
 
             DrawTape(new Rect(-40f, 664f, w + 80f, 30f), 1.5f, -t * 45f, null);

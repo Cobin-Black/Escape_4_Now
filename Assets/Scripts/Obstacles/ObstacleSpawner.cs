@@ -60,6 +60,10 @@ namespace Escape4Now.Obstacles
         public void ForceObstacleTile(Vector2Int cell) { forcedObstacleCell = cell; }
         //Optional furniture (such as the hallway Lockers) to place on the forced tile instead of a random obstacle.
         public void ForceObstaclePrefab(SchoolFurniture prefab) { forcedObstaclePrefab = prefab; }
+        //Tutorial: the forced obstacle uses this locker model, turned to this side (South and West face the camera).
+        public void ForceObstacleModel(ObstacleGridControl prefab, ObstacleFacing facing) { forcedModelPrefab = prefab; forcedFacing = facing; }
+        private ObstacleGridControl forcedModelPrefab;
+        private ObstacleFacing? forcedFacing;
 
         private void Awake()
         {
@@ -335,8 +339,8 @@ namespace Escape4Now.Obstacles
                 Vector2Int cell = forcedObstacleCell.Value;
                 bool canForce = emptyTiles.Remove(cell) || (map.IsWalkable(cell) && !map.IsOccupied(cell)
                     && !map.IsExit(cell) && (mapEvents == null || !mapEvents.HasEvent(cell)) && !HasItemAt(cell));
-                bool spawned = canForce && (forcedObstaclePrefab != null
-                    ? SpawnFurniture(cell, forcedObstaclePrefab) : SpawnObstacle(cell));
+                bool spawned = canForce && (forcedModelPrefab != null ? SpawnObstacle(cell, forcedModelPrefab, forcedFacing)
+                    : forcedObstaclePrefab != null ? SpawnFurniture(cell, forcedObstaclePrefab) : SpawnObstacle(cell));
                 if (spawned)
                 {
                     placed++;
@@ -448,9 +452,9 @@ namespace Escape4Now.Obstacles
         }
 
         //Creates an empty obstacle. The shared item pool fills containers afterward.
-        private bool SpawnObstacle(Vector2Int cell)
+        private bool SpawnObstacle(Vector2Int cell, ObstacleGridControl chosen = null, ObstacleFacing? facing = null)
         {
-            ObstacleGridControl prefab = PickRandom(new List<ObstacleGridControl>(GetObstaclePrefabs<ObstacleGridControl>(SchoolRoomType.None)).ToArray());
+            ObstacleGridControl prefab = chosen != null ? chosen : PickRandom(new List<ObstacleGridControl>(GetObstaclePrefabs<ObstacleGridControl>(SchoolRoomType.None)).ToArray());
             if (prefab == null)
             {
                 return false;
@@ -466,7 +470,7 @@ namespace Escape4Now.Obstacles
             }
 
             //Put the back toward a wall and leave the door facing open hallway floor.
-            obstacle.SetFacing(map.GetObstacleFacing(cell));
+            obstacle.SetFacing(facing ?? map.GetObstacleFacing(cell));
             obstacle.IsInteractable = true;
             ObstacleStorage storage = obstacle.GetComponent<ObstacleStorage>();
             if (storage == null) storage = obstacle.gameObject.AddComponent<ObstacleStorage>();

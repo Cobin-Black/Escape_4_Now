@@ -42,9 +42,23 @@ namespace Escape4Now.Arena
 
         private bool LobbyShowing => view != null && view.gameObject.activeInHierarchy;
 
+        // True while the Options page is up, or on the frame it closed, so the lobby underneath
+        // doesn't also use that same Escape / B press to go back to the main menu.
+        public bool BlocksBack => open || closedFrame == Time.frameCount;
+        private int closedFrame = -1;
+
         private void Update()
         {
             if (!LobbyShowing && open) SetOpen(false);
+            if (!open) return;
+            // Escape, Select or East steps back: Custom page to Options, Options to the lobby.
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            bool back = keyboard != null && keyboard.escapeKey.wasPressedThisFrame;
+            foreach (var pad in UnityEngine.InputSystem.Gamepad.all)
+                back |= pad.selectButton.wasPressedThisFrame || pad.buttonEast.wasPressedThisFrame;
+            if (!back) return;
+            if (customOpen) customOpen = false;
+            else { SetOpen(false); closedFrame = Time.frameCount; }
         }
 
         //While the Options page is up, the lobby underneath can't be clicked or started by keyboard.
@@ -245,8 +259,21 @@ namespace Escape4Now.Arena
                 changed = true;
             }
             int normalScore = match is KingOfTheHillController hill ? hill.ScoreToWinFor(1) : -1;
-            Kit.Label(new Rect(win.x + 18f, win.y + 152f, win.width - 36f, win.height - 160f),
-                OptionsText.WinNote(rules, normalScore), Kit.Text(Kit.MonoFont, 12, TextAnchor.UpperLeft, true), Kit.Soft);
+            float normalHill = match is KingOfTheHillController hillMatch ? hillMatch.NormalHillSeconds : -1f;
+            // The note is measured so the HILL MOVES EVERY section always starts below it, never on top of it.
+            GUIStyle noteStyle = Kit.Text(Kit.MonoFont, 11, TextAnchor.UpperLeft, true);
+            string winNote = OptionsText.WinNote(rules, normalScore);
+            float noteHeight = noteStyle.CalcHeight(new GUIContent(winNote), win.width - 36f);
+            Kit.Label(new Rect(win.x + 18f, win.y + 148f, win.width - 36f, noteHeight), winNote, noteStyle, Kit.Soft);
+
+            // How often the hill moves to a new spot.
+            float hillTop = Mathf.Clamp(148f + noteHeight + 10f, 236f, win.height - 96f);
+            Kit.Label(new Rect(win.x + 18f, win.y + hillTop, 260f, 20f), "HILL MOVES EVERY", Kit.Text(Kit.Bungee, 14, TextAnchor.MiddleLeft), ArcadeLobbyScreen.PaleBlue);
+            int hillStep = CustomRulesGui.Stepper(new Rect(win.x + 18f, win.y + hillTop + 24f, win.width - 36f, 36f), OptionsText.HillMoveValue(rules),
+                rules.hillSeconds > HillCustomRules.MinHillSeconds, rules.hillSeconds < HillCustomRules.MaxHillSeconds, Accent);
+            if (hillStep != 0) { rules.hillSeconds += hillStep * HillCustomRules.HillStep; changed = true; }
+            Kit.Label(new Rect(win.x + 18f, win.y + hillTop + 64f, win.width - 36f, Mathf.Max(20f, win.height - hillTop - 66f)),
+                OptionsText.HillMoveNote(normalHill), Kit.Text(Kit.MonoFont, 11, TextAnchor.UpperLeft, true), Kit.Soft);
             return changed;
         }
 

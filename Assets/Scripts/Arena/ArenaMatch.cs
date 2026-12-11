@@ -79,6 +79,8 @@ namespace Escape4Now.Arena
         public bool Playing { get; protected set; }
         public bool Paused { get; private set; }
         public string Result { get; private set; } = "";
+        // Set by a tutorial: leaving or finishing the match loads this scene instead of returning to setup.
+        public string ReturnSceneOverride { get; set; }
         //Lobby slot of the last match's winner, or -1 when nobody won. Online guests get it from the host.
         public int WinnerSlot { get; private set; } = -1;
         //The leaderboard this mode's results are saved to.

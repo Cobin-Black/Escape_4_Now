@@ -14,7 +14,7 @@ namespace Escape4Now.Arena
         private string objective = "Control the moving hill and reach the score target first.";
 
         [SerializeField, Tooltip("Points to win on Normal.")] private int scoreToWin = 100;
-        [SerializeField, Tooltip("Seconds before the hill moves.")] private float hillDuration = 30f;
+        [SerializeField, Min(1f), Tooltip("Seconds before the hill moves (Normal and default Custom). Custom matches can change it on the Options page.")] private float hillDuration = 20f;
         [SerializeField, Tooltip("Respawn wait on Normal, in seconds.")] private float respawnDuration = 10f;
 
         [Header("Difficulty (Options page)")]
@@ -43,9 +43,17 @@ namespace Escape4Now.Arena
         // Respawn wait for a difficulty. 0 = Easy, 1 = Normal, 2 = Hard.
         public float RespawnSecondsFor(int level) => ModeOptions.PickForDifficulty(level, easyRespawnSeconds, respawnDuration, hardRespawnSeconds);
         // How long the hill stays in one spot. The Options page shows this too.
-        public float HillSeconds => hillDuration;
+        public float HillSeconds => TutorialHillSeconds > 0f ? TutorialHillSeconds : HillCustomRules.InPlay ? HillCustomRules.Current.hillSeconds : hillDuration;
+        // The Inspector value, which Normal and the difficulty cards use.
+        public float NormalHillSeconds => hillDuration;
+        // Tutorials: score target and hill interval overrides (0 = use the normal rules).
+        public int TutorialScoreToWin { get; set; }
+        public float TutorialHillSeconds { get; set; }
+        // Tutorials: when true the match starts without floor items, and the hill can be held back.
+        public bool TutorialSkipItems { get; set; }
+        public bool TutorialHideHill { get; set; }
         // Points to win: a Custom match's own target, otherwise the current difficulty's. Online this is the host's pick.
-        public int ScoreToWin => HillCustomRules.InPlay && !HillCustomRules.Current.winByTime
+        public int ScoreToWin => TutorialScoreToWin > 0 ? TutorialScoreToWin : HillCustomRules.InPlay && !HillCustomRules.Current.winByTime
             ? HillCustomRules.Current.scoreToWin : ScoreToWinFor(ModeOptions.GetDifficulty());
         // Respawn wait for this match. A Custom match uses Normal's.
         public float RespawnSeconds => RespawnSecondsFor(HillCustomRules.InPlay ? 1 : ModeOptions.GetDifficulty());
@@ -53,7 +61,7 @@ namespace Escape4Now.Arena
 
         // A Custom match can be won on time: the clock runs down and the most points wins.
         // If the top players are tied, play goes on until one of them scores again (overtime).
-        public bool WinsOnTime => HillCustomRules.InPlay && HillCustomRules.Current.winByTime;
+        public bool WinsOnTime => TutorialScoreToWin <= 0 && HillCustomRules.InPlay && HillCustomRules.Current.winByTime;
         public float TimeLeft => timeLeft;
         public bool Overtime => WinsOnTime && timeLeft <= 0f;
         private float timeLeft;
@@ -105,7 +113,7 @@ namespace Escape4Now.Arena
             }
             timeLeft = WinsOnTime ? HillCustomRules.Current.timerSeconds : 0f;
 
-            if (itemSpawner != null)
+            if (itemSpawner != null && !TutorialSkipItems)
                 itemSpawner.SpawnItems(this);
 
             if (activeHill != null)
@@ -117,7 +125,7 @@ namespace Escape4Now.Arena
             {
                 activeHill = Instantiate(hillPrefab, transform);
                 activeHill.Initialize(Map);
-                hillTimer = hillDuration;
+                hillTimer = HillSeconds;
             }
         }
 
@@ -244,6 +252,12 @@ namespace Escape4Now.Arena
                     inventory.UseFirstItem();
             }
 
+            // Tutorials keep the hill hidden (and not scoring) until its lesson.
+            if (activeHill != null && activeHill.gameObject.activeSelf == TutorialHideHill)
+                activeHill.gameObject.SetActive(!TutorialHideHill);
+            if (TutorialHideHill)
+                return;
+
             if (activeHill == null)
                 return;
 
@@ -277,13 +291,13 @@ namespace Escape4Now.Arena
                 }
             }
 
-            // Relocate the hill every 30 seconds.
+            // Relocate the hill every HillSeconds.
             hillTimer -= dt;
 
             if (hillTimer <= 0)
             {
                 activeHill.Relocate();
-                hillTimer = hillDuration;
+                hillTimer = HillSeconds;
 
                 // Reset partial scoring progress after relocation.
                 foreach (ArenaParticipant participant in Players)

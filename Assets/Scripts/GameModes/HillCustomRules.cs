@@ -12,6 +12,8 @@ namespace Escape4Now.GameModes
     public sealed class HillCustomRules : CustomMatchRules
     {
         public const int MinScore = 25, MaxScore = 500, ScoreStep = 25;
+        // How long the hill stays in one spot before it moves, in seconds.
+        public const int MinHillSeconds = 5, MaxHillSeconds = 60, HillStep = 5;
         private static readonly int[] Choices =
         {
             (int)ArenaEventKind.SlipperyFloor, (int)ArenaEventKind.BallBarrage, (int)ArenaEventKind.BleachersMove,
@@ -24,16 +26,16 @@ namespace Escape4Now.GameModes
         // False: first to scoreToWin. True: most points when timerSeconds runs out.
         public bool winByTime;
         public int scoreToWin = 100;
+        public int hillSeconds = 20;
 
-        public HillCustomRules() { timerSeconds = 180; }
+        public HillCustomRules() { timerSeconds = 180; eventDuplicates = true; }
 
         public override int MaxTimerSeconds => 900;
         public override int[] EventChoices => Choices;
         // The count is how many different events the match picks, so it can't be more than are ticked.
         public override int EventLimit => AllowedEventKinds;
-        // Gym events happen all through the match, so there is no repeats choice.
-        public override bool HasRepeatChoice => false;
-        public override string DuplicatesLabel => "Events keep happening all match, each one again after a short break.";
+        // Ticked, each chosen event can happen again later in the match; unticked, each happens once.
+        public override string DuplicatesLabel => "Allow duplicates (the same event can appear more than once)";
         public override string EventLabel(int type) => Spaced(((ArenaEventKind)type).ToString());
         public override string EventInfo(int type)
         {
@@ -68,6 +70,9 @@ namespace Escape4Now.GameModes
         {
             base.Clamp();
             scoreToWin = Mathf.Clamp(Mathf.RoundToInt(scoreToWin / (float)ScoreStep) * ScoreStep, MinScore, MaxScore);
+            // Rules saved before this setting existed load as 0, which becomes the default.
+            if (hillSeconds <= 0) hillSeconds = 20;
+            hillSeconds = Mathf.Clamp(Mathf.RoundToInt(hillSeconds / (float)HillStep) * HillStep, MinHillSeconds, MaxHillSeconds);
         }
 
         // How the Options page and HUD describe the win rule, such as "FIRST TO 100" or "MOST POINTS IN 3:00".

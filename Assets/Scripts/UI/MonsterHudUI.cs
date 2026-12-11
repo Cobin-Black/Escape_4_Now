@@ -152,11 +152,21 @@ namespace Escape4Now.UI
             if (monster.IsAIControlled || action == null)
                 return label;
 
-            string binding = action.GetBindingDisplayString();
+            // Name the button on the device the Monster is played with: keyboard, Xbox or PlayStation.
+            string binding = Escape4Now.Input.ControllerGlyphs.ActionLabel(action, MonsterPad());
 
             return string.IsNullOrEmpty(binding)
                 ? label
                 : label + " (" + binding.ToUpperInvariant() + ")";
+        }
+
+        // The Monster player's controller, or null for the keyboard. Tutorials let any device play,
+        // so there it follows the device that was used last.
+        private static Gamepad MonsterPad()
+        {
+            if (Escape4Now.Multiplayer.ControllerHandling.OnePlayerAnyDevice) return PlayerFocusHighlight.LastUsedPad;
+            int slot = Escape4Now.Multiplayer.LocalMultiplayerSession.ActiveInputSlot;
+            return slot >= 0 ? Escape4Now.Multiplayer.ControllerHandling.GetGamepad(slot) : null;
         }
 
         // Returns READY or the remaining cooldown.

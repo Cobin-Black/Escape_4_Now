@@ -52,6 +52,9 @@ namespace Escape4Now.UI
         //so the name boxes keep no chain button of their own.
         public bool NameChains { get; set; } = true;
 
+        //True while the login popup is up, so the lobby doesn't treat its Escape as "go back to the menu".
+        public bool IsPopupOpen => popup != null && popup.activeInHierarchy;
+
         //The two-ring chain picture, made once and shared with the lobby cards.
         public static Sprite ChainSprite => sharedChain != null ? sharedChain : sharedChain = CreateChainSprite();
 

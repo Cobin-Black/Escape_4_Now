@@ -10,7 +10,7 @@ namespace Escape4Now.Multiplayer
     public sealed class LanMessage
     {
         //Older builds share or use the host's Custom rules differently (Race, Survival, King of the Hill, Hot Potato), so they cannot join this one.
-        public const int Version = 23;
+        public const int Version = 24;
         public int version = Version;
         public string kind;
         public string code;

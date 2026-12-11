@@ -18451,7 +18451,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 178, y: -12}
-  m_SizeDelta: {x: 60, y: 20}
+  m_SizeDelta: {x: 0, y: 20}
   m_Pivot: {x: 1, y: 1}
 --- !u!114 &414755854
 MonoBehaviour:
@@ -19452,7 +19452,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 178, y: -12}
-  m_SizeDelta: {x: 60, y: 20}
+  m_SizeDelta: {x: 0, y: 20}
   m_Pivot: {x: 1, y: 1}
 --- !u!114 &440352780
 MonoBehaviour:
@@ -29443,6 +29443,9 @@ MonoBehaviour:
   maxFloorItems: 10
   spawnDelay: 10
   itemSpacing: 1
+  spitballWeight: 10
+  rulerWeight: 10
+  eraserWeight: 4
 --- !u!4 &679602291
 Transform:
   m_ObjectHideFlags: 0
@@ -32355,10 +32358,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 440352779}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 48, y: 20}
+  m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &755190437
 MonoBehaviour:
@@ -65329,10 +65332,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 414755853}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 48, y: 20}
+  m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &1503180699
 MonoBehaviour:
@@ -71717,6 +71720,26 @@ MonoBehaviour:
   inputActions: {fileID: -944628639613478452, guid: 030a87bb10a744d41a556bf45bd0149d, type: 3}
   gamepadActions: {fileID: 0}
   pause: {fileID: 11400000, guid: 6653ec866ef761d4fbaf26174c331d87, type: 2}
+  botSettings:
+    startingDelay: 0.8
+    decisionSeconds: {x: 0.25, y: 0.45}
+    holderReactionSeconds: {x: 0.35, y: 0.65}
+    passAttemptSeconds: 0.35
+    repathSeconds: 0.65
+    stuckSeconds: 1.2
+    recoverySeconds: 0.7
+    hillChaseAllowance: 1.5
+    escapeTravelCost: 0.15
+    deadEndPenalty: 3
+    targetMemorySeconds: 1.2
+    rulerAttemptSeconds: 1
+    spitballAttemptSeconds: 1.5
+    blackoutDecisionScale: 1.5
+    blackoutSightTiles: 4
+    aimReactionSeconds: {x: 0.15, y: 0.35}
+    earlySwingChance: 0.15
+    looseAimScale: 1.35
+    noticeSeconds: {x: 0.3, y: 0.6}
   playerPalette: {fileID: 11400000, guid: 224f47b3a4ab437393d6610c81073a7c, type: 2}
   playerColors:
   - {r: 0.15, g: 0.7, b: 1, a: 1}
@@ -71736,8 +71759,12 @@ MonoBehaviour:
       m_Calls: []
   objective: Control the moving hill and reach the score target first.
   scoreToWin: 100
-  hillDuration: 30
+  hillDuration: 20
   respawnDuration: 10
+  easyScoreToWin: 50
+  hardScoreToWin: 150
+  easyRespawnSeconds: 5
+  hardRespawnSeconds: 15
   itemSpawner: {fileID: 679602290}
   hillPrefab: {fileID: 3408625964234453311, guid: e9e2cf646a2ef455888605782cf44cde, type: 3}
 --- !u!4 &1659485825

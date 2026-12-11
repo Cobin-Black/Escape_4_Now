@@ -21,15 +21,14 @@ namespace Escape4Now.GameModes
         // Puzzles added on top of the usual number for this many survivors.
         public int extraTasks;
 
-        public SurvivalCustomRules() { timerSeconds = 600; }
+        public SurvivalCustomRules() { timerSeconds = 600; eventDuplicates = true; }
 
         public override int MaxTimerSeconds => 1800;
         public override int[] EventChoices => Choices;
         // The count is how many different events the match picks, so it can't be more than are ticked.
         public override int EventLimit => AllowedEventKinds;
-        // Survival's events can happen more than once, as in a normal match, so there is no repeats choice.
-        public override bool HasRepeatChoice => false;
-        public override string DuplicatesLabel => "Events can happen more than once, as in a normal match.";
+        // Ticked, each chosen event can happen again later in the match; unticked, each happens once.
+        public override string DuplicatesLabel => "Allow duplicates (the same event can appear more than once)";
         public override string EventLabel(int type) => Spaced(((SurvivalEventType)type).ToString());
         public override string EventInfo(int type)
         {

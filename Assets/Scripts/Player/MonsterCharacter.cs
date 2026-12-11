@@ -121,6 +121,26 @@ namespace Escape4Now.Player
         private Vector2Int heldDirection;
 
         public bool IsAIControlled => aiControlled;
+
+        // ---- Tutorial hooks ----
+        // Fires with "Charge", "Roar" or "Stomp" whenever the Monster uses that ability.
+        public event System.Action<string> AbilityUsed;
+        public int MaximumMoves => maximumMoves;
+        // While true the Monster skips its turns straight away (the Survivor tutorial keeps it waiting).
+        public bool TutorialHoldTurns { get; set; }
+        // Tutorials: the Monster ignores all input (a finished lesson waits for the continue button).
+        public bool TutorialFrozen { get; set; }
+        // Makes every ability ready again, so a tutorial can teach them one after another.
+        public void TutorialResetCooldowns() { chargeReadyTurn = roarReadyTurn = stompReadyTurn = monsterTurn; }
+        // Moves the Monster straight to a tile (its 2x2 footprint must fit there).
+        public bool TutorialPlaceAt(Vector2Int cell)
+        {
+            if (map == null || isMoving || !IsFootprintWalkable(cell)) return false;
+            gridPosition = cell;
+            transform.position = GetFootprintWorldPosition(cell);
+            return true;
+        }
+        public bool TutorialCanStandAt(Vector2Int cell) => map != null && IsFootprintWalkable(cell);
         public InputAction RollDiceAction => rollDiceAction;
         public InputAction ChargeAction => chargeAction;
         public InputAction RoarAction => roarAction;
@@ -408,6 +428,16 @@ namespace Escape4Now.Player
                 return;
             }
 
+            if (TutorialFrozen)
+                return;
+
+            if (TutorialHoldTurns)
+            {
+                turnStarted = false;
+                turnSystem.AdvanceTurn();
+                return;
+            }
+
             if (!turnStarted)
                 BeginMonsterTurn();
 
@@ -690,6 +720,7 @@ namespace Escape4Now.Player
             }
 
             chargeReadyTurn = monsterTurn + chargeCooldown + 1;
+            AbilityUsed?.Invoke("Charge");
 
             if (hitObstacle)
                 chargeCrashed = true;
@@ -733,6 +764,7 @@ namespace Escape4Now.Player
                 }
             }
             roarReadyTurn = monsterTurn + roarCooldown + 1;
+            AbilityUsed?.Invoke("Roar");
             PlayRoarEffect();
         }
 
@@ -767,6 +799,7 @@ namespace Escape4Now.Player
             }
 
             stompReadyTurn = monsterTurn + stompCooldown + 1;
+            AbilityUsed?.Invoke("Stomp");
             PlayStompEffect();
         }
 

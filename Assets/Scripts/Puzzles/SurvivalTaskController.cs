@@ -33,6 +33,8 @@ namespace Escape4Now.Puzzles
         [SerializeField, Tooltip("{0} is the puzzle's short Map Label, or its full title when no short label is assigned.")] private string taskNameFormat = "{0}";
         public bool TaskNamesVisible => showTaskNames;
         private readonly List<SurvivalWorldMarker> stationMarkers = new List<SurvivalWorldMarker>();
+        // One station per task, in the same order as the map's task list.
+        public IReadOnlyList<SurvivalWorldMarker> StationMarkers => stationMarkers;
         private readonly List<SurvivalWorldMarker> exitMarkers = new List<SurvivalWorldMarker>();
         private System.Random random;
         public PuzzleSession Puzzle { get; private set; }

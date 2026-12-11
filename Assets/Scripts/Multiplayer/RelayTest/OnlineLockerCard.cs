@@ -73,6 +73,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
             if (session == null) return;
             slot = seat;
             if (!built) Build();
+            RefreshShoulders(connected);
             if (!connected) return;
 
             Color color = session.SlotColor(slot);
@@ -82,6 +83,52 @@ namespace Escape4Now.Multiplayer.RelayTesting
             RefreshSquares(color);
             if (survival) RefreshRoleSwitch(color, isMonster);
             BobPortrait();
+        }
+
+        private Text previousHint, nextHint;
+
+        // This computer's own card: its controller (the first device slot, as in online play) changes the skin with
+        // LB / RB (L1 / R1 on PlayStation), and those names sit under the < and > arrows. Keyboard players see none.
+        private void RefreshShoulders(bool connected)
+        {
+            if (previousHint == null) previousHint = ShoulderHint(previous);
+            if (nextHint == null) nextHint = ShoulderHint(next);
+            bool local = connected && slot == session.LocalSlot && previous.gameObject.activeInHierarchy;
+            var pad = local ? ControllerHandling.GetGamepad(0) : null;
+            ShowHint(previousHint, pad != null ? Escape4Now.Input.ControllerGlyphs.LeftShoulder(pad) : null);
+            ShowHint(nextHint, pad != null ? Escape4Now.Input.ControllerGlyphs.RightShoulder(pad) : null);
+            if (pad == null || !session.CanEditProfile) return;
+            if (pad.leftShoulder.wasPressedThisFrame) session.CycleProfileSkin(-1);
+            if (pad.rightShoulder.wasPressedThisFrame) session.CycleProfileSkin(1);
+        }
+
+        private static Text ShoulderHint(Button arrow)
+        {
+            var go = new GameObject("Shoulder Hint", typeof(RectTransform));
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(arrow.transform, false);
+            rect.anchorMin = new Vector2(0, 0);
+            rect.anchorMax = new Vector2(1, 0);
+            rect.pivot = new Vector2(.5f, 1);
+            rect.anchoredPosition = new Vector2(0, -2);
+            rect.sizeDelta = new Vector2(16, 16);
+            var text = go.AddComponent<Text>();
+            text.font = ArcadeMenuKit.MonoBoldFont;
+            text.fontSize = 11;
+            text.alignment = TextAnchor.UpperCenter;
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.verticalOverflow = VerticalWrapMode.Overflow;
+            text.color = Style.Tape;
+            text.raycastTarget = false;
+            go.SetActive(false);
+            return text;
+        }
+
+        private static void ShowHint(Text hint, string label)
+        {
+            bool show = !string.IsNullOrEmpty(label);
+            if (hint.gameObject.activeSelf != show) hint.gameObject.SetActive(show);
+            if (show) hint.text = label;
         }
 
         // The same skin bob the Race and Survival lobby draws (ArcadeLobbyScreen.DrawSkinPreview):

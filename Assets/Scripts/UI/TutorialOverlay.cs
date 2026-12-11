@@ -76,6 +76,7 @@ namespace Escape4Now.UI
         // Refresh the lesson controls and highlight from the tutorial's current progress.
         private void LateUpdate()
         {
+            EnsureSectionExtras();
             var player = context.ActivePlayer;
             panel.SetActive(tutorial != null && player != null);
             if (!panel.activeSelf) return;
@@ -97,10 +98,14 @@ namespace Escape4Now.UI
             string nextName = !tutorial.UsesSceneParts ? nextStepText : string.IsNullOrEmpty(nextPartName)
                 ? nextPartText : string.Format(nextPartFormat, partNumber + 1, nextPartName);
             var action = ResolveAction(lesson.action);
-            InputBindingHints.GetPrimaryLabels(action, bindingGroup, bindingLabels);
+            // Name the buttons of whatever the player is holding: Xbox, PlayStation or the keyboard.
+            var pad = PlayerFocusHighlight.LastUsedPad;
+            if (pad != null) ControllerGlyphs.ActionLabels(action, pad, bindingLabels);
+            else InputBindingHints.GetPrimaryLabels(action, bindingGroup, bindingLabels);
             string keys = string.Join(" / ", bindingLabels);
             body.text = lesson.body.Replace("{player}", player.name).Replace("{moves}", player.MovesRemaining.ToString())
-                .Replace("{binding}", keys).Replace("{next}", nextName);
+                .Replace("{binding}", keys).Replace("{next}", nextName)
+                .Replace("{battle}", BattleSummary()).Replace("{opponent}", tutorial.KeyBattleDummy != null ? tutorial.KeyBattleDummy.name : "the dummy");
             for (int i = 0; i < keycaps.Length; i++)
             {
                 bool show = i < bindingLabels.Count;
@@ -149,7 +154,7 @@ namespace Escape4Now.UI
             float gap = targetGap * canvas.lossyScale.x;
             float dock = dockGap * canvas.lossyScale.x;
             bool docked = id == "move-walk" || id == "items-walk" || id.StartsWith("obstacles")
-                || id.StartsWith("events") || id == "exit" || (tutorial.IsSectionComplete && !tutorial.IsFinalSection);
+                || id.StartsWith("events") || id.StartsWith("keybattle") || id == "exit" || (tutorial.IsSectionComplete && !tutorial.IsFinalSection);
             Rect card;
             if (docked)
             {
@@ -183,7 +188,13 @@ namespace Escape4Now.UI
         // Choose the guidance step from the current lesson and completed player actions.
         private string ResolveStep(PlayerCharacter player)
         {
-            if (tutorial.IsSectionComplete) return tutorial.IsFinalSection ? "done-all" : "done-section";
+            if (tutorial.IsSectionComplete)
+            {
+                // These two end cards explain what just happened before moving on.
+                if (tutorial.CurrentSection == TutorialSection.Obstacles && tutorial.TutorialObstacleEmptied) return "obstacles-empty";
+                if (tutorial.CurrentSection == TutorialSection.KeyBattle && tutorial.KeyBattleState == Tutorial_Functionality.KeyBattleStep.Done) return "keybattle-result";
+                return tutorial.IsFinalSection ? "done-all" : "done-section";
+            }
             switch (tutorial.CurrentSection)
             {
                 case TutorialSection.Movement: return player.HasRolled ? "move-walk" : "move-roll";
@@ -202,6 +213,9 @@ namespace Escape4Now.UI
                     }
                     return "obstacles-find";
                 case TutorialSection.EventTriggers: return tutorial.ShowsAllEventTypes ? "events-all" : "events";
+                case TutorialSection.KeyBattle:
+                    if (tutorial.KeyBattleState == Tutorial_Functionality.KeyBattleStep.Ready || tutorial.KeyBattleState == Tutorial_Functionality.KeyBattleStep.Rolling) return "keybattle-press";
+                    return player.HasRolled ? "keybattle-approach" : "keybattle-roll";
                 default: return "exit";
             }
         }
@@ -218,6 +232,7 @@ namespace Escape4Now.UI
                     return context.ActivePlayer != null && !context.ActivePlayer.HasRolled ? input.RollDice : input.Move;
                 case TutorialAction.Interact: return input.Interact;
                 case TutorialAction.UseItem: return input.UseItem;
+                case TutorialAction.KeyBattle: return input.KeyBattle;
                 default: return null;
             }
         }
@@ -231,6 +246,7 @@ namespace Escape4Now.UI
                 case TutorialTarget.Item: return tutorial.TutorialItem != null ? BoundsRect(tutorial.TutorialItem.gameObject) : null;
                 case TutorialTarget.Inventory: return inventory.PanelRect.width > 0f ? inventory.PanelRect : (Rect?)null;
                 case TutorialTarget.Storage: return tutorial.TutorialObstacle != null ? BoundsRect(tutorial.TutorialObstacle.gameObject) : null;
+                case TutorialTarget.Opponent: return tutorial.KeyBattleDummy != null ? BoundsRect(tutorial.KeyBattleDummy.gameObject) : null;
                 case TutorialTarget.Event:
                     EventTileMarker nearest = null;
                     float best = float.MaxValue;
@@ -272,6 +288,45 @@ namespace Escape4Now.UI
             var max = camera.WorldToScreenPoint(bounds.max);
             if (min.z <= 0f || max.z <= 0f) return null;
             return Rect.MinMaxRect(min.x, Screen.height - max.y, max.x, Screen.height - min.y);
+        }
+
+        private bool extrasReady;
+
+        // Saved scenes list five sections with five progress dots. The Key Battle section was added before Exit,
+        // so slot its name in and copy a dot, keeping the scene's own look.
+        private void EnsureSectionExtras()
+        {
+            if (extrasReady) return;
+            extrasReady = true;
+            int total = System.Enum.GetValues(typeof(TutorialSection)).Length;
+            if (sectionNames != null && sectionNames.Length < total && System.Array.IndexOf(sectionNames, "Key Battle") < 0)
+            {
+                var names = new List<string>(sectionNames);
+                names.Insert(Mathf.Min((int)TutorialSection.KeyBattle - 1, names.Count), "Key Battle");
+                sectionNames = names.ToArray();
+            }
+            if (progressDots != null && progressDots.Length > 0 && progressDots.Length < total)
+            {
+                var dots = new List<Image>(progressDots);
+                while (dots.Count < total)
+                {
+                    var last = dots[dots.Count - 1];
+                    var copy = Instantiate(last, last.transform.parent);
+                    copy.transform.SetSiblingIndex(last.transform.GetSiblingIndex() + 1);
+                    dots.Add(copy);
+                }
+                progressDots = dots.ToArray();
+            }
+        }
+
+        // "You rolled 5, the dummy rolled 3. You took the key!" for the Key Battle result card.
+        private string BattleSummary()
+        {
+            if (tutorial == null || tutorial.KeyBattleState != Tutorial_Functionality.KeyBattleStep.Done) return "";
+            string opponent = tutorial.KeyBattleDummy != null ? tutorial.KeyBattleDummy.name : "The dummy";
+            string ties = tutorial.BattleRerolls > 0 ? " (after " + tutorial.BattleRerolls + (tutorial.BattleRerolls == 1 ? " tie" : " ties") + ", rolled again)" : "";
+            return "You rolled " + tutorial.PlayerBattleRoll + ", " + opponent + " rolled " + tutorial.DummyBattleRoll + ties + ". "
+                + (tutorial.PlayerWonBattle ? "You won and took the key!" : opponent + " won and kept the key.");
         }
 
         public void Restart() { tutorial.RestartCurrentSection(); }

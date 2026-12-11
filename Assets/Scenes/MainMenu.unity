@@ -304,17 +304,15 @@ MonoBehaviour:
   menuRowHeight: 66
   menuRowGap: 12
   MenuTitles:
-  - ONLINE MODE
   - GAME MODE
-  - START TUTORIAL
+  - ONLINE MODE
   - SETTINGS
   - LEADERBOARD
   - ACCOUNT
   - QUIT
   MenuSubtitles:
-  - Play together over the internet
   - Pick how you want to play
-  - New here? Start with this
+  - Play together over the internet
   - Sound, screen, controls
   - Wins and fastest times
   - Match history and log out

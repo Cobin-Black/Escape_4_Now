@@ -112,15 +112,21 @@ namespace Escape4Now.Menus
             if (!Showing) return;
             SyncAccounts();
 
+            //A controller's Select (View / Share) or East (B / Circle) works like Escape.
+            bool padBack = false;
+            foreach (Gamepad pad in Gamepad.all)
+                padBack |= pad.selectButton.wasPressedThisFrame || pad.buttonEast.wasPressedThisFrame;
+            if (linkingSlot < 0 && !optionsOpen && !customOpen) StepSkinsWithShoulders();
+
             Keyboard k = Keyboard.current;
-            if (k == null) return;
+            bool escape = padBack || (k != null && k.escapeKey.wasPressedThisFrame);
             if (linkingSlot >= 0)
             {
                 //The link popup takes Escape, so it never sends the players back to the menu.
-                if (k.escapeKey.wasPressedThisFrame && !AccountService.IsBusy) CloseLink();
+                if (escape && !AccountService.IsBusy) CloseLink();
                 return;
             }
-            if (k.escapeKey.wasPressedThisFrame)
+            if (escape)
             {
                 //Escape first stops a controller reassignment that is waiting for a button press.
                 if (customOpen) { customOpen = false; return; }
@@ -129,8 +135,22 @@ namespace Escape4Now.Menus
                 else if (GUIUtility.keyboardControl != 0) GUIUtility.keyboardControl = 0;
                 else BackToMenu();
             }
-            else if (GUIUtility.keyboardControl == 0 && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame))
+            else if (k != null && GUIUtility.keyboardControl == 0 && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame))
                 StartMatch();
+        }
+
+        //Each player's own controller changes their skin with LB / RB (L1 / R1 on PlayStation).
+        private void StepSkinsWithShoulders()
+        {
+            if (session.Skins == null || session.Skins.Count < 2) return;
+            for (int i = 0; i < session.PlayerCount && i < ControllerHandling.MaxSlots; i++)
+            {
+                if (session.IsBotPlayer(i)) continue;
+                Gamepad pad = ControllerHandling.GetGamepad(i);
+                if (pad == null) continue;
+                if (pad.leftShoulder.wasPressedThisFrame) CycleSkin(i, -1);
+                if (pad.rightShoulder.wasPressedThisFrame) CycleSkin(i, 1);
+            }
         }
 
         private void OnDisable()
@@ -701,6 +721,14 @@ private int OptionChoice(Rect row, string label, string note, string[] names, in
                 Fill(next, BoxNavy);
                 Label(prev, "<", arrowStyle, Color.white);
                 Label(next, ">", arrowStyle, Color.white);
+                //This player's controller buttons for the arrows. Keyboard players and bots don't get them.
+                Gamepad pad = bot ? null : ControllerHandling.GetGamepad(i);
+                if (pad != null)
+                {
+                    GUIStyle shoulder = Text(MonoBoldFont, 10, TextAnchor.UpperCenter);
+                    Label(new Rect(prev.x - 6f, prev.yMax + 2f, prev.width + 12f, 14f), Escape4Now.Input.ControllerGlyphs.LeftShoulder(pad), shoulder, Tape);
+                    Label(new Rect(next.x - 6f, next.yMax + 2f, next.width + 12f, 14f), Escape4Now.Input.ControllerGlyphs.RightShoulder(pad), shoulder, Tape);
+                }
                 if (Hit(prev)) CycleSkin(i, -1);
                 if (Hit(next)) CycleSkin(i, 1);
             }

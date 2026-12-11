@@ -152262,7 +152262,7 @@ MonoBehaviour:
       m_Calls: []
   objective: Control the moving hill and reach the score target first.
   scoreToWin: 100
-  hillDuration: 30
+  hillDuration: 20
   respawnDuration: 10
   itemSpawner: {fileID: 679602290}
   hillPrefab: {fileID: 3408625964234453311, guid: e9e2cf646a2ef455888605782cf44cde, type: 3}

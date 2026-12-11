@@ -77,7 +77,12 @@ namespace Escape4Now.GameModes
         }
 
         public override bool TimerExpirationIsWin => false;
-        public bool ExitsUnlocked => Objectives != null && CompletedPuzzles >= Objectives.Required;
+        // Tasks needed to unlock the exits. The Survivor tutorial lowers it to one (0 = the map's own number).
+        public int TutorialRequiredTasks { get; set; }
+        public int RequiredTasks => TutorialRequiredTasks > 0 ? TutorialRequiredTasks : Objectives != null ? Objectives.Required : 0;
+        // The Survivor tutorial opens the exits straight away when the escape lesson is retried.
+        public bool TutorialExitsOpen { get; set; }
+        public bool ExitsUnlocked => Objectives != null && (TutorialExitsOpen || CompletedPuzzles >= RequiredTasks);
         public int CompletedPuzzles { get; private set; }
 
         public SurvivalRole RoleOf(PlayerCharacter player) => player != null && roles.TryGetValue(player, out var role) ? role : SurvivalRole.Survivor;
@@ -106,7 +111,7 @@ namespace Escape4Now.GameModes
             return true;
         }
 
-        public override string GetObjective(PlayerCharacter player) => rules == null ? "" : ExitsUnlocked ? rules.unlockedObjective : string.Format(rules.objectiveFormat, CompletedPuzzles, Objectives != null ? Objectives.Required : 0);
+        public override string GetObjective(PlayerCharacter player) => rules == null ? "" : ExitsUnlocked ? rules.unlockedObjective : string.Format(rules.objectiveFormat, CompletedPuzzles, RequiredTasks);
         public override bool CanUseExit(PlayerCharacter player) => started && ExitsUnlocked && IsActiveSurvivor(player);
         public override bool FinishMovementTurn(PlayerCharacter player) => !tasks.CanInteract(player);
         public override bool AutoEndStrandedTurn => true;
