@@ -9,6 +9,12 @@ namespace Escape4Now.Audio
     {
         //The sliders have 8 steps above silent.
         public const int Steps = 8;
+        //Where the two settings are saved, and their values before the player changes them.
+        //The main menu's Settings page uses the same keys and defaults.
+        public const string MusicKey = "E4N_Music";
+        public const string SfxKey = "E4N_Sfx";
+        public const int DefaultMusic = 5;
+        public const int DefaultSfx = 6;
 
         //Ears hear volume on a curve, so a straight line makes the top steps sound alike and the
         //bottom steps jump. Squaring the step makes each step sound about as big as the last.

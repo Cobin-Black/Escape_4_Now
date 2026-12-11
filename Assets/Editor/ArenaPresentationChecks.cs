@@ -208,6 +208,10 @@ public static class ArenaPresentationChecks
             yield return Capture(scene + "-gameplay");
             yield return Click(ui.transform.Find("PAUSE").GetComponent<Button>());
             Require(match.Paused, "Native Pause action");
+            yield return Capture(scene + "-pause");
+            // The Music and Sound effects rows sit above Back to Setup and change the saved settings.
+            var pauseMenu = ui.transform.Find("Pause Menu");
+            yield return PauseVolumeChecks.Check(pauseMenu, scene, Click, pauseMenu.Find("RESUME").GetComponent<Button>(), pauseMenu.Find("BACK TO SETUP").GetComponent<Button>());
             yield return Click(ui.transform.Find("Pause Menu/RESUME").GetComponent<Button>());
             Require(!match.Paused, "Native Resume action");
             NativeUiChecks.SetSize(720, 960);

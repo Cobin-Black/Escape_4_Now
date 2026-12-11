@@ -13,9 +13,9 @@ namespace Escape4Now.Audio
     //A track that has not been added yet is simply silent.
     public sealed class GameMusic : MonoBehaviour
     {
-        //The Settings menu saves the Music slider (0 to 8) under this key. Its default is 5.
-        private const string MusicKey = "E4N_Music";
-        private const int DefaultMusic = 5;
+        //The Music setting (0 to 8), saved by the Settings page and the pause menus.
+        private const string MusicKey = GameVolume.MusicKey;
+        private const int DefaultMusic = GameVolume.DefaultMusic;
         //Checks the Music setting and the pause menu this often, in seconds, so changes are heard right away.
         private const float VolumeCheckInterval = 0.25f;
         //How loud the music stays while the game is paused, compared with normal.
