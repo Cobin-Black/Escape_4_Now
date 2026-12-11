@@ -124,6 +124,20 @@ namespace Escape4Now.UI
             SetVisible(false);
         }
 
+        // Unity empties the bars list when scripts reload during Play, but the outline objects stay.
+        // Finds them again so the highlight keeps working instead of throwing an error every frame.
+        private bool FindOverlay()
+        {
+            for (int i = 0; i < bars.Length; i++)
+            {
+                Transform edge = transform.Find("Edge " + i);
+                bars[i] = edge != null ? edge.GetComponent<Image>() : null;
+                if (bars[i] == null) return false;
+            }
+            if (instance == null) instance = this;
+            return tag != null && tagLabel != null;
+        }
+
         private static Image NewImage(string name, Transform parent)
         {
             var go = new GameObject(name, typeof(RectTransform));
@@ -176,6 +190,7 @@ namespace Escape4Now.UI
 
         private void LateUpdate()
         {
+            if (bars[0] == null && !FindOverlay()) return;
             var system = EventSystem.current;
             GameObject selected = system != null ? system.currentSelectedGameObject : null;
             if (usingPointer || !IsShowable(selected, out Rect screen))
