@@ -39,7 +39,7 @@ namespace Escape4Now.Arena
             if (tagPrefab == null || canvas == null) return false;
             area = (RectTransform)canvas.transform;
             nameTag = Instantiate(tagPrefab, area, false);
-            nameTag.name = name + " name nameTag";
+            nameTag.name = name + " name tag";
             // Draw behind the menus and HUD that come later in the canvas.
             nameTag.SetSiblingIndex(0);
             label = nameTag.Find("Name")?.GetComponent<Text>();
