@@ -20,7 +20,7 @@ namespace Escape4Now.Arena
 
         private ArenaParticipant player;
         private SpriteRenderer body;
-        private RectTransform tag, area;
+        private RectTransform nameTag, area;
         private Text label;
         private Image accent;
         private Camera view;
@@ -33,22 +33,22 @@ namespace Escape4Now.Arena
         // Make this player's copy of the tag on the arena's screen the first time it is needed.
         private bool Build()
         {
-            if (tag != null) return true;
+            if (nameTag != null) return true;
             var ui = FindFirstObjectByType<ArenaUI>();
             var canvas = ui != null ? ui.GetComponentInParent<Canvas>() : null;
             if (tagPrefab == null || canvas == null) return false;
             area = (RectTransform)canvas.transform;
-            tag = Instantiate(tagPrefab, area, false);
-            tag.name = name + " name tag";
+            nameTag = Instantiate(tagPrefab, area, false);
+            nameTag.name = name + " name nameTag";
             // Draw behind the menus and HUD that come later in the canvas.
-            tag.SetSiblingIndex(0);
-            label = tag.Find("Name")?.GetComponent<Text>();
-            foreach (var image in tag.GetComponentsInChildren<Image>(true))
+            nameTag.SetSiblingIndex(0);
+            label = nameTag.Find("Name")?.GetComponent<Text>();
+            foreach (var image in nameTag.GetComponentsInChildren<Image>(true))
                 if (image.name == "Player Color") accent = image;
             // The Race key icon is not used in the arenas.
-            var key = tag.Find("Key");
+            var key = nameTag.Find("Key");
             if (key != null) key.gameObject.SetActive(false);
-            foreach (var graphic in tag.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
+            foreach (var graphic in nameTag.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
             return label != null;
         }
 
@@ -67,7 +67,7 @@ namespace Escape4Now.Arena
                 screen = view.WorldToScreenPoint(new Vector3(bounds.center.x, bounds.max.y, bounds.center.z));
                 visible = screen.z > 0f && view.pixelRect.Contains(screen);
             }
-            tag.gameObject.SetActive(visible);
+            nameTag.gameObject.SetActive(visible);
             if (!visible) return;
 
             label.text = player.LabelText;
@@ -75,26 +75,26 @@ namespace Escape4Now.Arena
             var textRect = label.rectTransform;
             textRect.offsetMin = new Vector2(textPadding.x, textRect.offsetMin.y);
             textRect.offsetMax = new Vector2(-textPadding.y, textRect.offsetMax.y);
-            tag.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
+            nameTag.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
                 Mathf.Clamp(label.preferredWidth + textPadding.x + textPadding.y, widthRange.x, widthRange.y));
             Camera canvasCamera = area.GetComponent<Canvas>().renderMode == RenderMode.ScreenSpaceOverlay ? null : view;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(area, screen, canvasCamera, out Vector2 position);
             position += screenOffset;
             Rect rect = area.rect;
-            Vector2 size = tag.rect.size;
+            Vector2 size = nameTag.rect.size;
             position.x = Mathf.Clamp(position.x, rect.xMin + screenMargin + size.x * .5f, rect.xMax - screenMargin - size.x * .5f);
             position.y = Mathf.Clamp(position.y, rect.yMin + screenMargin, rect.yMax - screenMargin - size.y);
-            tag.anchoredPosition = position;
+            nameTag.anchoredPosition = position;
         }
 
         private void OnDisable()
         {
-            if (tag != null) tag.gameObject.SetActive(false);
+            if (nameTag != null) nameTag.gameObject.SetActive(false);
         }
 
         private void OnDestroy()
         {
-            if (tag != null) Destroy(tag.gameObject);
+            if (nameTag != null) Destroy(nameTag.gameObject);
         }
     }
 }

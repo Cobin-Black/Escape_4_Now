@@ -15,8 +15,6 @@ public class Monster_Tutorial_Functionailty : ModeTutorialBase
     [SerializeField] private string survivorName = "Practice Survivor";
     [SerializeField, Min(1), Tooltip("Tasks the survivor must finish before it can escape in the last lesson.")]
     private int survivorTasks = 2;
-    [SerializeField, Min(60f), Tooltip("The match clock is kept above this, so the tutorial never runs out of time.")]
-    private float minimumClock = 300f;
 
     private LocalMultiplayerSession session;
     private SurvivalModeController survival;
