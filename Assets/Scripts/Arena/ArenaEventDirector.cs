@@ -24,10 +24,10 @@ namespace Escape4Now.Arena
         private readonly List<ArenaEventState> active = new List<ArenaEventState>();
         private readonly Dictionary<ArenaEventEntry, int> uses = new Dictionary<ArenaEventEntry, int>();
         private readonly Dictionary<ArenaEventEntry, float> cooldowns = new Dictionary<ArenaEventEntry, float>();
-        // A Custom match can be much longer than a normal one, so its events have no per-match cap and keep
-        // happening all match. The activation interval and each event's cooldown still space them out.
-        private bool unlimited;
-        private int Limit(ArenaEventEntry entry) => unlimited ? int.MaxValue : entry.maximumPerMatch;
+        // Custom match: with repeats allowed, events have no per-match cap and keep happening all match (the activation
+        // interval and each event's cooldown still space them out). Without repeats, each chosen event happens once.
+        private bool unlimited, onceEach;
+        private int Limit(ArenaEventEntry entry) => unlimited ? int.MaxValue : onceEach ? 1 : entry.maximumPerMatch;
         private ArenaEnvironmentalEvents effects;
         private System.Random random;
         private float nextEvent;
@@ -170,7 +170,8 @@ namespace Escape4Now.Arena
             // A Custom match only offers the ticked events, picks the number the players asked for,
             // and keeps them coming for the whole match.
             var custom = owner.CustomRules;
-            unlimited = custom != null;
+            unlimited = custom != null && custom.eventDuplicates;
+            onceEach = custom != null && !custom.eventDuplicates;
             var available = new List<ArenaEventEntry>();
             var kinds = new HashSet<ArenaEventKind>();
             foreach (var entry in pool.entries)

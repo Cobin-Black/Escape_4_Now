@@ -260,15 +260,19 @@ namespace Escape4Now.Arena
             }
             int normalScore = match is KingOfTheHillController hill ? hill.ScoreToWinFor(1) : -1;
             float normalHill = match is KingOfTheHillController hillMatch ? hillMatch.NormalHillSeconds : -1f;
-            Kit.Label(new Rect(win.x + 18f, win.y + 148f, win.width - 36f, 90f),
-                OptionsText.WinNote(rules, normalScore), Kit.Text(Kit.MonoFont, 11, TextAnchor.UpperLeft, true), Kit.Soft);
+            // The note is measured so the HILL MOVES EVERY section always starts below it, never on top of it.
+            GUIStyle noteStyle = Kit.Text(Kit.MonoFont, 11, TextAnchor.UpperLeft, true);
+            string winNote = OptionsText.WinNote(rules, normalScore);
+            float noteHeight = noteStyle.CalcHeight(new GUIContent(winNote), win.width - 36f);
+            Kit.Label(new Rect(win.x + 18f, win.y + 148f, win.width - 36f, noteHeight), winNote, noteStyle, Kit.Soft);
 
             // How often the hill moves to a new spot.
-            Kit.Label(new Rect(win.x + 18f, win.y + 236f, 260f, 20f), "HILL MOVES EVERY", Kit.Text(Kit.Bungee, 14, TextAnchor.MiddleLeft), ArcadeLobbyScreen.PaleBlue);
-            int hillStep = CustomRulesGui.Stepper(new Rect(win.x + 18f, win.y + 260f, win.width - 36f, 36f), OptionsText.HillMoveValue(rules),
+            float hillTop = Mathf.Clamp(148f + noteHeight + 10f, 236f, win.height - 96f);
+            Kit.Label(new Rect(win.x + 18f, win.y + hillTop, 260f, 20f), "HILL MOVES EVERY", Kit.Text(Kit.Bungee, 14, TextAnchor.MiddleLeft), ArcadeLobbyScreen.PaleBlue);
+            int hillStep = CustomRulesGui.Stepper(new Rect(win.x + 18f, win.y + hillTop + 24f, win.width - 36f, 36f), OptionsText.HillMoveValue(rules),
                 rules.hillSeconds > HillCustomRules.MinHillSeconds, rules.hillSeconds < HillCustomRules.MaxHillSeconds, Accent);
             if (hillStep != 0) { rules.hillSeconds += hillStep * HillCustomRules.HillStep; changed = true; }
-            Kit.Label(new Rect(win.x + 18f, win.y + 300f, win.width - 36f, win.height - 302f),
+            Kit.Label(new Rect(win.x + 18f, win.y + hillTop + 64f, win.width - 36f, Mathf.Max(20f, win.height - hillTop - 66f)),
                 OptionsText.HillMoveNote(normalHill), Kit.Text(Kit.MonoFont, 11, TextAnchor.UpperLeft, true), Kit.Soft);
             return changed;
         }

@@ -28,15 +28,14 @@ namespace Escape4Now.GameModes
         public int scoreToWin = 100;
         public int hillSeconds = 20;
 
-        public HillCustomRules() { timerSeconds = 180; }
+        public HillCustomRules() { timerSeconds = 180; eventDuplicates = true; }
 
         public override int MaxTimerSeconds => 900;
         public override int[] EventChoices => Choices;
         // The count is how many different events the match picks, so it can't be more than are ticked.
         public override int EventLimit => AllowedEventKinds;
-        // Gym events happen all through the match, so there is no repeats choice.
-        public override bool HasRepeatChoice => false;
-        public override string DuplicatesLabel => "Events keep happening all match, each one again after a short break.";
+        // Ticked, each chosen event can happen again later in the match; unticked, each happens once.
+        public override string DuplicatesLabel => "Allow duplicates (the same event can appear more than once)";
         public override string EventLabel(int type) => Spaced(((ArenaEventKind)type).ToString());
         public override string EventInfo(int type)
         {

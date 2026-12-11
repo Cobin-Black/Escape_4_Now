@@ -144,11 +144,11 @@ namespace Escape4Now.Menus
         // target, or a negative number if unknown.
         public static string WinNote(HillCustomRules rules, int normalScore)
             => (rules.winByTime
-                ? "Whoever has the most points when the timer runs out wins. If the top players are tied, overtime goes on until one of them scores.\n\n"
+                ? "Whoever has the most points when the timer runs out wins. If the top players are tied, overtime goes on until one of them scores.\n"
                     + "From " + Clock(CustomMatchRules.MinTimerSeconds) + " to " + Clock(rules.MaxTimerSeconds) + ", in " + CustomMatchRules.TimerStep + " second steps."
-                : "The first player to this score wins.\n\nFrom " + HillCustomRules.MinScore + " to " + HillCustomRules.MaxScore + ", in steps of " + HillCustomRules.ScoreStep + "."
+                : "The first player to this score wins.\nFrom " + HillCustomRules.MinScore + " to " + HillCustomRules.MaxScore + ", in steps of " + HillCustomRules.ScoreStep + "."
                     + (normalScore > 0 ? " Normal is " + normalScore + "." : ""))
-            + "\n\nPlayers respawn as quickly as on Normal.";
+            + "\nPlayers respawn as quickly as on Normal.";
 
         // King of the Hill's HILL MOVES EVERY stepper value and note.
         public static string HillMoveValue(HillCustomRules rules) => rules.hillSeconds + " SEC";
