@@ -19,6 +19,8 @@ namespace Escape4Now.Audio
         private static GameMusic instance;
         private AudioSource source;
         private string playing;
+        //How much the playing track is turned down so every track sounds about as loud as the others.
+        private float trackLevel = 1f;
         private float nextVolumeCheck;
 
         //Creates the music player once, before the first scene finishes loading.
@@ -30,6 +32,18 @@ namespace Escape4Now.Audio
             DontDestroyOnLoad(player);
             instance = player.AddComponent<GameMusic>();
         }
+
+        //How loud each track is played, so switching screens does not change the loudness.
+        //Measured after Unity evens out the peaks on import; Survival is the quietest, so it plays
+        //at full and the louder tracks are turned down to match it.
+        private static float LevelOf(string track) => track switch
+        {
+            "Main Menu" => 0.38f,
+            "Race" => 0.54f,
+            "King of the Hill" => 0.44f,
+            "Hot Potato" => 0.71f,
+            _ => 1f
+        };
 
         //Picks the track for a scene. Tutorials and online rooms use their game mode's track.
         private static string TrackFor(string scene) => scene switch
@@ -49,7 +63,6 @@ namespace Escape4Now.Audio
             source.playOnAwake = false;
             //Music uses its own slider, so the Sound effects setting (the listener volume) must not lower it too.
             source.ignoreListenerVolume = true;
-            source.volume = SavedVolume();
             SceneManager.activeSceneChanged += OnSceneChanged;
             OnSceneChanged(default, SceneManager.GetActiveScene());
         }
@@ -65,10 +78,11 @@ namespace Escape4Now.Audio
         {
             if (Time.unscaledTime < nextVolumeCheck) return;
             nextVolumeCheck = Time.unscaledTime + VolumeCheckInterval;
-            source.volume = SavedVolume();
+            ApplyVolume();
         }
 
-        private static float SavedVolume() => Mathf.Clamp(PlayerPrefs.GetInt(MusicKey, DefaultMusic), 0, 8) / 8f;
+        //The track's own level times the Music slider.
+        private void ApplyVolume() => source.volume = trackLevel * GameVolume.FromSlider(PlayerPrefs.GetInt(MusicKey, DefaultMusic));
 
         //Switches track when the new scene needs a different one. The same track keeps playing
         //across scenes that share it, such as the start screen and main menu, or a match restart.
@@ -78,6 +92,8 @@ namespace Escape4Now.Audio
             if (track == playing) return;
             playing = track;
             source.Stop();
+            trackLevel = LevelOf(track);
+            ApplyVolume();
             AudioClip clip = track != null ? Resources.Load<AudioClip>("Music/" + track) : null;
             source.clip = clip;
             if (clip != null) source.Play();

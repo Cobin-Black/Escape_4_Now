@@ -86,7 +86,7 @@ namespace Escape4Now.Audio
         {
             source = GetComponent<AudioSource>();
             //Use the saved Sound effects setting right away. The main menu only applies it once it opens.
-            AudioListener.volume = PlayerPrefs.GetInt(MainMenuScreen.SfxKey, MainMenuScreen.DefaultSfx) / 8f;
+            GameVolume.ApplySoundEffects(PlayerPrefs.GetInt(MainMenuScreen.SfxKey, MainMenuScreen.DefaultSfx));
             foreach (AudioClip clip in new[] { titleScreen, raceSelect, survivalSelect, kingOfTheHillSelect, hotPotatoSelect })
                 if (clip != null) clip.LoadAudioData();
         }

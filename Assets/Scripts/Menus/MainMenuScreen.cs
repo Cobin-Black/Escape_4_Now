@@ -109,7 +109,7 @@ namespace Escape4Now.Menus
         {
             music = PlayerPrefs.GetInt(MusicKey, music);
             sfx = PlayerPrefs.GetInt(SfxKey, sfx);
-            AudioListener.volume = sfx / 8f;
+            GameVolume.ApplySoundEffects(sfx);
             MainScreenAudio.Prepare();
         }
 
@@ -501,7 +501,7 @@ namespace Escape4Now.Menus
             Label(new Rect(inner.x, inner.y, 480f, 44f), "SETTINGS", h2, headingColor);
             DrawSlider(new Rect(inner.x, inner.y + 70f, inner.width, 44f), "Music", ref music, MusicKey);
             DrawSlider(new Rect(inner.x, inner.y + 128f, inner.width, 44f), "Sound effects", ref sfx, SfxKey);
-            AudioListener.volume = sfx / 8f;
+            GameVolume.ApplySoundEffects(sfx);
 
             
         }
