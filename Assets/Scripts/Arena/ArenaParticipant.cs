@@ -139,11 +139,12 @@ namespace Escape4Now.Arena
         }
 
         // Keep the latest remote movement and button presses until the host consumes them.
-        public void SetOnlineInput(Vector2 move, bool tag, bool useItem = false)
+        public void SetOnlineInput(Vector2 move, bool tag, bool useItem = false, bool dash = false)
         {
             remoteMove = Vector2.ClampMagnitude(move, 1);
             remoteTag |= tag;
             remoteUseItem |= useItem;
+            remoteDash |= dash;
             lastInput = Time.unscaledTime;
         }
 
@@ -248,6 +249,9 @@ namespace Escape4Now.Arena
             // Guests animate the host's protection timer without running damage or movement rules.
             if (Match.Replica) return;
 
+            TickEraserShield(Time.deltaTime);
+            TickDash(Time.deltaTime);
+
             if (EffectRemaining > 0)
             {
                 EffectRemaining -= Time.deltaTime;
@@ -261,7 +265,52 @@ namespace Escape4Now.Arena
             Vector2 direction = Input.Move;
             // Online people move from the input their computer sent; bots keep reading their own input on the host.
             if (Match.Online && !IsBot) direction = Time.unscaledTime - lastInput < .5f ? remoteMove : Vector2.zero;
+            if (DashPressed) TryDash(direction);
             SimulateMovement(direction, Time.deltaTime);
+        }
+
+        // ---------- Dash (Hot Potato) ----------
+        private Vector2 dashDirection;
+        private float dashRemaining, dashSpeed;
+        private bool remoteDash;
+
+        // Seconds until this player can dash again.
+        public float DashCooldownRemaining { get; private set; }
+        public bool IsDashing => dashRemaining > 0f;
+        // How many times this player has dashed this match (the tutorial watches it).
+        public int DashCount { get; private set; }
+
+        // The Dash button, locally or from this player's computer online.
+        public bool DashPressed
+        {
+            get
+            {
+                if (!Match.Online || IsBot) return Input.DashPressed;
+                bool pressed = remoteDash && Time.unscaledTime - lastInput < .5f;
+                remoteDash = false;
+                return pressed;
+            }
+        }
+
+        // A short burst in the exact direction the player is moving (any angle, not just the four directions).
+        // Standing still dashes the way the player is facing. The mode sets the distance and cooldown.
+        public bool TryDash(Vector2 moveInput)
+        {
+            if (!(Match is HotPotatoController potato) || !potato.DashEnabled || DashCooldownRemaining > 0f || IsDashing) return false;
+            Vector2 direction = moveInput.magnitude >= inputDeadzone ? moveInput.normalized : FacingDirection.normalized;
+            if (direction.sqrMagnitude < .01f) return false;
+            dashDirection = direction;
+            dashRemaining = Mathf.Max(.01f, potato.DashSeconds);
+            dashSpeed = potato.DashDistance / dashRemaining;
+            DashCooldownRemaining = potato.DashCooldown;
+            DashCount++;
+            MovementRevision++;
+            return true;
+        }
+
+        private void TickDash(float seconds)
+        {
+            if (DashCooldownRemaining > 0f) DashCooldownRemaining = Mathf.Max(0f, DashCooldownRemaining - seconds);
         }
 
         // Local players, the host, and guest predictions share acceleration, event effects and collision.
@@ -274,6 +323,12 @@ namespace Escape4Now.Arena
             Vector2 target = direction * speed * SpeedMultiplier;
             // A short ramp smooths direction changes. No ordinary inertia survives input release.
             screenVelocity = direction == Vector2.zero || acceleration <= 0 ? target : Vector2.MoveTowards(screenVelocity, target, acceleration * seconds);
+            // A dash overrides normal steering for its short burst; walls still stop it.
+            if (dashRemaining > 0f)
+            {
+                screenVelocity = dashDirection * dashSpeed;
+                dashRemaining = Mathf.Max(0f, dashRemaining - seconds);
+            }
             Vector2 desired = Match.Map.GridDirection(screenVelocity);
             eventVelocity = Match.Events != null ? Match.Events.FilterMovement(this, desired, eventVelocity, seconds) : desired;
             Move(eventVelocity * seconds, seconds);
@@ -351,10 +406,23 @@ namespace Escape4Now.Arena
             GetComponent<SpriteRenderer>().sortingOrder = Match.Map.Order(point) + (Match.Map.Settings.roomVisuals != null ? Match.Map.Settings.roomVisuals.playerSortingOffset : 5);
         }
 
-        // Activate the Eraser shield with two blocks.
-        public void ActivateEraserShield(int blocks)
+        // Activate the Eraser shield with two blocks. seconds above zero makes it wear off after that long even if
+        // nothing hit it; zero keeps it until it is used up (online guests copy the host's blocks this way).
+        public void ActivateEraserShield(int blocks, float seconds = 0f)
         {
             EraserBlocksRemaining = blocks;
+            EraserShieldRemaining = blocks > 0 ? Mathf.Max(0f, seconds) : 0f;
+        }
+
+        // Seconds until the Eraser shield wears off, or 0 when it has no time limit or is not up.
+        public float EraserShieldRemaining { get; private set; }
+
+        // Count the Eraser shield down on the game that runs the rules.
+        private void TickEraserShield(float seconds)
+        {
+            if (EraserBlocksRemaining <= 0 || EraserShieldRemaining <= 0f) return;
+            EraserShieldRemaining = Mathf.Max(0f, EraserShieldRemaining - seconds);
+            if (EraserShieldRemaining <= 0f) EraserBlocksRemaining = 0;
         }
 
         // Forward damage to the existing health system, then notify the match if this player is eliminated.
@@ -443,6 +511,9 @@ namespace Escape4Now.Arena
             EffectRemaining = 0;
             Shield = false;
             EraserBlocksRemaining = 0;
+            EraserShieldRemaining = 0f;
+            DashCooldownRemaining = 0f;
+            dashRemaining = 0f;
             eventVelocity = screenVelocity = Vector2.zero;
             ScreenVelocity = Vector2.zero;
             invincibilityTimer = 0;

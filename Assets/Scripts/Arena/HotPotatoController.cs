@@ -33,6 +33,36 @@ namespace Escape4Now.Arena
         private string explosionNotice = "{0} was eliminated!";
         [SerializeField]
         private UnityEvent onPass, onExplosion;
+
+        [Header("Dash")]
+        [SerializeField, Tooltip("Players can dash with the Dash button (Space / A / Cross).")]
+        private bool dashEnabled = true;
+        [SerializeField, Min(0f), Tooltip("Seconds before a player can dash again. Inspector only; not in the Options page.")]
+        private float dashCooldown = 3f;
+        [SerializeField, Min(0f), Tooltip("How far a dash carries the player, in world units.")]
+        private float dashDistance = 2.5f;
+        [SerializeField, Min(.01f), Tooltip("How long the dash burst lasts, in seconds.")]
+        private float dashSeconds = .15f;
+
+        // ---- Tutorial hooks ----
+        // Stops the potato clock and passing until the tutorial reaches its passing lesson.
+        public bool TutorialFreezeClock { get; set; }
+        public bool TutorialNoPass { get; set; }
+        // When time runs out nobody is eliminated; the tutorial gets TutorialTimeUp with the holder instead.
+        public bool TutorialNoElimination { get; set; }
+        public event System.Action<ArenaParticipant> TutorialTimeUp;
+        public void TutorialSetHolder(ArenaParticipant player, float seconds)
+        {
+            Holder = player;
+            RemainingSeconds = seconds;
+            cooldown = passCooldown;
+            delay = 0;
+        }
+
+        public bool DashEnabled => dashEnabled;
+        public float DashCooldown => dashCooldown;
+        public float DashDistance => dashDistance;
+        public float DashSeconds => dashSeconds;
         public override GameModeType Type => GameModeType.HotPotato;
         public override string Objective => objective;
         public override string MatchInfo => string.Format(roundFormat, Round);
@@ -126,11 +156,21 @@ namespace Escape4Now.Arena
                 return;
             }
 
+            if (TutorialFreezeClock) return;
             RemainingSeconds = Mathf.Max(0, RemainingSeconds - dt);
             cooldown = Mathf.Max(0, cooldown - dt);
             // Resolve expiry before tag input so a late pass cannot escape an expired countdown.
             if (RemainingSeconds <= 0)
             {
+                if (TutorialNoElimination)
+                {
+                    var holder = Holder;
+                    TutorialFreezeClock = true;
+                    TutorialNoPass = true;
+                    PotatoExploded?.Invoke(holder.transform.position);
+                    TutorialTimeUp?.Invoke(holder);
+                    return;
+                }
                 var lost = Holder;
                 Holder = null;
                 Notify(string.Format(explosionNotice, lost.name));
@@ -142,6 +182,7 @@ namespace Escape4Now.Arena
                 return;
             }
 
+            if (TutorialNoPass) return;
             bool tag = Holder.TagPressed;
             if (cooldown <= 0 && (transferOnContact || tag))
                 TryPass();

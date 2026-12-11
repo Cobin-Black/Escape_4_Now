@@ -158,7 +158,7 @@ namespace Escape4Now.UI
             interact.gameObject.SetActive(task != null);
             if (task != null)
                 interactLabel.text = string.Format(interactFormat, task.Definition.title,
-                    context.ActivePlayer.InputBindings.Interact.GetBindingDisplayString());
+                    Escape4Now.Input.ControllerGlyphs.ActionLabel(context.ActivePlayer.InputBindings.Interact, ActivePad()));
             if (playable && attempt != null && !panel.activeSelf)
                 focusPending = true;
             panel.SetActive(playable && attempt != null);
@@ -339,15 +339,68 @@ namespace Escape4Now.UI
                 if(powerSwitches)powerSwitchBoard?.Present(attempt,cells);
             }
 
+            bool controller = ActivePad() != null;
+            // A controller can't type, so the code field is skipped and the keypad buttons take the input instead.
+            // Once focused, the field would also swallow the D-pad and leave the controller stuck in it.
+            if (code)
+            {
+                var nav = codeInput.navigation;
+                nav.mode = controller ? Navigation.Mode.None : Navigation.Mode.Automatic;
+                codeInput.navigation = nav;
+                if (controller && codeInput.isFocused) codeInput.DeactivateInputField();
+            }
+
             if (focusPending)
             {
-                Selectable first = code ? (Selectable)codeInput : pairing ? left[0].Button : cells[0].Button;
-                if (first.gameObject.activeInHierarchy && first.IsInteractable())
+                Selectable first = code ? (controller ? FirstKeypadButton() : codeInput) : pairing ? left[0].Button : cells[0].Button;
+                if (first != null && first.gameObject.activeInHierarchy && first.IsInteractable())
                 {
                     first.Select();
                     focusPending = false;
                 }
             }
+            else KeepSelection();
+
+            // East / Circle closes the task on a controller, like the CLOSE button.
+            var pad = ActivePad();
+            if (pad != null && pad.buttonEast.wasPressedThisFrame && Time.frameCount > openedFrame && !attempt.Solved && !attempt.Failed)
+                mode.Tasks.ClosePuzzle();
+        }
+
+        // The controller of the player whose turn it is, or null when they play on the keyboard.
+        private static Gamepad ActivePad()
+        {
+            int slot = LocalMultiplayerSession.ActiveInputSlot;
+            return slot >= 0 ? ControllerHandling.GetGamepad(slot) : null;
+        }
+
+        private Selectable FirstKeypadButton()
+        {
+            var keypad = codePanel.GetComponentInChildren<PuzzleKeypadUI>(true);
+            var root = keypad != null ? keypad.gameObject : codePanel;
+            return UiSelection.FirstUsable(root, null);
+        }
+
+        private Vector3 lastSelectedPosition;
+
+        // Pieces turn off as they are matched, and sequence buttons lock while the pattern plays. When that happens
+        // the selection is lost and the controller can no longer move, so pick the closest usable piece instead.
+        private void KeepSelection()
+        {
+            var system = UnityEngine.EventSystems.EventSystem.current;
+            if (system == null) return;
+            if (UiSelection.HasUsableSelectionIn(panel))
+            {
+                lastSelectedPosition = system.currentSelectedGameObject.transform.position;
+                return;
+            }
+            // A mouse player doesn't need a selection; only step in for keys and controllers.
+            if (PlayerFocusHighlight.ActiveSlot < 0 && ActivePad() == null) return;
+            // Only fall back to a puzzle piece (or keypad key), never to CLOSE, so the next press can't quit the task.
+            // While no piece is usable (a sequence is playing) nothing is selected and this tries again next frame.
+            GameObject pieceArea = codePanel.activeSelf ? codePanel : pairs.activeSelf ? pairs : pieces;
+            var next = UiSelection.FirstUsable(pieceArea, lastSelectedPosition == Vector3.zero ? (Vector3?)null : lastSelectedPosition);
+            if (next != null) next.Select();
         }
 
         // Translate a UI selection into the move needed by the current puzzle type.
