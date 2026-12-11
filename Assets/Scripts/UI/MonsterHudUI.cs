@@ -28,6 +28,13 @@ namespace Escape4Now.UI
         [SerializeField] private string readyText = "READY";
         [SerializeField] private string cooldownFormat = "{0} TURNS";
 
+        // The HEALTH word uses the same small bold orange as the OBJECTIVE and EFFECTS headings,
+        // and the hearts use the same red as the arena modes.
+        [Header("Health Look")]
+        [SerializeField] private Color headingColor = new Color(1f, 0.76f, 0.16f);
+        [SerializeField, Min(1)] private int headingSize = 14;
+        [SerializeField] private Color heartColor = new Color(0.98f, 0.27f, 0.32f);
+
         private RectTransform section;
         private Text health;
         private RectTransform abilitiesPanel;
@@ -113,8 +120,7 @@ namespace Escape4Now.UI
             }
             else
             {
-                health.text = string.Format(
-                    healthFormat, Hearts(player.Health));
+                health.text = HealthLine(player.Health);
             }
 
             // Keep the section at the bottom of the main HUD.
@@ -185,6 +191,18 @@ namespace Escape4Now.UI
             status.color = turns <= 0
                 ? new Color(0.45f, 0.85f, 0.64f)
                 : new Color(1f, 0.75f, 0.35f);
+        }
+
+        // Builds the health line: the label before {0} in healthFormat styled as a heading, then red hearts.
+        private string HealthLine(int remaining)
+        {
+            string hearts = "<color=#" + ColorUtility.ToHtmlStringRGB(heartColor) + ">" + Hearts(remaining) + "</color>";
+            int at = healthFormat.IndexOf("{0}", System.StringComparison.Ordinal);
+            if (at < 0) return string.Format(healthFormat, hearts);
+            string label = healthFormat.Substring(0, at).TrimEnd();
+            string heading = "<size=" + headingSize + "><b><color=#" + ColorUtility.ToHtmlStringRGB(headingColor) + ">"
+                + label + "</color></b></size>";
+            return heading + "  " + hearts + healthFormat.Substring(at + 3);
         }
 
         // Creates filled and dimmed hearts based on health.

@@ -33,6 +33,8 @@ public static class MainIntegrationChecks
     }
     public static void Run()
     {
+        // Test the normal rules even if this computer has a Custom match turned on. Finish puts it back.
+        CustomRulesForChecks.TurnOff();
         EditorSceneManager.OpenScene("Assets/Scenes/SurvivalMode.unity");
         var map = new SerializedObject(Object.FindFirstObjectByType<SurvivalMap>());
         map.FindProperty("useFixedSeed").boolValue = true;
@@ -155,5 +157,5 @@ public static class MainIntegrationChecks
     private static string Argument(string key, string fallback)
     { var args = Environment.GetCommandLineArgs(); int index = Array.IndexOf(args, key); return index >= 0 && index + 1 < args.Length ? args[index + 1] : fallback; }
     private static void Watchdog() { if (EditorApplication.timeSinceStartup > deadline) { Debug.LogError("FAIL: Integration check timeout"); Finish(1); } }
-    private static void Finish(int code) { SessionState.SetBool(Running, false); EditorApplication.update -= Watchdog; EditorApplication.Exit(code); }
+    private static void Finish(int code) { CustomRulesForChecks.PutBack(); SessionState.SetBool(Running, false); EditorApplication.update -= Watchdog; EditorApplication.Exit(code); }
 }

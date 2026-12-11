@@ -34,7 +34,7 @@ namespace Escape4Now.UI
 
         private RectTransform root;
         private readonly Image[] bars = new Image[4];
-        private Image tag;
+        private Image slotTag;
         private Text tagLabel;
         private Gamepad lastPad;
         private bool usingPointer = true;
@@ -110,9 +110,9 @@ namespace Escape4Now.UI
             // No raycaster: the outline must never block clicks.
             root = (RectTransform)transform;
             for (int i = 0; i < bars.Length; i++) bars[i] = NewImage("Edge " + i, root);
-            tag = NewImage("Player Tag", root);
+            slotTag = NewImage("Player Tag", root);
             var labelGo = new GameObject("Label", typeof(RectTransform));
-            labelGo.transform.SetParent(tag.transform, false);
+            labelGo.transform.SetParent(slotTag.transform, false);
             tagLabel = labelGo.AddComponent<Text>();
             tagLabel.font = Escape4Now.Menus.ArcadeMenuKit.Bungee;
             tagLabel.alignment = TextAnchor.MiddleCenter;
@@ -122,6 +122,20 @@ namespace Escape4Now.UI
             labelRect.anchorMax = Vector2.one;
             labelRect.offsetMin = labelRect.offsetMax = Vector2.zero;
             SetVisible(false);
+        }
+
+        // Unity empties the bars list when scripts reload during Play, but the outline objects stay.
+        // Finds them again so the highlight keeps working instead of throwing an error every frame.
+        private bool FindOverlay()
+        {
+            for (int i = 0; i < bars.Length; i++)
+            {
+                Transform edge = transform.Find("Edge " + i);
+                bars[i] = edge != null ? edge.GetComponent<Image>() : null;
+                if (bars[i] == null) return false;
+            }
+            if (instance == null) instance = this;
+            return slotTag != null && tagLabel != null;
         }
 
         private static Image NewImage(string name, Transform parent)
@@ -176,6 +190,7 @@ namespace Escape4Now.UI
 
         private void LateUpdate()
         {
+            if (bars[0] == null && !FindOverlay()) return;
             var system = EventSystem.current;
             GameObject selected = system != null ? system.currentSelectedGameObject : null;
             if (usingPointer || !IsShowable(selected, out Rect screen))
@@ -202,8 +217,8 @@ namespace Escape4Now.UI
             float tagHeight = Mathf.Round(22f * scale), tagWidth = Mathf.Round(36f * scale);
             float tagY = screen.yMax - t * .5f;
             if (tagY + tagHeight > Screen.height) tagY = screen.yMin - tagHeight + t * .5f;
-            Place(tag, new Rect(screen.xMin, tagY, tagWidth, tagHeight));
-            tag.color = new Color(color.r, color.g, color.b, 1f);
+            Place(slotTag, new Rect(screen.xMin, tagY, tagWidth, tagHeight));
+            slotTag.color = new Color(color.r, color.g, color.b, 1f);
             tagLabel.text = "P" + (slot + 1);
             tagLabel.fontSize = Mathf.Max(8, Mathf.RoundToInt(14f * scale));
             tagLabel.color = Escape4Now.Menus.ArcadeMenuKit.Ink;
@@ -247,7 +262,7 @@ namespace Escape4Now.UI
         private void SetVisible(bool visible)
         {
             foreach (var bar in bars) if (bar.enabled != visible) bar.enabled = visible;
-            if (tag.enabled != visible) { tag.enabled = visible; tagLabel.enabled = visible; }
+            if (slotTag.enabled != visible) { slotTag.enabled = visible; tagLabel.enabled = visible; }
         }
     }
 }

@@ -38,11 +38,9 @@ namespace Escape4Now.Player
         [SerializeField, Min(0)] private int chargeCooldown = 2;
 
         [Header("Roar")]
-        [SerializeField, Min(1)] private int roarRange = 3;
         [SerializeField, Min(0)] private int roarCooldown = 3;
 
         [Header("Stomp")]
-        [SerializeField, Min(1)] private int stompRange = 1;
         [SerializeField, Min(0)] private int stompCooldown = 2;
 
         [Header("Events")]
@@ -748,8 +746,6 @@ namespace Escape4Now.Player
             if (monsterTurn < roarReadyTurn || isMoving)
                 return;
 
-            bool affectedPlayer = false;
-
             foreach (PlayerCharacter player in players)
             {
                 if (player == null || !player.isActiveAndEnabled
@@ -759,7 +755,6 @@ namespace Escape4Now.Player
                 if (IsInsideAbilityArea(player.GridPosition))
                 {
                     player.ApplyMonsterSlow();
-                    affectedPlayer = true;
                     Debug.Log("Roar affected player: " + player.name);
                 }
             }
@@ -777,8 +772,6 @@ namespace Escape4Now.Player
                 return;
             }
 
-            bool hitPlayer = false;
-
             foreach (PlayerCharacter player in players)
             {
                 if (player == null || !player.isActiveAndEnabled
@@ -794,7 +787,6 @@ namespace Escape4Now.Player
 
                     // Stomp uses the same push as running into someone, so a cornered survivor gets thrown clear.
                     player.TakeMonsterCollision(AwayFromMonster(player.GridPosition));
-                    hitPlayer = true;
                 }
             }
 

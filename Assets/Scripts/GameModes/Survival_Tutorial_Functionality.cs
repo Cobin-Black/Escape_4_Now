@@ -15,8 +15,6 @@ public class Survival_Tutorial_Functionality : ModeTutorialBase
     [SerializeField] private string modeScene = "SurvivalMode";
     [SerializeField, Min(1), Tooltip("Tiles between the player and the task in the task lesson.")]
     private int taskDistance = 2;
-    [SerializeField, Min(60f), Tooltip("The match clock is kept above this, so the tutorial never runs out of time.")]
-    private float minimumClock = 300f;
 
     // Restarting after the Monster catches you jumps straight back to the exit lesson.
     private static int retrySection;

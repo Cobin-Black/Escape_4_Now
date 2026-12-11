@@ -49,6 +49,9 @@ namespace Escape4Now.GameModes
             Scene mode = SceneManager.GetSceneByName(ModeScene);
             if (!mode.isLoaded)
             {
+                // Both scenes have an audio listener. Turn this scene's off the moment the mode scene
+                // arrives, before any audio plays, so Unity never sees two at once.
+                SceneManager.sceneLoaded += TurnOffOwnListener;
                 var load = SceneManager.LoadSceneAsync(ModeScene, LoadSceneMode.Additive);
                 if (load == null)
                 {
@@ -74,6 +77,16 @@ namespace Escape4Now.GameModes
             BeginTutorial();
             Ready = true;
             GoTo(1);
+        }
+
+        // Runs when the mode scene has loaded, before its first frame of audio.
+        private void TurnOffOwnListener(Scene loaded, LoadSceneMode mode)
+        {
+            if (loaded.name != ModeScene) return;
+            SceneManager.sceneLoaded -= TurnOffOwnListener;
+            foreach (var root in gameObject.scene.GetRootGameObjects())
+                foreach (var listener in root.GetComponentsInChildren<AudioListener>())
+                    listener.enabled = false;
         }
 
         // The tutorial has no lobby, so a controller can still sit in another player's slot and be ignored.
@@ -106,7 +119,12 @@ namespace Escape4Now.GameModes
             || pad.leftShoulder.wasPressedThisFrame || pad.rightShoulder.wasPressedThisFrame;
 
         // Leaving the tutorial gives the normal one-controller-per-turn rule back.
-        protected virtual void OnDisable() => Multiplayer.ControllerHandling.OnePlayerAnyDevice = false;
+        protected virtual void OnDisable()
+        {
+            Multiplayer.ControllerHandling.OnePlayerAnyDevice = false;
+            // Stop listening if the tutorial closes while the mode scene is still loading.
+            SceneManager.sceneLoaded -= TurnOffOwnListener;
+        }
 
         protected virtual void Update()
         {

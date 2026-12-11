@@ -230,6 +230,19 @@ namespace Escape4Now.Menus
             monoField = new GUIStyle(field) { font = MonoFont, fontSize = 16, padding = new RectOffset(12, 12, 0, 0) };
         }
 
+        // Sets GUI.matrix to the lobby's layout scale and returns its left edge. The King of the Hill and
+        // Hot Potato Options pages use it too, so every local Options page sits in the same place.
+        public static float BeginLobbyLayout()
+        {
+            float fit = Mathf.Min(Scale, Screen.width / LayoutWidth);
+            float top = (Screen.height - DesignHeight * fit) * 0.5f;
+            GUI.matrix = Matrix4x4.TRS(new Vector3(0f, Mathf.Max(0f, top), 0f), Quaternion.identity, new Vector3(fit, fit, 1f));
+            return (Screen.width / fit - LayoutWidth) * 0.5f;
+        }
+
+        // Where the Options and Custom pages go: the space the lobby's three panels take up.
+        public static Rect OptionsArea(float left) => new Rect(left + 56f, 118f, LayoutWidth - 112f, 470f);
+
         private void OnGUI()
         {
             if (!Showing) return;
@@ -250,19 +263,16 @@ namespace Escape4Now.Menus
 
             //The layout is wider than the other menus because of the controller panel, so on narrow
             //screens it shrinks a little to keep everything visible, centered top to bottom.
-            float fit = Mathf.Min(Scale, Screen.width / LayoutWidth);
-            float top = (Screen.height - DesignHeight * fit) * 0.5f;
-            GUI.matrix = Matrix4x4.TRS(new Vector3(0f, Mathf.Max(0f, top), 0f), Quaternion.identity, new Vector3(fit, fit, 1f));
-            float ox = (Screen.width / fit - LayoutWidth) * 0.5f;
+            float ox = BeginLobbyLayout();
 
             //Everything behind the link popup stops taking clicks while it is open.
             bool linking = linkingSlot >= 0;
             GUI.enabled = !linking;
             DrawHeader(ox);
             if (optionsOpen && customOpen)
-    DrawCustomPage(new Rect(ox + 56f, 118f, 1168f + ControllerGap + ControllerPanelWidth, 470f));
+    DrawCustomPage(OptionsArea(ox));
     else if (optionsOpen)
-    DrawOptions(new Rect(ox + 56f, 118f, 1168f + ControllerGap + ControllerPanelWidth, 470f));
+    DrawOptions(OptionsArea(ox));
     else
     {
         DrawModePanel(new Rect(ox + 56f, 118f, 290f, 470f));

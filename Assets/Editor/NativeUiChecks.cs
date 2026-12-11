@@ -410,6 +410,9 @@ public static class NativeUiChecks
         if (session.Mode is SurvivalModeController survivalVisibility)
             yield return CheckSurvivalVisibility(context, survivalVisibility);
         yield return Capture(prefix + "-pause");
+        // The Music and Sound effects rows sit between Resume and Leave and change the saved settings.
+        var pauseMenu = context.transform.Find("Pause View/Pause Backdrop/Pause Menu");
+        yield return PauseVolumeChecks.Check(pauseMenu, prefix, Click, pauseMenu.Find("Resume Game").GetComponent<Button>(), pauseMenu.Find("Leave Match").GetComponent<Button>());
         var resume = context.transform.Find("Pause View/Pause Backdrop/Pause Menu/Resume Game").GetComponent<Button>();
         yield return Click(resume);
         Require(!LocalMultiplayerSession.GameplayPaused && Time.timeScale == 1f, "Native Resume button restores gameplay");

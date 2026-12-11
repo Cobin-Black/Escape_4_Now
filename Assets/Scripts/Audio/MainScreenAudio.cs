@@ -39,6 +39,9 @@ namespace Escape4Now.Audio
             titlePlayed = false;
         }
 
+        //True while the title or a game mode announcement is playing. The music dips under it.
+        public static bool Speaking => instance != null && instance.source != null && instance.source.isPlaying;
+
         //Loads the clips early so they start without a delay.
         public static void Prepare() => GetInstance();
 
@@ -86,7 +89,7 @@ namespace Escape4Now.Audio
         {
             source = GetComponent<AudioSource>();
             //Use the saved Sound effects setting right away. The main menu only applies it once it opens.
-            AudioListener.volume = PlayerPrefs.GetInt(MainMenuScreen.SfxKey, MainMenuScreen.DefaultSfx) / 8f;
+            GameVolume.ApplySoundEffects(PlayerPrefs.GetInt(MainMenuScreen.SfxKey, MainMenuScreen.DefaultSfx));
             foreach (AudioClip clip in new[] { titleScreen, raceSelect, survivalSelect, kingOfTheHillSelect, hotPotatoSelect })
                 if (clip != null) clip.LoadAudioData();
         }

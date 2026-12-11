@@ -44,6 +44,8 @@ public static class OnlineDifficultyChecks
         // This check changes the display options too, so remember this computer's choices and put them back.
         foreach (string key in DisplayKeys)
             SessionState.SetInt("OnlineDifficulty.Display." + key, PlayerPrefs.HasKey(key) ? PlayerPrefs.GetInt(key) : -1);
+        // Test the normal rules even if this computer has a Custom match turned on. Finish puts it back.
+        CustomRulesForChecks.TurnOff();
         EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity");
         SessionState.SetBool(Running, true);
         NativeUiChecks.SetSize(1280, 720);
@@ -84,6 +86,7 @@ public static class OnlineDifficultyChecks
             if (saved < 0) PlayerPrefs.DeleteKey(key); else PlayerPrefs.SetInt(key, saved);
         }
         PlayerPrefs.Save();
+        CustomRulesForChecks.PutBack();
         SessionState.SetBool(Running, false); EditorApplication.update -= Watchdog; Time.timeScale = 1; EditorApplication.Exit(code);
     }
     // Each online mode at each level. The host picks it and both the host and the guest play by it.
@@ -103,9 +106,16 @@ public static class OnlineDifficultyChecks
             Require(view != null && view.OptionsButton.gameObject.activeInHierarchy, scene + " has an Options button");
             view.Open(); yield return null;
             Require(view.IsOpen && view.GetComponentsInChildren<Button>(true).Length > 0, "Options page opens");
+            // The lobby fades out so the page shows in its place, and the page keeps the logo.
+            var lobbyGroup = (CanvasGroup)Field(view, "controls");
+            Require(lobbyGroup.alpha == 0 && view.OptionsButton.transform.parent.Find("Match Options Overlay/Escape Wordmark") != null,
+                scene + " Options page shows in place of the lobby, under the logo");
             // The cards are siblings in the lobby layout, rather than children of this component.
             var cards = view.OptionsButton.transform.parent.Find("Match Options Overlay/Options Frame/Panel/Difficulty Cards");
-            Require(cards != null && cards.GetComponentsInChildren<Button>().Length == 3, "Easy/Normal/Hard cards exist");
+            // Easy, Normal and Hard, plus the Custom card every online mode now has.
+            Require(cards != null && cards.GetComponentsInChildren<Button>().Length == 4
+                && cards.Find("EASY") != null && cards.Find("NORMAL") != null && cards.Find("HARD") != null && cards.Find("CUSTOM") != null,
+                "Easy/Normal/Hard and Custom cards exist");
             typeof(RelayRoomConnection).GetProperty("Hosting").SetValue(session.Relay, true);
             Require(transport.StartRelayedHost(2, "OPTIONS"), "Host gameplay lobby starts");
             var ready = (HashSet<int>)Field(session, "ready"); ready.Add(0); ready.Add(1);
@@ -125,7 +135,7 @@ public static class OnlineDifficultyChecks
                 yield return null;
             }
             view.Close();
-            Require(!view.IsOpen, "Options page returns to lobby");
+            Require(!view.IsOpen && lobbyGroup.alpha == 1, "Options page returns to lobby");
             yield return null;
             var label = view.OptionsButton.GetComponentInChildren<Text>();
             Require(!label.resizeTextForBestFit && label.horizontalOverflow == HorizontalWrapMode.Overflow,
@@ -179,7 +189,9 @@ public static class OnlineDifficultyChecks
             }
             view.Open(); yield return null;
             cards = view.OptionsButton.transform.parent.Find("Match Options Overlay/Options Frame/Panel/Difficulty Cards");
-            Require(cards.GetComponentsInChildren<Button>().All(b => !b.interactable), "Guest can read but cannot edit difficulty cards");
+            // The Custom card stays clickable for guests, but only to read the host's Custom setup.
+            Require(cards.GetComponentsInChildren<Button>().Where(b => b.name != "CUSTOM").All(b => !b.interactable)
+                && cards.Find("CUSTOM").GetComponent<Button>().interactable, "Guest can read but cannot edit difficulty cards");
             view.Close();
             // Older lobby updates must not undo a newer selection.
             var stale = JsonUtility.FromJson(lobbyJson, messageType);

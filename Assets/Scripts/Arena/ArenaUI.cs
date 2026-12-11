@@ -47,9 +47,12 @@ namespace Escape4Now.Arena
             showEvents.onClick.AddListener(() => match.Events.SetEventLocationsVisible(!match.Events.EventLocationsVisible));
             pause.onClick.AddListener(() => match.SetPaused(true));
             resume.onClick.AddListener(() => match.SetPaused(false));
-            leave.onClick.AddListener(ReturnToSetup);
+            // Leave is on the pause menu, so a stray press would end the match: it asks for a second press.
+            leave.onClick.AddListener(() => { if (Escape4Now.UI.ConfirmPress.Ask(leave, "Really leave?")) ReturnToSetup(); });
             replay.onClick.AddListener(() => { if (OnlineReturnToRoom != null) OnlineReturnToRoom(); else ReturnToSetup(); });
             menu.onClick.AddListener(() => SceneManager.LoadScene(mainMenuScene));
+            // Music and Sound effects rows on the pause menu, just above its Back to Setup button.
+            Escape4Now.UI.PauseVolumeControls.Create((RectTransform)pausePanel.transform, leave, leave.transform.GetSiblingIndex());
         }
 
         // Screen changes follow the existing match state; none of these widgets decides who wins.
