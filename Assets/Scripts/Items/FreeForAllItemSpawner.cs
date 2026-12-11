@@ -14,6 +14,57 @@ namespace Escape4Now.Items
         [SerializeField, Min(1f)] private float spawnDelay = 10f;
         [SerializeField, Min(0.1f)] private float itemSpacing = 1f;
 
+        [Header("Spawn chance")]
+        [SerializeField, Min(0), Tooltip("Relative chance a new pickup is a Spitball. Erasers default to 3 against 10, so they are rarer.")]
+        private int spitballWeight = 10;
+        [SerializeField, Min(0), Tooltip("Relative chance a new pickup is a Ruler.")]
+        private int rulerWeight = 10;
+        [SerializeField, Min(0), Tooltip("Relative chance a new pickup is an Eraser.")]
+        private int eraserWeight = 3;
+
+        private int WeightOf(FreeForAllItem prefab)
+        {
+            if (prefab == null) return 0;
+            switch (prefab.ItemType)
+            {
+                case FreeForAllItemType.Spitball: return spitballWeight;
+                case FreeForAllItemType.Ruler: return rulerWeight;
+                case FreeForAllItemType.Eraser: return eraserWeight;
+                default: return 1;
+            }
+        }
+
+        // Pick a prefab using the spawn chances above (all equal if every weight is 0).
+        private FreeForAllItem PickPrefab()
+        {
+            int total = 0;
+            foreach (var prefab in itemPrefabs) total += WeightOf(prefab);
+            if (total <= 0) return itemPrefabs[Random.Range(0, itemPrefabs.Length)];
+            int roll = Random.Range(0, total);
+            foreach (var prefab in itemPrefabs)
+            {
+                roll -= WeightOf(prefab);
+                if (roll < 0) return prefab;
+            }
+            return itemPrefabs[itemPrefabs.Length - 1];
+        }
+
+        // Tutorials: put one pickup of this kind on the floor at a cell, without starting the normal respawning.
+        public FreeForAllItem PlaceItem(KingOfTheHillController controller, FreeForAllItemType type, Vector2Int cell)
+        {
+            match = controller;
+            var prefab = itemPrefabs == null ? null : System.Array.Find(itemPrefabs, item => item != null && item.ItemType == type);
+            if (prefab == null) return null;
+            var spawned = Instantiate(prefab, controller.Map.World(cell) + Vector3.back, Quaternion.identity, transform);
+            floorItems.Add(spawned);
+            itemPositions[spawned] = cell;
+            spawnTimers.Clear();
+            return spawned;
+        }
+
+        // Tutorials: stop refilling the floor so only the placed pickups exist.
+        public bool Paused { get; set; }
+
         private readonly List<FreeForAllItem> floorItems = new();
         private readonly Dictionary<FreeForAllItem, Vector2> itemPositions = new();
         // Allow bots to check available item locations.
@@ -76,7 +127,7 @@ namespace Escape4Now.Items
 
         private void Update()
         {
-            if (match == null || !match.Playing || match.Paused)
+            if (match == null || !match.Playing || match.Paused || Paused)
                 return;
 
             // Remove items that players have collected.
@@ -179,8 +230,7 @@ namespace Escape4Now.Items
                 if (occupied)
                     continue;
 
-                FreeForAllItem prefab =
-                    itemPrefabs[Random.Range(0, itemPrefabs.Length)];
+                FreeForAllItem prefab = PickPrefab();
 
                 FreeForAllItem spawned = Instantiate(
                     prefab,

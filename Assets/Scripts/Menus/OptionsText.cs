@@ -150,6 +150,12 @@ namespace Escape4Now.Menus
                     + (normalScore > 0 ? " Normal is " + normalScore + "." : ""))
             + "\n\nPlayers respawn as quickly as on Normal.";
 
+        // King of the Hill's HILL MOVES EVERY stepper value and note.
+        public static string HillMoveValue(HillCustomRules rules) => rules.hillSeconds + " SEC";
+        public static string HillMoveNote(float normalSeconds)
+            => "From " + HillCustomRules.MinHillSeconds + " to " + HillCustomRules.MaxHillSeconds
+            + " seconds." + (normalSeconds > 0f ? " Normal is " + normalSeconds.ToString("0.#") + "s." : "");
+
         // The value in King of the Hill's stepper: the target score, or the match timer.
         public static string WinValue(HillCustomRules rules) => rules.winByTime ? Clock(rules.timerSeconds) : rules.scoreToWin + " PTS";
 

@@ -1,4 +1,3 @@
-
 using Escape4Now.Arena;
 using UnityEngine;
 
@@ -6,7 +5,12 @@ namespace Escape4Now.Items
 {
     public sealed class EraserItem : FreeForAllItem
     {
-        // Activate a shield that blocks two incoming attacks.
+        [SerializeField, Min(0f), Tooltip("Seconds the shield lasts before it wears off, even if it was never hit. 0 = no time limit.")]
+        private float shieldSeconds = 8f;
+
+        public float ShieldSeconds => shieldSeconds;
+
+        // Activate a shield that blocks two incoming attacks, for a limited time.
         public override void Use(PlayerInventory inventory)
         {
             if (inventory == null || !inventory.HasItem(this) ||
@@ -24,7 +28,7 @@ namespace Escape4Now.Items
             if (player.HasEraserShield)
                 return;
 
-            player.ActivateEraserShield(UsesRemaining);
+            player.ActivateEraserShield(UsesRemaining, shieldSeconds);
 
             // Remove the Eraser from inventory after activation.
             inventory.RemoveItem(this);

@@ -63,6 +63,9 @@ namespace Escape4Now.Map
         private System.Random random;
         private bool initialized;
         private SurvivalEventNotifications notifications = new SurvivalEventNotifications();
+        // Tutorials turn every map event off (no event tiles, weather or scheduled events). Set before the match starts.
+        public bool EventsDisabled { get; set; }
+
         public string CurrentMessage { get; private set; } = "";
         public int BlackoutTurns { get; private set; }
         public bool EventLocationsVisible { get; private set; }
@@ -87,9 +90,10 @@ namespace Escape4Now.Map
             MatchPlan = new SurvivalMatchEventPlan(map.Layout, map.Objectives, settings,
                 Escape4Now.GameModes.SurvivalCustomRules.InPlay ? Escape4Now.GameModes.SurvivalCustomRules.Current : null);
             var placement = new SurvivalEventLayout(map.Layout, map.Objectives, settings, MatchPlan);
-            map.SetForcedMovementHazards(placement.ForcedMovementCells);
+            map.SetForcedMovementHazards(EventsDisabled ? new Vector2Int[0] : placement.ForcedMovementCells);
             foreach (var pair in placement.Tiles)
             {
+                if (EventsDisabled) break;
                 tiles.Add(pair.Key, pair.Value);
                 var marker = Instantiate(pair.Value.prefab, transform);
                 marker.Configure(map, pair.Key, pair.Value.title);
@@ -187,6 +191,7 @@ namespace Escape4Now.Map
         {
             if (!initialized || !player.IsResolvingEventStep || !mode.IsActiveSurvivor(player) || Time.timeScale <= 0f || Escape4Now.Multiplayer.LocalMultiplayerSession.GameplayPaused)
                 return false;
+            if (EventsDisabled) return player.MovesRemaining == 0 && !mode.Tasks.CanInteract(player);
             environment.ResolveStep(player);
             if (tiles.TryGetValue(player.GridPosition, out var rule)) Apply(rule, player);
             return player.MovesRemaining == 0 && !mode.Tasks.CanInteract(player);
@@ -195,6 +200,7 @@ namespace Escape4Now.Map
         // Let the scheduler activate a compatible outdoor or global effect without requiring a floor tile.
         public bool TryActivateRule(SurvivalEventRule rule)
         {
+            if (EventsDisabled) return false;
             if (!initialized || !MatchPlan.CanUse(rule) || mode.Timer.HasExpired
                 || Escape4Now.Multiplayer.LocalMultiplayerSession.GameplayPaused || mode.ActiveSurvivors.Count == 0) return false;
             var actor = mode.ActiveSurvivors[0];
@@ -216,6 +222,7 @@ namespace Escape4Now.Map
 
         public void ApplyEnvironmentalStep(SurvivalEventRule rule, PlayerCharacter player)
         {
+            if (EventsDisabled) return;
             if (mode.IsActiveSurvivor(player)) Apply(rule, player);
         }
 
@@ -390,6 +397,7 @@ namespace Escape4Now.Map
 
         public int MovementCost(Vector2Int cell)
         {
+            if (EventsDisabled) return 1;
             return environment != null ? environment.MovementCost(cell) : 1;
         }
 
@@ -433,6 +441,7 @@ namespace Escape4Now.Map
         // Age temporary effects only after a completed player turn; then check whether a new event should start.
         private void CountTurn()
         {
+            if (EventsDisabled) return;
             if (!initialized || Escape4Now.Multiplayer.LocalMultiplayerSession.GameplayPaused || mode.Timer.HasExpired) return;
             if (BlackoutTurns > 0) BlackoutTurns--;
 

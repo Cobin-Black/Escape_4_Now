@@ -63,13 +63,13 @@ MonoBehaviour:
     action: 3
   - id: obstacles-open
     title: Open the locker
-    body: You're next to the locker. Press {binding} to open it.
+    body: You're next to the locker. It looks full, so it has something inside. Press {binding} to open it.
     target: 5
     action: 3
   - id: obstacles-find
     title: Find the locker
     body: 'Obstacles block your path: you cannot walk through them. Lockers can hold items
-      you can take. Stand right next to the locker.'
+      you can take. This one looks full, so something is inside. Stand right next to the locker.'
     target: 5
     action: 2
   - id: events-all
@@ -93,11 +93,42 @@ MonoBehaviour:
   - id: done-all
     title: Tutorial complete!
     body: Tutorial complete! You know how to roll, move, use items, open lockers, use
-      Warp tiles, and escape through the exit. Press {binding} to start the real game. Good luck!
+      Warp tiles, win key battles, and escape through the exit. Press {binding} to start the real game. Good luck!
     target: 0
     action: 3
   - id: done-section
     title: '{section} complete!'
     body: Press {binding} to go to {next}.
     target: 0
+    action: 3
+  - id: obstacles-empty
+    title: The locker is empty now
+    body: Look at the locker. It changed from full to empty when you took the item. Full
+      lockers still have something inside; empty ones are not worth opening again. Press
+      {binding} to go to {next}.
+    target: 5
+    action: 3
+  - id: keybattle-roll
+    title: Key battle
+    body: '{opponent} is holding the key. Press {binding} to roll, then walk onto their tile
+      to challenge them.'
+    target: 8
+    action: 1
+  - id: keybattle-approach
+    title: Reach {opponent}
+    body: You have {moves} moves left. Use {binding} to walk onto {opponent}'s tile. If you
+      run out of moves, roll again.
+    target: 8
+    action: 2
+  - id: keybattle-press
+    title: Start the key battle
+    body: You're on the same tile as a player with the key. Press {binding} to battle them
+      for it.
+    target: 8
+    action: 5
+  - id: keybattle-result
+    title: Key battle over
+    body: '{battle} In a key battle both players roll a die and the higher roll takes the
+      key. Ties roll again. Press {binding} to go to {next}.'
+    target: 2
     action: 3

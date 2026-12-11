@@ -10,12 +10,22 @@ namespace Escape4Now.Menus
     //Use the mouse, or Up/Down to pick a section, Left/Right to pick a game mode, Enter to start and Esc to go back.
     public sealed class MainMenuScreen : MonoBehaviour
     {
-        private enum Section { Online, GameMode, Tutorial, Settings, Leaderboard, Account, Quit }
+        // Game Mode comes first with Online under it. Tutorials start from the TUTORIAL button beside START.
+        private enum Section { GameMode, Online, Settings, Leaderboard, Account, Quit }
+        // Sidebar icon for each section, in Section order.
+        private static readonly int[] SectionIcons = { 0, 6, 2, 3, 4, 5 };
         private const int SectionCount = (int)Section.Quit + 1;
 
         [Header("Scenes")]
         [SerializeField] private string startScreenScene = "StartScreen";
+        [Tooltip("Race tutorial.")]
         [SerializeField] private string tutorialScene = "Tutorial";
+        [Tooltip("Survival tutorial as a survivor.")]
+        [SerializeField] private string survivorTutorialScene = "Survival_Tutorial";
+        [Tooltip("Survival tutorial as the Monster.")]
+        [SerializeField] private string monsterTutorialScene = "Monster_Tutorial";
+        [SerializeField] private string hillTutorialScene = "King_of_the_Hill_Tutorial";
+        [SerializeField] private string potatoTutorialScene = "Hot_Potato_Tutorial";
         [SerializeField] private string onlineRaceScene = "OnlineRace";
         [SerializeField] private string onlineSurvivalScene = "OnlineSurvival";
         [SerializeField] private string onlineFreeForAllScene = "OnlineFreeForAll";
@@ -37,8 +47,8 @@ namespace Escape4Now.Menus
         [Header("Sidebar Layout")]
         [SerializeField, Min(60f)] private float menuRowHeight = 66f;
         [SerializeField, Min(4f)] private float menuRowGap = 12f;
-        [SerializeField] private string[] MenuTitles = { "ONLINE MODE", "GAME MODE", "START TUTORIAL", "SETTINGS", "LEADERBOARD", "ACCOUNT", "QUIT" };
-        [SerializeField] private string[] MenuSubtitles = { "Play together over the internet", "Pick how you want to play", "New here? Start with this", "Sound, screen, controls", "Wins and fastest times", "Match history and log out", "Close the game" };
+        [SerializeField] private string[] MenuTitles = { "GAME MODE", "ONLINE MODE", "SETTINGS", "LEADERBOARD", "ACCOUNT", "QUIT" };
+        [SerializeField] private string[] MenuSubtitles = { "Pick how you want to play", "Play together over the internet", "Sound, screen, controls", "Wins and fastest times", "Match history and log out", "Close the game" };
         [Header("Online Mode Copy")]
         [SerializeField] private string onlineHeading = "ONLINE MODE";
         [Header("Game Mode Cards (same order as Scenes)")]
@@ -53,7 +63,6 @@ namespace Escape4Now.Menus
         };
         [SerializeField] private string[] ModeWin = { "Carry the key through the EXIT first", "Survive until time is up or complete the tasks to escape", "Reach the hill score target first", "Be the last player standing" };
         private static readonly Color AvatarColor = new Color(1f, 0.835f, 0f);
-        private static readonly int[] Barcode = { 3, 1, 2, 1, 4, 1, 1, 3, 2, 1, 1, 2, 4, 1, 2, 1, 3, 1, 1, 2, 1, 4, 2, 1, 1, 3, 1, 2, 1, 1, 4, 1, 2, 3, 1, 1, 2, 1, 3, 1 };
 
         private const string MusicKey = "E4N_Music";
         internal const string SfxKey = "E4N_Sfx";
@@ -109,6 +118,19 @@ namespace Escape4Now.Menus
             Vector2 navigation = navigateAction != null ? navigateAction.ReadValue<Vector2>() : Vector2.zero;
             Vector2 previous = previousNavigation;
             previousNavigation = navigation;
+            if (tutorialChoice)
+            {
+                // The Survival tutorial choice: left / right picks a side, Submit starts it, Cancel goes back.
+                if (cancelAction?.WasPressedThisFrame() == true) tutorialChoice = false;
+                else if (Mathf.Abs(navigation.x) > navigationThreshold && Mathf.Abs(previous.x) <= navigationThreshold) tutorialChoiceIndex = 1 - tutorialChoiceIndex;
+                else if (submitAction?.WasPressedThisFrame() == true) StartSurvivalTutorial(tutorialChoiceIndex);
+                return;
+            }
+            if (section == Section.GameMode && infoMode < 0 && TutorialKeyPressed())
+            {
+                StartTutorial();
+                return;
+            }
             if (cancelAction?.WasPressedThisFrame() == true)
             {
                 if (infoMode >= 0) infoMode = -1;
@@ -131,6 +153,7 @@ namespace Escape4Now.Menus
 
         private void SetSection(Section next)
         {
+            if (section != next) tutorialChoice = false;
             if (section != next) infoMode = -1;
             section = next;
         }
@@ -150,7 +173,6 @@ namespace Escape4Now.Menus
             {
                 case Section.Online: StartOnlineMode(); break;
                 case Section.GameMode: StartMode(); break;
-                case Section.Tutorial: OpenScene(tutorialScene, "The tutorial scene"); break;
                 case Section.Quit: QuitGame(); break;
             }
         }
@@ -233,7 +255,6 @@ namespace Escape4Now.Menus
             {
                 case Section.Online: DrawModeSelection(inner, true); break;
                 case Section.GameMode: DrawModeSelection(inner, false); break;
-                case Section.Tutorial: DrawTutorial(inner); break;
                 case Section.Settings: DrawSettings(inner); break;
                 case Section.Leaderboard: leaderboard.Draw(inner, h2, headingColor, accent); break;
                 case Section.Account: DrawAccount(inner); break;
@@ -281,7 +302,7 @@ namespace Escape4Now.Menus
                 if (on) Block(r, accent, Ink, 4f, Red, 6f);
                 else Block(r, Ink, Hover(r) ? Hex("#55556a") : Hex("#2e2e38"), 4f, Color.clear, 0f);
                 Color text = on ? Ink : Color.white;
-                DrawIcon(i == 0 ? 6 : i - 1, new Rect(r.x + 20f, r.y + 18f, 30f, 30f), text);
+                DrawIcon(SectionIcons[i], new Rect(r.x + 20f, r.y + 18f, 30f, 30f), text);
                 Label(new Rect(r.x + 64f, r.y + 12f, 300f, 28f), MenuTitles[i], menuTitle, text);
                 Label(new Rect(r.x + 64f, r.y + 42f, 300f, 16f), MenuSubtitles[i], menuSub, WithAlpha(text, 0.75f));
                 if (on) TriangleRight(new Rect(r.xMax - 40f + Mathf.Sin(t * 7f) * 3f, r.center.y - 9f, 16f, 18f), Ink);
@@ -313,6 +334,11 @@ namespace Escape4Now.Menus
             if (infoMode >= 0)
             {
                 DrawModeInfo(inner);
+                return;
+            }
+            if (!online && tutorialChoice)
+            {
+                DrawTutorialChoice(inner);
                 return;
             }
 
@@ -352,11 +378,29 @@ namespace Escape4Now.Menus
         
             string buttonLabel = online && !AccountService.IsSignedIn
                 ? "LOG IN TO PLAY" : (online ? "PLAY " : "START ") + ModeNames[selected];
+            // Offline: START, then TUTORIAL, then the i button. A long mode name shortens START to fit the row.
+            const string tutorialLabel = "TUTORIAL";
+            float tutorialWidth = online ? 0f : Text(Bungee, 20, TextAnchor.MiddleCenter).CalcSize(new GUIContent(tutorialLabel)).x + 72f;
+            float room = inner.width - 64f - 18f - (online ? 0f : tutorialWidth + 18f);
+            if (button.CalcSize(new GUIContent(buttonLabel)).x + 72f > room) buttonLabel = online ? "PLAY" : "START";
             float width = BigButton(new Rect(inner.x, inner.yMax - 64f, 0f, 64f), buttonLabel, true, out bool startClicked);
             if (startClicked)
             {
                 if (online) StartOnlineMode();
                 else StartMode();
+            }
+            if (!online)
+            {
+                Rect tutorial = new Rect(inner.x + width + 18f, inner.yMax - 64f, tutorialWidth, 64f);
+                BigButton(tutorial, tutorialLabel, false, out bool tutorialClicked);
+                // Small key tag in the corner: T on keyboard, Y / Triangle on a controller.
+                string key = TutorialKeyLabel();
+                Vector2 keySize = tagStyle.CalcSize(new GUIContent(key));
+                Rect keyTag = new Rect(tutorial.xMax - keySize.x - 16f, tutorial.y - 10f, keySize.x + 12f, 18f);
+                Block(keyTag, accent, Ink, 2f, Color.clear, 0f);
+                Label(keyTag, key, tagStyle, Ink);
+                if (tutorialClicked) StartTutorial();
+                width += tutorialWidth + 18f;
             }
             Rect info = new Rect(inner.x + width + 18f, inner.yMax - 64f, 64f, 64f);
             Rect infoDrawn = info;
@@ -384,52 +428,72 @@ namespace Escape4Now.Menus
    }
 
 
-        private void DrawTutorial(Rect inner)
+        // ---- Tutorials ----
+        // The TUTORIAL button beside START opens the selected mode's tutorial. Survival asks first:
+        // learn as a survivor or as the Monster.
+        private bool tutorialChoice;
+        private int tutorialChoiceIndex;
+        private static readonly string[] SurvivalTutorialNames = { "SURVIVOR", "MONSTER" };
+        private static readonly string[] SurvivalTutorialText =
         {
-            Label(new Rect(inner.x, inner.y, 480f, 44f), "START TUTORIAL", h2, headingColor);
-            Label(new Rect(inner.x, inner.y + 56f, 560f, 52f), "Every new student gets a trainee pass. Earn your way out on the practice floor first.", body, Soft);
+            "Move, solve a task and reach the exit before the Monster catches you.",
+            "Move up to four spaces, use Charge, Roar and Stomp, and catch a survivor before they escape."
+        };
 
-            //The trainee pass, tilted a little like a card on a desk.
-            Rect card = new Rect(inner.x + 6f, inner.y + 130f, inner.width - 12f, 226f);
-            Matrix4x4 m = BeginRotate(-1.5f, card.center);
-            Block(card, Hex("#e9f6ff"), Color.white, 4f, accent, 8f);
-            Rect strip = new Rect(card.x + 4f, card.y + 4f, 170f, card.height - 8f);
-            Fill(strip, Navy);
-            Rect photo = new Rect(strip.center.x - 55f, strip.y + 20f, 110f, 130f);
-            Block(photo, headingColor, Color.white, 3f, Color.clear, 0f);
-            Color me = AvatarColor;
-            Fill(new Rect(photo.center.x - 32f, photo.yMax - 3f - 68f, 64f, 68f), me);
-            Circle(new Rect(photo.center.x - 32f, photo.yMax - 3f - 100f, 64f, 64f), me);
-            Label(new Rect(strip.x, photo.yMax + 12f, strip.width, 20f), "ID 0000-001", idStyle, tapeStripe);
-
-            float x = strip.xMax + 22f;
-            float right = card.xMax - 22f;
-            Color ink = Hex("#12233f");
-            Label(new Rect(x, card.y + 16f, 260f, 28f), "TRAINEE PASS", passTitle, ink);
-            Label(new Rect(right - 200f, card.y + 18f, 200f, 24f), "ESCAPE 4 NOW HIGH", Text(MonoBoldFont, 11, TextAnchor.MiddleRight), ink);
-            Fill(new Rect(x, card.y + 50f, right - x, 3f), Navy);
-            string[] labels = { "NAME", "STATUS", "ACCESS", "TIME NEEDED" };
-            string[] values = { DisplayName, "NEW STUDENT", "PRACTICE FLOOR ONLY", "ABOUT 3 MINUTES" };
-            for (int i = 0; i < labels.Length; i++)
+        private void StartTutorial()
+        {
+            if (mode == 1)
             {
-                Label(new Rect(x, card.y + 62f + i * 24f, 130f, 22f), labels[i], Text(MonoFont, 14), Hex("#4b6a94"));
-                Label(new Rect(x + 130f, card.y + 62f + i * 24f, 260f, 22f), values[i], Text(MonoBoldFont, 14), ink);
+                tutorialChoice = true;
+                tutorialChoiceIndex = 0;
+                return;
             }
-            float bx = x;
-            for (int i = 0; i < Barcode.Length; i++)
-            {
-                float h = i % 7 == 0 ? 34f : 28f;
-                Fill(new Rect(bx, card.yMax - 16f - h, Barcode[i], h), ink);
-                bx += Barcode[i] + 2f;
-            }
-            Rect stampRect = new Rect(right - 250f, card.y + 64f, 250f, 46f);
-            Matrix4x4 sm = BeginRotate(-14f, stampRect.center);
-            Outline(stampRect, 4f, WithAlpha(Red, 0.9f));
-            Label(stampRect, "NOT YET ESCAPED", stamp, WithAlpha(Red, 0.9f));
-            EndRotate(sm);
-            EndRotate(m);
+            string scene = mode switch { 0 => tutorialScene, 2 => hillTutorialScene, _ => potatoTutorialScene };
+            OpenScene(scene, ModeNames[mode] + " tutorial");
+        }
 
-            if (BigButton(new Rect(inner.x, inner.yMax - 64f, 0f, 64f), "START TUTORIAL", true)) OpenScene(tutorialScene, "The tutorial scene");
+        private void StartSurvivalTutorial(int choice)
+        {
+            tutorialChoice = false;
+            OpenScene(choice == 0 ? survivorTutorialScene : monsterTutorialScene, "The " + SurvivalTutorialNames[choice].ToLowerInvariant() + " tutorial");
+        }
+
+        // The key or button that opens a tutorial without the mouse: T, or Y / Triangle on a controller.
+        private static string TutorialKeyLabel()
+        {
+            Gamepad pad = Gamepad.current;
+            return pad != null ? Escape4Now.Input.ControllerGlyphs.ControlName(Escape4Now.Input.ControllerGlyphs.FamilyOf(pad), "buttonNorth") : "T";
+        }
+
+        private static bool TutorialKeyPressed()
+        {
+            Keyboard k = Keyboard.current;
+            if (k != null && k.tKey.wasPressedThisFrame) return true;
+            foreach (Gamepad pad in Gamepad.all)
+                if (pad.buttonNorth.wasPressedThisFrame) return true;
+            return false;
+        }
+
+        private void DrawTutorialChoice(Rect inner)
+        {
+            Label(new Rect(inner.x, inner.y, 560f, 44f), "SURVIVAL TUTORIAL", h2, headingColor);
+            Label(new Rect(inner.x, inner.y + 52f, inner.width, 24f), "Which side do you want to learn?", body, Soft);
+            float cw = (inner.width - 14f) / 2;
+            for (int i = 0; i < 2; i++)
+            {
+                bool on = tutorialChoiceIndex == i;
+                Rect c = new Rect(inner.x + i * (cw + 14f), inner.y + 100f, cw, 260f);
+                if (on) Block(c, accent, Ink, 4f, Red, 6f);
+                else Block(c, Ink, Hover(c) ? Hex("#55556a") : Hex("#2e2e38"), 4f, Color.clear, 0f);
+                Color text = on ? Ink : Color.white;
+                Label(new Rect(c.x + 20f, c.y + 20f, cw - 40f, 40f), SurvivalTutorialNames[i], Text(Bungee, 28), text);
+                Label(new Rect(c.x + 20f, c.y + 76f, cw - 40f, 150f), SurvivalTutorialText[i], body, text);
+                if (Hover(c)) tutorialChoiceIndex = i;
+                if (Hit(c)) { StartSurvivalTutorial(i); return; }
+            }
+            float width = BigButton(new Rect(inner.x, inner.yMax - 64f, 0f, 64f), "START " + SurvivalTutorialNames[tutorialChoiceIndex], true, out bool go);
+            if (go) { StartSurvivalTutorial(tutorialChoiceIndex); return; }
+            if (BigButton(new Rect(inner.x + width + 18f, inner.yMax - 64f, 0f, 64f), "BACK", false)) tutorialChoice = false;
         }
 
         private void DrawSettings(Rect inner)

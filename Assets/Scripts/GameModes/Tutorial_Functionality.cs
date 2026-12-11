@@ -8,8 +8,8 @@ using UnityEngine.SceneManagement;
 
 namespace Escape4Now.GameModes
 {
-    //Lists the five tutorial sections in the order they are played.
-    public enum TutorialSection { Movement = 1, Items = 2, Obstacles = 3, EventTriggers = 4, Exit = 5 }
+    //Lists the tutorial sections in the order they are played. Key Battle comes right before the final Exit section.
+    public enum TutorialSection { Movement = 1, Items = 2, Obstacles = 3, EventTriggers = 4, KeyBattle = 5, Exit = 6 }
 
     //Runs the tutorial one section at a time. Each section reloads the scene so the player starts back on their default tile,
     //then turns the map's events, obstacles, and exit on or off for that lesson.
@@ -63,6 +63,16 @@ namespace Escape4Now.GameModes
         [SerializeField] private bool showAllEventTypes;
         //The Obstacles section's locker. Uses the same blue hallway Lockers as Race mode.
         [SerializeField] private SchoolFurniture lessonLockerPrefab;
+        //The new Race locker model (filled / empty looks) used in the Obstacles section, and the side it faces.
+        //South and West face the camera, so the player can watch it change when the item is taken out.
+        [SerializeField] private ObstacleGridControl lessonLockerModel;
+        [SerializeField] private ObstacleFacing lessonLockerFacing = ObstacleFacing.South;
+
+        //Key Battle section: a practice dummy holding the key stands this many tiles from the player.
+        [SerializeField] private Vector2Int dummyOffset = new Vector2Int(2, 0);
+        [SerializeField] private string dummyName = "Practice Dummy";
+        [SerializeField, Tooltip("Skin the dummy wears, so it looks different from the player.")]
+        private int dummySkinIndex = 1;
 
         //Section to load next. It survives the scene reload, and is cleared when Play mode starts.
         private static TutorialSection? pendingSection;
@@ -141,6 +151,7 @@ namespace Escape4Now.GameModes
                 if (itemOnFloor) PlaceTutorialItemOnFloor();
                 else GiveTutorialItem();
             }
+            if (currentSection == TutorialSection.KeyBattle) SetUpKeyBattle();
             Debug.Log($"[Tutorial] Section {(int)currentSection}: {currentSection}.");
             SectionStarted?.Invoke(currentSection);
         }
@@ -174,8 +185,16 @@ namespace Escape4Now.GameModes
                     break;
                 case TutorialSection.Obstacles:
                     if (tutorialObstacle == null) SetUpTutorialObstacle();
-                    //Only ends once the item put in the locker has been taken out.
-                    if (tutorialObstacle != null && tutorialObstacleFilled && !tutorialObstacle.HasItem) CompleteCurrentSection();
+                    //Only ends once the item put in the locker has been taken out. The locker's look switches
+                    //from full to empty at that moment, and the end card points that out.
+                    if (tutorialObstacle != null && tutorialObstacleFilled && !tutorialObstacle.HasItem)
+                    {
+                        TutorialObstacleEmptied = true;
+                        CompleteCurrentSection();
+                    }
+                    break;
+                case TutorialSection.KeyBattle:
+                    UpdateKeyBattle();
                     break;
                 case TutorialSection.Exit:
                     if (player.HasReachedExit) CompleteCurrentSection();
@@ -287,7 +306,8 @@ namespace Escape4Now.GameModes
                     obstacleSpawner.SetObstacleCount(1);
                     obstacleSpawner.SetInteractableChance(1f);
                     obstacleSpawner.ForceObstacleTile(start + obstacleOffset);
-                    if (lessonLockerPrefab != null) obstacleSpawner.ForceObstaclePrefab(lessonLockerPrefab);
+                    if (lessonLockerModel != null) obstacleSpawner.ForceObstacleModel(lessonLockerModel, lessonLockerFacing);
+                    else if (lessonLockerPrefab != null) obstacleSpawner.ForceObstaclePrefab(lessonLockerPrefab);
                 }
             }
 
@@ -407,6 +427,116 @@ namespace Escape4Now.GameModes
             bool finished = playerHadRolled && !player.HasRolled;
             playerHadRolled = player.HasRolled;
             return finished;
+        }
+
+        // ---------- Key Battle section ----------
+        //Steps of the Key Battle lesson, for the tutorial UI.
+        public enum KeyBattleStep { Approach, Ready, Rolling, Done }
+
+        //True once the Obstacles section's locker was emptied, so the end card can point out its new look.
+        public bool TutorialObstacleEmptied { get; private set; }
+        public PlayerCharacter KeyBattleDummy => keyDummy;
+        public KeyBattleStep KeyBattleState { get; private set; }
+        public int PlayerBattleRoll { get; private set; }
+        public int DummyBattleRoll { get; private set; }
+        public bool PlayerWonBattle { get; private set; }
+        //Rolls that tied and were rolled again, so the result card can mention them.
+        public int BattleRerolls { get; private set; }
+
+        private PlayerCharacter keyDummy;
+        private InputAction keyBattleAction;
+
+        //Places a second student holding the key a couple of tiles away. It never takes a turn.
+        private void SetUpKeyBattle()
+        {
+            if (player == null || map == null) return;
+            keyBattleAction = Escape4Now.Input.GameplayInputContext.Current != null
+                ? Escape4Now.Input.GameplayInputContext.Current.KeyBattle : null;
+            if (keyBattleAction == null && InputSystem.actions != null) keyBattleAction = InputSystem.actions.FindAction("Player/Key Battle", false);
+
+            Vector2Int cell = FindDummyCell();
+            keyDummy = Instantiate(player, player.transform.parent);
+            //Mark it as a bot straight away, so it never reads the player's keys.
+            keyDummy.SetBotControlled(true);
+            keyDummy.name = dummyName;
+            if (skinHandler != null) skinHandler.ApplyTo(keyDummy, dummySkinIndex);
+            keyDummy.SetGridPosition(cell);
+
+            if (keyItemPrefab != null && keyDummy.Inventory != null)
+            {
+                KeyItem key = Instantiate(keyItemPrefab, transform);
+                key.PickUp(keyDummy.Inventory);
+                if (!keyDummy.Inventory.HasKey()) Destroy(key.gameObject);
+            }
+            KeyBattleState = KeyBattleStep.Approach;
+        }
+
+        //The tile dummyOffset away, or the nearest open tile two steps from the player.
+        private Vector2Int FindDummyCell()
+        {
+            Vector2Int preferred = startCell + dummyOffset;
+            if (map.IsWalkable(preferred)) return preferred;
+            Vector2Int[] tries = { new Vector2Int(2, 0), new Vector2Int(0, 2), new Vector2Int(-2, 0), new Vector2Int(0, -2),
+                new Vector2Int(1, 1), new Vector2Int(1, -1), new Vector2Int(-1, 1), new Vector2Int(-1, -1) };
+            foreach (Vector2Int offset in tries)
+                if (map.IsWalkable(startCell + offset)) return startCell + offset;
+            return startCell + Vector2Int.right;
+        }
+
+        private void UpdateKeyBattle()
+        {
+            if (keyDummy == null) return;
+            switch (KeyBattleState)
+            {
+                case KeyBattleStep.Approach:
+                    //Landing on the dummy's tile stops the move there, the same moment a real battle can start.
+                    if (player.GridPosition == keyDummy.GridPosition)
+                    {
+                        player.SetInMenu(true);
+                        KeyBattleState = KeyBattleStep.Ready;
+                    }
+                    //Running out of moves first is fine: the player just rolls again.
+                    break;
+                case KeyBattleStep.Ready:
+                    if (keyBattleAction != null && keyBattleAction.WasPressedThisFrame()) RunKeyBattle();
+                    break;
+                case KeyBattleStep.Rolling:
+                    //The battle dice tumble above both players, then the lesson explains the result.
+                    if (keyBattle == null || !keyBattle.IsBattleActive || !keyBattle.IsRollingDice) FinishKeyBattle();
+                    break;
+            }
+        }
+
+        //Uses the real Race key battle, so the same dice roll above both players as in a match.
+        private RaceKeyBattle keyBattle;
+
+        private void RunKeyBattle()
+        {
+            if (keyBattle == null)
+            {
+                keyBattle = gameObject.AddComponent<RaceKeyBattle>();
+                var battleUI = FindFirstObjectByType<Escape4Now.UI.RaceBattleUI>(FindObjectsInactive.Include);
+                if (battleUI != null) battleUI.UseBattle(keyBattle);
+            }
+            //The battle checks the challenger isn't in a menu, so release the stop from reaching the dummy first.
+            player.SetInMenu(false);
+            if (keyBattle.TryNetworkBattle(player, keyDummy))
+            {
+                PlayerBattleRoll = keyBattle.ChallengerRoll;
+                DummyBattleRoll = keyBattle.OpponentRoll;
+                PlayerWonBattle = PlayerBattleRoll > DummyBattleRoll;
+                BattleRerolls = 0;
+                KeyBattleState = KeyBattleStep.Rolling;
+            }
+            else player.SetInMenu(true);
+        }
+
+        private void FinishKeyBattle()
+        {
+            if (keyBattle != null && keyBattle.IsBattleActive) keyBattle.CloseBattle();
+            KeyBattleState = KeyBattleStep.Done;
+            Debug.Log($"[Tutorial] Key battle: player {PlayerBattleRoll}, dummy {DummyBattleRoll}.");
+            CompleteCurrentSection();
         }
 
         //Ends the Event Triggers section once the player lands on the Warp tile, or on any event tile when all types are shown.

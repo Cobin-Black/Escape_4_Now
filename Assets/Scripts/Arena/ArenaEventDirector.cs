@@ -210,9 +210,13 @@ namespace Escape4Now.Arena
         }
 
         private float Range(Vector2 range) => Mathf.Max(.1f, Mathf.Lerp(range.x, Mathf.Max(range.x, range.y), (float)random.NextDouble()));
+        // Tutorials switch gym events off for the whole match.
+        public bool Disabled { get; set; }
+
         // Pause event audio with the match, then advance the event timers.
         private void Update()
         {
+            if (Disabled) return;
             bool pause = Match != null && Match.Paused;
             if (pause != audioPaused)
             {
