@@ -31,6 +31,22 @@ namespace Escape4Now.UI
 
         public void Pause() { context.Session?.PauseGame(); }
         public void Resume() { context.Session?.ResumeGame(); }
-        public void Leave() { context.Session?.ReturnToSetup(); }
+        public void Leave()
+        {
+            // Mid-match, one stray press would end the game for everyone, so Leave asks for a second press.
+            bool running = context.Session != null && context.Playing && !context.Finished;
+            if (running && !ConfirmPress.Ask(LeaveButton(), "Really leave?")) return;
+            context.Session?.ReturnToSetup();
+        }
+
+        // The pause panel's button that calls Leave, found from its saved click event.
+        private Button LeaveButton()
+        {
+            foreach (var button in panel.GetComponentsInChildren<Button>(true))
+                for (int i = 0; i < button.onClick.GetPersistentEventCount(); i++)
+                    if (button.onClick.GetPersistentTarget(i) == this && button.onClick.GetPersistentMethodName(i) == nameof(Leave))
+                        return button;
+            return null;
+        }
     }
 }
