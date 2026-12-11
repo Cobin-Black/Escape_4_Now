@@ -20,6 +20,8 @@ namespace Escape4Now.Audio
         private const float VolumeCheckInterval = 0.25f;
         //How loud the music stays while the game is paused, compared with normal.
         private const float PausedLevel = 0.4f;
+        //How loud the music stays under the title and game mode announcements, compared with normal.
+        private const float SpeakingLevel = 0.35f;
         //How fast the music fades down or back up, in full volume changes per second.
         private const float FadeSpeed = 3f;
 
@@ -34,6 +36,8 @@ namespace Escape4Now.Audio
         //Fades toward PausedLevel while paused and back to 1 when play continues.
         private float pauseLevel = 1f;
         private bool paused;
+        //Fades toward SpeakingLevel while an announcement plays and back to 1 after it.
+        private float voiceLevel = 1f;
 
         //Creates the music player once, before the first scene finishes loading.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -96,6 +100,8 @@ namespace Escape4Now.Audio
             }
             //Real time, since a paused game stops the normal clock.
             pauseLevel = Mathf.MoveTowards(pauseLevel, paused ? PausedLevel : 1f, FadeSpeed * Time.unscaledDeltaTime);
+            //Checked every frame so the dip starts with the voice, not up to a quarter second late.
+            voiceLevel = Mathf.MoveTowards(voiceLevel, MainScreenAudio.Speaking ? SpeakingLevel : 1f, FadeSpeed * Time.unscaledDeltaTime);
             ApplyVolume();
         }
 
@@ -107,8 +113,8 @@ namespace Escape4Now.Audio
             return GameMode.Current is ArenaMatch arena && arena.Playing && arena.Paused;
         }
 
-        //The track's own level times the Music slider, lowered while paused.
-        private void ApplyVolume() => source.volume = trackLevel * sliderLevel * pauseLevel;
+        //The track's own level times the Music slider, lowered while paused or under an announcement.
+        private void ApplyVolume() => source.volume = trackLevel * sliderLevel * pauseLevel * voiceLevel;
 
         //Switches track when the new scene needs a different one. The same track keeps playing
         //across scenes that share it, such as the start screen and main menu, or a match restart.

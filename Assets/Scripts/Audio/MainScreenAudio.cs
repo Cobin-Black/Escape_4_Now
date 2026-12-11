@@ -39,6 +39,9 @@ namespace Escape4Now.Audio
             titlePlayed = false;
         }
 
+        //True while the title or a game mode announcement is playing. The music dips under it.
+        public static bool Speaking => instance != null && instance.source != null && instance.source.isPlaying;
+
         //Loads the clips early so they start without a delay.
         public static void Prepare() => GetInstance();
 
