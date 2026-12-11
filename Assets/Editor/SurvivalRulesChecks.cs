@@ -54,6 +54,8 @@ public static class SurvivalRulesChecks
     public static void Run()
     {
         SessionState.SetBool("SurvivalRulesChecks.UI", false);
+        // Test the normal rules even if this computer has a Custom match turned on. Finish puts it back.
+        CustomRulesForChecks.TurnOff();
         EditorSceneManager.OpenScene("Assets/Scenes/SurvivalMode.unity");
         var session = new SerializedObject(Object.FindFirstObjectByType<LocalMultiplayerSession>());
         session.FindProperty("spawnAIMonsterWhenUnassigned").boolValue = Argument("-spawnMonster", "false") == "true";
@@ -1200,6 +1202,7 @@ public static class SurvivalRulesChecks
     // Clean up the check and return its result code to the batch runner.
     private static void Finish(int result)
     {
+        CustomRulesForChecks.PutBack();
         SessionState.SetBool(Running, false);
         EditorApplication.update -= Watchdog;
         if (keyboard != null)

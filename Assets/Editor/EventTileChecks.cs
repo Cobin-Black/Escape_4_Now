@@ -145,7 +145,12 @@ public static class EventTileChecks
             Require(pad.Icon == marker.Icon, marker.EventType + " plate uses the icon picked on its prefab");
             Require(pad.Style == SharedStyle(), marker.EventType + " uses the shared Event Tile Style asset");
             Require(!string.IsNullOrEmpty(pad.HoverName), marker.EventType + " has a name to show");
-            Require(marker.GetComponentsInChildren<TextMesh>(false).Length == 0, marker.EventType + " no longer draws the old flat label");
+            // The hover name label is also text, and shows whenever the real mouse pointer happens to be over
+            // a tile, so only text outside that label counts as the old flat label.
+            bool flatLabel = false;
+            foreach (var text in marker.GetComponentsInChildren<TextMesh>(false))
+                flatLabel |= text.GetComponentInParent<EventTileLabel>() == null;
+            Require(!flatLabel, marker.EventType + " no longer draws the old flat label");
             pads.Add(pad);
         }
 

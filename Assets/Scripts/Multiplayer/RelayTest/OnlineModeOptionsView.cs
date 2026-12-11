@@ -48,8 +48,16 @@ namespace Escape4Now.Multiplayer.RelayTesting
         // One on/off row on the Custom page.
         private sealed class CheckRowView { public Button button; public Image box; public Text label; }
         private bool savedInteractable, savedRaycasts;
+        private float savedAlpha;
         // The room's display options. Like difficulty, the host picks them so everyone sees the same help.
         private readonly List<(string key, Button button, Image box, Text label)> displayRows = new List<(string, Button, Image, Text)>();
+        // Where the page sits in the lobby's layout space: the same rectangle as the local Options pages,
+        // where the lobby's three panels are. The bottom bar starts at BarTop.
+        private const float PageLeft = 56, PageTop = 118, PageRight = 1424, PageBottom = 588, BarTop = 612;
+        // The panel's top-left corner inside the frame's border, which other positions are measured from.
+        private const float PageInnerLeft = PageLeft + 3, PageInnerTop = PageTop + 3;
+        // Top and bottom of the Custom page boxes, measured from the panel's top, as on the local pages.
+        private const float BoxTop = 104, BoxBottom = 446;
         // True while the Options page is showing.
         public bool IsOpen => modal != null && modal.activeSelf;
         // The lobby's OPTIONS button.
@@ -87,24 +95,36 @@ namespace Escape4Now.Multiplayer.RelayTesting
         {
             var root = Rect(parent, "Match Options Overlay", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             modal = root.gameObject;
-            modal.AddComponent<Image>().color = new Color(.663f, .863f, 1f);
+            // See-through, but it still catches clicks so nothing behind the page can be pressed.
+            modal.AddComponent<Image>().color = Color.clear;
             // The page remains clickable while the underlying lobby is disabled.
             modal.AddComponent<CanvasGroup>().ignoreParentGroups = true;
-            var frame = Rect(root, "Options Frame", new Vector2(.04f, .14f), new Vector2(.96f, .86f), Vector2.zero, Vector2.zero);
+            // The lobby fades out while the page is up, so the page keeps its own copy of the logo.
+            foreach (string logoPart in new[] { "Escape Wordmark", "Logo Die Shadow", "Logo Die", "Now Wordmark" })
+            {
+                Transform part = parent.Find(logoPart);
+                if (part != null) Instantiate(part.gameObject, root, false).name = logoPart;
+            }
+            // The same place, size, border and shadow as the local Options pages: where the lobby's three panels are.
+            var shadow = Rect(root, "Options Shadow", new Vector2(0, 1), new Vector2(0, 1), new Vector2(PageLeft + 6, -PageBottom - 6), new Vector2(PageRight + 6, -PageTop - 6));
+            shadow.gameObject.AddComponent<Image>().color = ArcadeMenuKit.Ink;
+            var frame = Rect(root, "Options Frame", new Vector2(0, 1), new Vector2(0, 1), new Vector2(PageLeft, -PageBottom), new Vector2(PageRight, -PageTop));
             frame.gameObject.AddComponent<Image>().color = Color.white;
-            var panel = Rect(frame, "Panel", Vector2.zero, Vector2.one, Vector2.one * 4, Vector2.one * -4);
+            var panel = Rect(frame, "Panel", Vector2.zero, Vector2.one, Vector2.one * 3, Vector2.one * -3);
             panel.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.PanelNavy;
             optionsPanel = panel.gameObject;
             cardCount = session.SupportsCustom ? 4 : 3;
             FindMode();
-            Label(panel, "Heading", optionsTitle, 30, true, 26, 18, 650, 44);
-            Label(panel, "Difficulty Heading", "DIFFICULTY", 20, true, 26, 76, 500, 30);
+            Heading(panel, "Heading", optionsTitle, 34, 18, 44);
+            Heading(panel, "Difficulty Heading", "DIFFICULTY", 22, 84, 30);
             // The same line as the local Options pages. Who can change the options is said next to BACK.
-            Label(panel, "Difficulty Intro", OptionsText.DifficultyIntro, 14, false, 26, 110, 1100, 24).color = ArcadeLobbyScreen.OffText;
+            var intro = Label(panel, "Difficulty Intro", OptionsText.DifficultyIntro, 14, false, 28, 116, 1100, 26);
+            intro.color = ArcadeLobbyScreen.OffText;
+            intro.alignment = TextAnchor.MiddleLeft;
 
-            var cards = Rect(panel, "Difficulty Cards", new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -318), new Vector2(-26, -150));
+            var cards = Rect(panel, "Difficulty Cards", new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -330), new Vector2(-28, -160));
             var layout = cards.gameObject.AddComponent<HorizontalLayoutGroup>();
-            layout.spacing = 18;
+            layout.spacing = 20;
             layout.childControlWidth = layout.childControlHeight = true;
             layout.childForceExpandWidth = layout.childForceExpandHeight = true;
             for (int i = 0; i < cardCount; i++)
@@ -130,32 +150,28 @@ namespace Escape4Now.Multiplayer.RelayTesting
             // local Options pages. The display options used to be in the pause menu.
             // King of the Hill and Hot Potato have no display options, so their rules use the full width.
             bool arena = FindFirstObjectByType<ArenaMatch>(FindObjectsInactive.Include) != null;
-            var rules = Box(panel, "Rules Box", new Vector2(0, 1), new Vector2(arena ? 1 : .6f, 1), new Vector2(26, -432), new Vector2(arena ? -26 : -10, -334));
-            Label(rules, "Rules Heading", "RULES", 16, true, 18, 8, 300, 22).color = ArcadeLobbyScreen.PaleBlue;
-            ruleText = Label(rules, "Rules", Rules(), 13, false, 18, 34, 100, 58);
+            // The rules take 60% of the width and the display box the rest, the same split as the local pages.
+            var rules = Box(panel, "Rules Box", new Vector2(0, 1), new Vector2(arena ? 1 : .6f, 1), new Vector2(28, -450), new Vector2(arena ? -28 : -5.6f, -350));
+            Label(rules, "Rules Heading", "RULES", 16, true, 18, 10, 300, 24).color = ArcadeLobbyScreen.PaleBlue;
+            ruleText = Label(rules, "Rules", Rules(), 13, false, 18, 38, 100, 56);
             ruleText.color = ArcadeMenuKit.Soft;
             ruleText.rectTransform.anchorMax = new Vector2(1, 1);
-            ruleText.rectTransform.offsetMax = new Vector2(-18, -34);
+            ruleText.rectTransform.offsetMax = new Vector2(-18, -38);
             if (!arena)
             {
-                var display = Box(panel, "Display Box", new Vector2(.6f, 1), new Vector2(1, 1), new Vector2(10, -432), new Vector2(-26, -334));
+                var display = Box(panel, "Display Box", new Vector2(.6f, 1), new Vector2(1, 1), new Vector2(14.4f, -450), new Vector2(-28, -350));
                 Label(display, "Display Heading", "DISPLAY", 16, true, 18, 8, 300, 22).color = ArcadeLobbyScreen.PaleBlue;
-                DisplayRow(display, "Show Event Tiles", ModeOptions.ShowEventTiles, 18, 30);
+                DisplayRow(display, "Show Event Tiles", ModeOptions.ShowEventTiles, 18, 32);
                 if (session.HasMonsterRole)
-                    DisplayRow(display, "Show Task Names", ModeOptions.ShowTaskNames, 18, 49);
+                    DisplayRow(display, "Show Task Names", ModeOptions.ShowTaskNames, 18, 52);
                 else
                 {
-                    DisplayRow(display, "Show Item Obstacles", ModeOptions.ShowItemObstacles, 18, 49);
-                    DisplayRow(display, "Show Key Location", ModeOptions.ShowKeyLocation, 18, 68);
+                    DisplayRow(display, "Show Item Obstacles", ModeOptions.ShowItemObstacles, 18, 52);
+                    DisplayRow(display, "Show Key Location", ModeOptions.ShowKeyLocation, 18, 72);
                 }
             }
-            var back = Rect(panel, "Back", new Vector2(0, 1), new Vector2(0, 1), new Vector2(26, -494), new Vector2(216, -448));
-            back.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.DeepNavy;
-            close = back.gameObject.AddComponent<Button>();
-            close.targetGraphic = back.GetComponent<Image>();
+            close = BarButton(panel, "Back", "BACK");
             close.onClick.AddListener(Close);
-            var caption = Label(back, "Label", "BACK", 18, true, 0, 0, 190, 48);
-            caption.alignment = TextAnchor.MiddleCenter;
             note = AuthorityNote(panel);
             if (session.SupportsCustom) BuildCustomPage(frame);
             modal.SetActive(false);
@@ -189,15 +205,18 @@ namespace Escape4Now.Multiplayer.RelayTesting
             bool hill = start is HillCustomRules;
             bool potato = start is PotatoCustomRules;
             bool arena = hill || potato;
-            var panel = Rect(frame, "Custom Panel", Vector2.zero, Vector2.one, Vector2.one * 4, Vector2.one * -4);
+            var panel = Rect(frame, "Custom Panel", Vector2.zero, Vector2.one, Vector2.one * 3, Vector2.one * -3);
             panel.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.PanelNavy;
             customPanel = panel.gameObject;
-            Label(panel, "Heading", OptionsText.CustomTitle(start), 30, true, 26, 18, 800, 44);
-            Label(panel, "Intro", OptionsText.CustomIntro(start), 14, false, 26, 66, 1100, 24).color = ArcadeLobbyScreen.OffText;
+            Heading(panel, "Heading", OptionsText.CustomTitle(start), 34, 18, 44);
+            var intro = Label(panel, "Intro", OptionsText.CustomIntro(start), 14, false, 28, 64, 1100, 26);
+            intro.color = ArcadeLobbyScreen.OffText;
+            intro.alignment = TextAnchor.MiddleLeft;
 
-            // King of the Hill and Hot Potato have no third box, so their first box is a little wider and the events fill the rest.
-            float firstEnd = arena ? .28f : .24f;
-            var match = Box(panel, hill ? "Win Box" : potato ? "Potato Timer Box" : "Timer Box", new Vector2(0, 1), new Vector2(firstEnd, 1), new Vector2(26, -432), new Vector2(-8, -100));
+            // The same boxes as the local Custom pages: the first box is 300 wide (340 in King of the Hill and
+            // Hot Potato, which have no third box), the third box 340, and the events fill the space between.
+            float firstWidth = arena ? 340 : 300;
+            var match = Box(panel, hill ? "Win Box" : potato ? "Potato Timer Box" : "Timer Box", new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -BoxBottom), new Vector2(28 + firstWidth, -BoxTop));
             if (hill) BuildWinBox(match);
             else if (potato) BuildRoundBox(match);
             else
@@ -212,7 +231,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 timerNote.color = ArcadeMenuKit.Soft;
             }
 
-            var events = Box(panel, "Events Box", new Vector2(firstEnd, 1), new Vector2(arena ? 1 : .72f, 1), new Vector2(8, -432), new Vector2(arena ? -26 : -8, -100));
+            var events = Box(panel, "Events Box", new Vector2(0, 1), new Vector2(1, 1), new Vector2(48 + firstWidth, -BoxBottom), new Vector2(arena ? -28 : -388, -BoxTop));
             Label(events, "Heading", "EVENTS", 16, true, 18, 10, 200, 22).color = ArcadeLobbyScreen.PaleBlue;
             (eventDown, eventValue, eventUp) = Stepper(events, true, 200, 6, 32);
             eventDown.onClick.AddListener(() => EditCustom(r => r.StepEvents(-1)));
@@ -245,23 +264,25 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 AddInfo(row, type);
                 eventRows.Add((type, row));
             }
-            eventNote = Label(events, "Note", "", 12, false, 18, 108 + ((kinds.Length + 2) / 3) * rowStep + 6, 100, 32);
-            Stretch(eventNote, 18);
+            // At the bottom of the box like the local pages, with room for two lines.
+            eventNote = Label(events, "Note", "", 12, false, 18, 0, 100, 34);
+            eventNote.rectTransform.anchorMin = Vector2.zero;
+            eventNote.rectTransform.anchorMax = new Vector2(1, 0);
+            eventNote.rectTransform.offsetMin = new Vector2(18, 6);
+            eventNote.rectTransform.offsetMax = new Vector2(-18, 40);
+            eventNote.alignment = TextAnchor.MiddleLeft;
+            eventNote.verticalOverflow = VerticalWrapMode.Overflow;
             eventNote.color = ArcadeLobbyScreen.OffText;
 
             if (!arena)
             {
-                var extra = Box(panel, survival ? "Tasks Box" : "Items Box", new Vector2(.72f, 1), new Vector2(1, 1), new Vector2(8, -432), new Vector2(-26, -100));
+                var extra = Box(panel, survival ? "Tasks Box" : "Items Box", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-368, -BoxBottom), new Vector2(-28, -BoxTop));
                 if (survival) BuildTasksBox(extra);
                 else BuildItemsBox(extra);
             }
 
-            var done = Rect(panel, "Done", new Vector2(0, 1), new Vector2(0, 1), new Vector2(26, -494), new Vector2(216, -448));
-            done.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.DeepNavy;
-            customDone = done.gameObject.AddComponent<Button>();
-            customDone.targetGraphic = done.GetComponent<Image>();
+            customDone = BarButton(panel, "Done", "DONE");
             customDone.onClick.AddListener(() => ShowCustomPage(false));
-            Label(done, "Label", "DONE", 18, true, 0, 0, 190, 48).alignment = TextAnchor.MiddleCenter;
             customNote = AuthorityNote(panel);
             customPanel.SetActive(false);
         }
@@ -312,17 +333,21 @@ namespace Escape4Now.Multiplayer.RelayTesting
             (timerDown, timerValue, timerUp) = Stepper(win, false, 240, 86, 40);
             timerDown.onClick.AddListener(() => EditHill(r => { if (r.winByTime) r.timerSeconds -= CustomMatchRules.TimerStep; else r.scoreToWin -= HillCustomRules.ScoreStep; }));
             timerUp.onClick.AddListener(() => EditHill(r => { if (r.winByTime) r.timerSeconds += CustomMatchRules.TimerStep; else r.scoreToWin += HillCustomRules.ScoreStep; }));
-            winNote = Label(win, "Note", "", 12, false, 18, 138, 100, 96);
+            // The note fills the space down to the hill section and shrinks its text if it would not fit,
+            // so the two never overlap.
+            winNote = Label(win, "Note", "", 12, false, 18, 138, 100, 88);
             Stretch(winNote, 18);
             winNote.color = ArcadeMenuKit.Soft;
-            winNote.fontSize = 11;
+            winNote.resizeTextForBestFit = true;
+            winNote.resizeTextMinSize = 9;
+            winNote.resizeTextMaxSize = 12;
 
             // How often the hill moves to a new spot.
             Label(win, "Hill Heading", "HILL MOVES EVERY", 14, true, 18, 236, 260, 20).color = ArcadeLobbyScreen.PaleBlue;
             (hillDown, hillValue, hillUp) = Stepper(win, false, 240, 260, 36);
             hillDown.onClick.AddListener(() => EditHill(r => r.hillSeconds -= HillCustomRules.HillStep));
             hillUp.onClick.AddListener(() => EditHill(r => r.hillSeconds += HillCustomRules.HillStep));
-            hillNote = Label(win, "Hill Note", "", 11, false, 18, 300, 100, 40);
+            hillNote = Label(win, "Hill Note", "", 11, false, 18, 302, 100, 20);
             Stretch(hillNote, 18);
             hillNote.color = ArcadeMenuKit.Soft;
         }
@@ -420,7 +445,22 @@ namespace Escape4Now.Multiplayer.RelayTesting
             label.alignment = TextAnchor.MiddleCenter;
             var button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = fill.GetComponent<Image>();
+            // No grey tint when it can't be used. PaintStepper dims it the same way the local pages do.
+            var colors = button.colors;
+            colors.disabledColor = Color.white;
+            button.colors = colors;
             return button;
+        }
+
+        // A stepper button that can't be used gets a darker fill, a blue edge and dim text, like the local pages.
+        private static void PaintStepper(Button button, bool usable)
+        {
+            button.interactable = usable;
+            var edge = button.GetComponent<Image>();
+            var fill = button.transform.Find("Fill");
+            edge.color = usable ? Color.white : ArcadeLobbyScreen.EdgeBlue;
+            fill.GetComponent<Image>().color = usable ? ArcadeLobbyScreen.PanelNavy : ArcadeLobbyScreen.CardNavy;
+            fill.GetComponentInChildren<Text>().color = usable ? Color.white : ArcadeLobbyScreen.OffText;
         }
 
         // A small labelled button placed from the box's right edge, used for ALL and NONE.
@@ -470,6 +510,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
             outline.effectColor = ArcadeLobbyScreen.SoftBlue;
             outline.effectDistance = new Vector2(1, -1);
             var letter = Label(badge, "Label", "i", 12, true, 0, 0, 18, 18);
+            // The heading font only has capital letters, so the badge uses the mono font like the local pages.
+            letter.font = ArcadeMenuKit.MonoBoldFont;
             letter.alignment = TextAnchor.MiddleCenter;
             letter.color = ArcadeLobbyScreen.SoftBlue;
             var button = badge.gameObject.AddComponent<Button>();
@@ -510,21 +552,21 @@ namespace Escape4Now.Multiplayer.RelayTesting
             {
                 // First to a score: the stepper changes the target score.
                 timerValue.text = OptionsText.WinValue(hill);
-                timerDown.interactable = edit && hill.scoreToWin > HillCustomRules.MinScore;
-                timerUp.interactable = edit && hill.scoreToWin < HillCustomRules.MaxScore;
+                PaintStepper(timerDown, edit && hill.scoreToWin > HillCustomRules.MinScore);
+                PaintStepper(timerUp, edit && hill.scoreToWin < HillCustomRules.MaxScore);
             }
             else if (potato != null)
             {
                 // Hot Potato's stepper changes how long the potato lasts each round.
                 timerValue.text = OptionsText.RoundValue(potato);
-                timerDown.interactable = edit && potato.roundSeconds > PotatoCustomRules.MinRoundSeconds;
-                timerUp.interactable = edit && potato.roundSeconds < PotatoCustomRules.MaxRoundSeconds;
+                PaintStepper(timerDown, edit && potato.roundSeconds > PotatoCustomRules.MinRoundSeconds);
+                PaintStepper(timerUp, edit && potato.roundSeconds < PotatoCustomRules.MaxRoundSeconds);
             }
             else
             {
                 timerValue.text = OptionsText.Clock(rules.timerSeconds);
-                timerDown.interactable = edit && rules.timerSeconds > CustomMatchRules.MinTimerSeconds;
-                timerUp.interactable = edit && rules.timerSeconds < rules.MaxTimerSeconds;
+                PaintStepper(timerDown, edit && rules.timerSeconds > CustomMatchRules.MinTimerSeconds);
+                PaintStepper(timerUp, edit && rules.timerSeconds < rules.MaxTimerSeconds);
             }
             if (hill != null && winNote != null)
             {
@@ -534,14 +576,14 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 if (hillValue != null)
                 {
                     hillValue.text = OptionsText.HillMoveValue(hill);
-                    hillDown.interactable = edit && hill.hillSeconds > HillCustomRules.MinHillSeconds;
-                    hillUp.interactable = edit && hill.hillSeconds < HillCustomRules.MaxHillSeconds;
+                    PaintStepper(hillDown, edit && hill.hillSeconds > HillCustomRules.MinHillSeconds);
+                    PaintStepper(hillUp, edit && hill.hillSeconds < HillCustomRules.MaxHillSeconds);
                     hillNote.text = OptionsText.HillMoveNote(hillController != null ? hillController.NormalHillSeconds : -1f);
                 }
             }
             eventValue.text = rules.EventTarget.ToString();
-            eventDown.interactable = edit && rules.EventTarget > 0;
-            eventUp.interactable = edit && rules.EventTarget < rules.EventLimit;
+            PaintStepper(eventDown, edit && rules.EventTarget > 0);
+            PaintStepper(eventUp, edit && rules.EventTarget < rules.EventLimit);
             eventsAll.interactable = eventsNone.interactable = edit;
             if (eventDuplicates != null) PaintRow(eventDuplicates, rules.eventDuplicates, edit);
             foreach (var (type, row) in eventRows) PaintRow(row, rules.AllowsEvent(type), edit);
@@ -550,16 +592,16 @@ namespace Escape4Now.Multiplayer.RelayTesting
             if (race != null && itemValue != null)
             {
                 itemValue.text = race.ItemTarget.ToString();
-                itemDown.interactable = edit && race.ItemTarget > 0;
-                itemUp.interactable = edit && race.ItemTarget < race.ItemLimit;
+                PaintStepper(itemDown, edit && race.ItemTarget > 0);
+                PaintStepper(itemUp, edit && race.ItemTarget < race.ItemLimit);
                 PaintRow(itemDuplicates, race.itemDuplicates, edit);
                 for (int i = 0; i < itemRows.Count; i++) PaintRow(itemRows[i], race.AllowsItem((RaceItemKind)i), edit);
             }
             if (survival != null && taskValue != null)
             {
                 taskValue.text = "+" + survival.extraTasks;
-                taskDown.interactable = edit && survival.extraTasks > 0;
-                taskUp.interactable = edit && survival.extraTasks < SurvivalCustomRules.MaxExtraTasks;
+                PaintStepper(taskDown, edit && survival.extraTasks > 0);
+                PaintStepper(taskUp, edit && survival.extraTasks < SurvivalCustomRules.MaxExtraTasks);
             }
         }
 
@@ -610,6 +652,9 @@ namespace Escape4Now.Multiplayer.RelayTesting
             savedInteractable = controls.interactable;
             savedRaycasts = controls.blocksRaycasts;
             controls.interactable = controls.blocksRaycasts = false;
+            // The lobby fades out so the page shows in its place, the same as the local Options pages.
+            savedAlpha = controls.alpha;
+            controls.alpha = 0;
             modal.SetActive(true);
             modal.transform.SetAsLastSibling();
             if (customPanel != null) { customPanel.SetActive(false); optionsPanel.SetActive(true); }
@@ -621,6 +666,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
         {
             if (!IsOpen) return;
             modal.SetActive(false);
+            controls.alpha = savedAlpha;
             controls.interactable = savedInteractable;
             controls.blocksRaycasts = savedRaycasts;
             EventSystem.current?.SetSelectedGameObject(options.gameObject);
@@ -708,13 +754,41 @@ namespace Escape4Now.Multiplayer.RelayTesting
             heading.color = ArcadeLobbyScreen.SoftBlue;
         }
 
-        // Online only: who can change the options, shown beside the BACK or DONE button.
+        // Online only: who can change the options. It sits in the bottom bar where the local pages show their hint.
         private static Text AuthorityNote(RectTransform panel)
         {
-            var text = Label(panel, "Authority Note", "", 13, false, 236, 448, 900, 46);
+            var text = Label(panel, "Authority Note", "", 14, false, PageLeft - PageInnerLeft, BarTop - PageInnerTop, PageRight - 190 - 24 - PageLeft, 72);
+            text.font = ArcadeMenuKit.MonoBoldFont;
             text.alignment = TextAnchor.MiddleLeft;
-            text.color = ArcadeLobbyScreen.OffText;
+            text.color = ArcadeMenuKit.Navy;
             return text;
+        }
+
+        // A big page heading. Large text is hidden if it is even a little taller than its box, so it may overflow.
+        private static void Heading(RectTransform panel, string name, string text, int size, float y, float height)
+        {
+            var heading = Label(panel, name, text, size, true, 28, y, 1000, height);
+            heading.alignment = TextAnchor.MiddleLeft;
+            heading.verticalOverflow = VerticalWrapMode.Overflow;
+        }
+
+        // BACK or DONE in the bottom bar under the page, at its right edge, styled like the local pages' button.
+        private static Button BarButton(RectTransform panel, string name, string text)
+        {
+            float x = PageRight - 190 - PageInnerLeft, y = BarTop + 8 - PageInnerTop;
+            var shadow = Rect(panel, name + " Shadow", new Vector2(0, 1), new Vector2(0, 1), new Vector2(x + 5, -y - 61), new Vector2(x + 195, -y - 5));
+            shadow.gameObject.AddComponent<Image>().color = ArcadeMenuKit.Ink;
+            var edge = Rect(panel, name, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, -y - 56), new Vector2(x + 190, -y));
+            edge.gameObject.AddComponent<Image>().color = Color.white;
+            var fill = Rect(edge, "Fill", Vector2.zero, Vector2.one, Vector2.one * 3, Vector2.one * -3);
+            fill.gameObject.AddComponent<Image>().color = ArcadeLobbyScreen.PanelNavy;
+            var label = Label(fill, "Label", text, 20, true, 0, 0, 10, 10);
+            label.rectTransform.anchorMin = Vector2.zero; label.rectTransform.anchorMax = Vector2.one;
+            label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
+            label.alignment = TextAnchor.MiddleCenter;
+            var button = edge.gameObject.AddComponent<Button>();
+            button.targetGraphic = fill.GetComponent<Image>();
+            return button;
         }
 
         // Add a UI rectangle stretched between anchors, with the given insets.

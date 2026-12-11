@@ -48,6 +48,8 @@ public static class ModeOptionsChecks
     {
         foreach (string key in SavedKeys)
             SessionState.SetInt("ModeOptionsChecks." + key, PlayerPrefs.HasKey(key) ? PlayerPrefs.GetInt(key) : -1);
+        // Test the normal rules even if this computer has a Custom match turned on. Finish puts it back.
+        CustomRulesForChecks.TurnOff();
         EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity");
         SessionState.SetBool(Running, true);
         NativeUiChecks.SetSize(1280, 720);
@@ -89,6 +91,7 @@ public static class ModeOptionsChecks
             if (saved < 0) PlayerPrefs.DeleteKey(key); else PlayerPrefs.SetInt(key, saved);
         }
         PlayerPrefs.Save();
+        CustomRulesForChecks.PutBack();
         SessionState.SetBool(Running, false);
         EditorApplication.update -= Watchdog;
         Time.timeScale = 1;
@@ -171,6 +174,18 @@ public static class ModeOptionsChecks
     // King of the Hill and Hot Potato: score, respawn and round time. They have no display options.
     private static IEnumerator CheckArena(ArenaMatch match, int level, bool on, string scene)
     {
+        // The Options page takes the place of the lobby's three panels, like Race's, and gives them back
+        // when it closes. START stays so the match can still be started from it.
+        var options = Object.FindFirstObjectByType<ArenaOptionsOverlay>();
+        var lobby = Object.FindFirstObjectByType<ArenaLobbyView>().transform.Find("Lobby Screen");
+        var setOpen = typeof(ArenaOptionsOverlay).GetMethod("SetOpen", BindingFlags.Instance | BindingFlags.NonPublic);
+        setOpen.Invoke(options, new object[] { true });
+        Require(!lobby.Find("Players Panel Fill").gameObject.activeSelf && !lobby.Find("Mode Panel Fill").gameObject.activeSelf
+            && lobby.Find("Escape Wordmark").gameObject.activeSelf && lobby.GetComponentsInChildren<UnityEngine.UI.Button>().Length > 0,
+            scene + " Options page hides the lobby panels but keeps the logo and START");
+        setOpen.Invoke(options, new object[] { false });
+        Require(lobby.Find("Players Panel Fill").gameObject.activeSelf && lobby.Find("Mode Panel Fill").gameObject.activeSelf,
+            scene + " closing Options brings the lobby panels back");
         Require(match.StartMatch(2, new[] { "A", "B" }, new[] { -1, -1 }, new[] { true, true }), scene + " starts: " + match.Error);
         foreach (var player in match.Players)
         {
