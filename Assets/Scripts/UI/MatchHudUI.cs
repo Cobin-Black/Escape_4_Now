@@ -40,6 +40,8 @@ namespace Escape4Now.UI
         [SerializeField] private string rollingText = "ROLLING";
         [SerializeField] private string rollFormat = "{0}";
         [SerializeField] private string rollFallback = "ROLL";
+        // The objective text (such as the Survival task count), so a tutorial can point at it.
+        public RectTransform ObjectiveRect => objective != null ? objective.rectTransform : null;
         public Rect PanelRect => panel.activeInHierarchy
             ? MatchUIContext.ScreenRect((RectTransform)panel.transform) : default;
         public Rect OccupiedRect

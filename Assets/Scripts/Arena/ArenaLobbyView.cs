@@ -148,6 +148,7 @@ namespace Escape4Now.Arena
 
             KeepSkinsUnique();
             start.onClick.AddListener(StartMatch);
+            goBackToMenu = goBack;
             if (back != null) back.onClick.AddListener(() => goBack());
             // Bots never link an account.
             accountLinks = AccountLinkUI.Create(gameObject, names, slot => !IsBot(slot), match.GetPlayerColor);
@@ -425,6 +426,8 @@ namespace Escape4Now.Arena
         private void Update()
         {
             BobPortraits();
+            StepSkinsWithShoulders();
+            if (BackPressed()) return;
             if (lockerCards != null)
             {
                 foreach (var card in lockerCards) card.Refresh();
@@ -441,6 +444,94 @@ namespace Escape4Now.Arena
                 if (ControllerHandling.ListeningSlot >= 0) ControllerHandling.CancelAssign();
                 else if (controllerOverlay != null && controllerOverlay.gameObject.activeSelf) ShowControllerPanel(false);
             }
+        }
+
+        private System.Action goBackToMenu;
+        private ArenaOptionsOverlay options;
+        private Text[] previousHints, nextHints;
+
+        // Each player's own controller changes their skin with the shoulder buttons (LB / RB, or L1 / R1),
+        // and the button names sit under that card's < and > arrows. Keyboard players and bots get no hint.
+        private void StepSkinsWithShoulders()
+        {
+            if (previousSkins == null || nextSkins == null) return;
+            if (previousHints == null) BuildShoulderHints();
+            if (options == null) options = FindFirstObjectByType<ArenaOptionsOverlay>();
+            bool blocked = options != null && options.BlocksBack
+                || controllerOverlay != null && controllerOverlay.gameObject.activeSelf;
+            for (int i = 0; i < previousHints.Length; i++)
+            {
+                var pad = i < playerCount && !IsBot(i) ? ControllerHandling.GetGamepad(i) : null;
+                SetHint(previousHints[i], pad != null ? Escape4Now.Input.ControllerGlyphs.LeftShoulder(pad) : null);
+                SetHint(nextHints[i], pad != null ? Escape4Now.Input.ControllerGlyphs.RightShoulder(pad) : null);
+                if (pad == null || blocked) continue;
+                if (pad.leftShoulder.wasPressedThisFrame) StepSkin(i, -1);
+                if (pad.rightShoulder.wasPressedThisFrame) StepSkin(i, 1);
+            }
+        }
+
+        private void BuildShoulderHints()
+        {
+            int count = Mathf.Min(previousSkins.Length, nextSkins.Length);
+            previousHints = new Text[count];
+            nextHints = new Text[count];
+            for (int i = 0; i < count; i++)
+            {
+                previousHints[i] = ShoulderHint(previousSkins[i]);
+                nextHints[i] = ShoulderHint(nextSkins[i]);
+            }
+        }
+
+        // A small label hanging just under an arrow button.
+        private Text ShoulderHint(Button arrow)
+        {
+            if (arrow == null) return null;
+            var rect = NewRect("Shoulder Hint", arrow.transform);
+            rect.anchorMin = new Vector2(0, 0);
+            rect.anchorMax = new Vector2(1, 0);
+            rect.pivot = new Vector2(.5f, 1);
+            rect.anchoredPosition = new Vector2(0, -2);
+            rect.sizeDelta = new Vector2(16, 16);
+            var text = rect.gameObject.AddComponent<Text>();
+            text.font = Escape4Now.Menus.ArcadeMenuKit.MonoBoldFont;
+            text.fontSize = 11;
+            text.alignment = TextAnchor.UpperCenter;
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.verticalOverflow = VerticalWrapMode.Overflow;
+            text.color = Escape4Now.Menus.ArcadeLobbyScreen.Tape;
+            text.raycastTarget = false;
+            return text;
+        }
+
+        private static void SetHint(Text hint, string label)
+        {
+            if (hint == null) return;
+            bool show = !string.IsNullOrEmpty(label);
+            if (hint.gameObject.activeSelf != show) hint.gameObject.SetActive(show);
+            if (show) hint.text = label;
+        }
+
+        // Escape, a controller's Select (View / Share) or East (B / Circle) goes back to the main menu.
+        // The controller panel and the account popup keep their own Escape/Cancel, and so does a name being typed.
+        private bool BackPressed()
+        {
+            if (goBackToMenu == null) return false;
+            var keyboard = Keyboard.current;
+            bool escape = keyboard != null && keyboard.escapeKey.wasPressedThisFrame;
+            bool padBack = false;
+            foreach (var pad in Gamepad.all)
+                padBack |= pad.selectButton.wasPressedThisFrame || pad.buttonEast.wasPressedThisFrame;
+            if (!escape && !padBack) return false;
+            if (ControllerHandling.ListeningSlot >= 0) return false;
+            if (controllerOverlay != null && controllerOverlay.gameObject.activeSelf) return false;
+            if (accountLinks != null && accountLinks.IsPopupOpen) return false;
+            if (options == null) options = FindFirstObjectByType<ArenaOptionsOverlay>();
+            if (options != null && options.BlocksBack) return false;
+            var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+            var field = selected != null ? selected.GetComponent<InputField>() : null;
+            if (field != null && field.isFocused) return false;
+            goBackToMenu();
+            return true;
         }
 
         private void RefreshControllerPanel()

@@ -59,8 +59,11 @@ namespace Escape4Now.Arena
             lobby.SetActive(!match.Online && !match.Playing && !finished);
             hud.SetActive(match.Playing);
             pausePanel.SetActive(match.Playing && match.Paused);
+            // Controllers need a selected button to move from; the player-color outline shows which one it is.
+            if (pausePanel.activeSelf) Escape4Now.UI.UiSelection.EnsureInside(pausePanel, resume);
             resultAge = finished ? resultAge + Time.unscaledDeltaTime : 0;
             resultPanel.SetActive(finished && resultAge >= resultRevealDelay);
+            if (resultPanel.activeSelf) Escape4Now.UI.UiSelection.EnsureInside(resultPanel, replay);
             pause.gameObject.SetActive(match.Playing && !match.Paused);
             showEvents.gameObject.SetActive(showEventButton && match.Playing && !match.Paused);
             showEventsLabel.text = match.Events.EventLocationsVisible ? eventsOnLabel : eventsOffLabel;
@@ -80,6 +83,8 @@ namespace Escape4Now.Arena
         private void ReturnToSetup()
         {
             if (OnlineLeave != null) OnlineLeave();
+            // Tutorials leave to the main menu instead of the mode's setup screen.
+            else if (!string.IsNullOrEmpty(match.ReturnSceneOverride)) SceneManager.LoadScene(match.ReturnSceneOverride);
             else match.ReturnToSetup();
         }
     }

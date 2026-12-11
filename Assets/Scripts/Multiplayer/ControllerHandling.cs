@@ -331,12 +331,23 @@ namespace Escape4Now.Multiplayer
             ApplyRestriction(slot, pad);
         }
 
+        // Set by the tutorials: turn input is not limited to one controller.
+        private static bool onePlayerAnyDevice;
+        public static bool OnePlayerAnyDevice
+        {
+            get => onePlayerAnyDevice;
+            set { onePlayerAnyDevice = value; restrictedSlot = -2; }
+        }
+
         private static void ApplyRestriction(int slot, Gamepad pad)
         {
             ClearRestriction();
 
             restrictedSlot = slot;
             restrictedPad = pad;
+
+            // Tutorials have one person playing, so every controller and the keyboard may drive the match.
+            if (OnePlayerAnyDevice) return;
 
             // No restrictions when there is no active human player.
             if (slot < 0 || ConnectedCount == 0)

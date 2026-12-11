@@ -177,6 +177,9 @@ namespace Escape4Now.TurnSystem
             AdvanceTurn(true);
         }
 
+        // Tutorials: end a paused survivor's turn without it rolling first.
+        public void TutorialSkipTurn() => AdvanceTurn(true);
+
         //Changes turns after movement has finished.
         [ContextMenu("Advance Turn")]
         public void AdvanceTurn()

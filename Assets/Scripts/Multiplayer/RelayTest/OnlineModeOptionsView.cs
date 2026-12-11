@@ -38,6 +38,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
         // King of the Hill's POINTS and TIME buttons, and the note under its stepper.
         private ChoiceView winPoints, winTime;
         private Text winNote;
+        private Button hillDown, hillUp;
+        private Text hillValue, hillNote;
         private sealed class ChoiceView { public Button button; public Image fill; public Text label; }
         // The event the player is pointing at on the Custom page, or -1. Its description replaces the note.
         private int pointedEvent = -1;
@@ -310,9 +312,19 @@ namespace Escape4Now.Multiplayer.RelayTesting
             (timerDown, timerValue, timerUp) = Stepper(win, false, 240, 86, 40);
             timerDown.onClick.AddListener(() => EditHill(r => { if (r.winByTime) r.timerSeconds -= CustomMatchRules.TimerStep; else r.scoreToWin -= HillCustomRules.ScoreStep; }));
             timerUp.onClick.AddListener(() => EditHill(r => { if (r.winByTime) r.timerSeconds += CustomMatchRules.TimerStep; else r.scoreToWin += HillCustomRules.ScoreStep; }));
-            winNote = Label(win, "Note", "", 12, false, 18, 138, 100, 190);
+            winNote = Label(win, "Note", "", 12, false, 18, 138, 100, 96);
             Stretch(winNote, 18);
             winNote.color = ArcadeMenuKit.Soft;
+            winNote.fontSize = 11;
+
+            // How often the hill moves to a new spot.
+            Label(win, "Hill Heading", "HILL MOVES EVERY", 14, true, 18, 236, 260, 20).color = ArcadeLobbyScreen.PaleBlue;
+            (hillDown, hillValue, hillUp) = Stepper(win, false, 240, 260, 36);
+            hillDown.onClick.AddListener(() => EditHill(r => r.hillSeconds -= HillCustomRules.HillStep));
+            hillUp.onClick.AddListener(() => EditHill(r => r.hillSeconds += HillCustomRules.HillStep));
+            hillNote = Label(win, "Hill Note", "", 11, false, 18, 300, 100, 40);
+            Stretch(hillNote, 18);
+            hillNote.color = ArcadeMenuKit.Soft;
         }
 
         // Hot Potato's first box: how many seconds the potato lasts each round before it explodes.
@@ -519,6 +531,13 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 PaintChoice(winPoints, !hill.winByTime, edit);
                 PaintChoice(winTime, hill.winByTime, edit);
                 winNote.text = OptionsText.WinNote(hill, hillController != null ? hillController.ScoreToWinFor(1) : -1);
+                if (hillValue != null)
+                {
+                    hillValue.text = OptionsText.HillMoveValue(hill);
+                    hillDown.interactable = edit && hill.hillSeconds > HillCustomRules.MinHillSeconds;
+                    hillUp.interactable = edit && hill.hillSeconds < HillCustomRules.MaxHillSeconds;
+                    hillNote.text = OptionsText.HillMoveNote(hillController != null ? hillController.NormalHillSeconds : -1f);
+                }
             }
             eventValue.text = rules.EventTarget.ToString();
             eventDown.interactable = edit && rules.EventTarget > 0;

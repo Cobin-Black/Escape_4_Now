@@ -25,8 +25,7 @@ namespace Escape4Now.UI
         private void Start()
         {
             var mode = context.Session != null ? context.Session.Mode as Race_Gamemode : null;
-            battle = mode != null ? mode.KeyBattle : null;
-            if (mode != null) gameObject.AddComponent<RaceBattleDice>().Setup(context, battle, diceTemplate, diceLook);
+            if (mode != null) UseBattle(mode.KeyBattle);
             for (int i = 0; i < opponents.Length; i++)
             {
                 int index = i;
@@ -75,6 +74,14 @@ namespace Escape4Now.UI
                 opponents[i].gameObject.SetActive(show);
                 if (show) opponents[i].GetComponentInChildren<Text>().text = battle.EligibleOpponents[i].name;
             }
+        }
+
+        // Shows this battle's dice and result. Race sets it up from its mode; the Race tutorial passes its own battle.
+        public void UseBattle(RaceKeyBattle keyBattle)
+        {
+            if (keyBattle == null || battle == keyBattle) return;
+            battle = keyBattle;
+            gameObject.AddComponent<RaceBattleDice>().Setup(context, battle, diceTemplate, diceLook);
         }
 
         public void Continue() { if (Online != null) Online.Submit("battleClose"); else battle?.CloseBattle(); }

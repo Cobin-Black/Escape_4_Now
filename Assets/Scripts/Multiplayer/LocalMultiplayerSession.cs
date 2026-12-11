@@ -673,8 +673,13 @@ namespace Escape4Now.Multiplayer
         {
             if (lan != null) lan.Disconnect();
             Time.timeScale = 1f;
+            // Tutorials leave to the main menu instead of reloading the mode's setup screen.
+            if (!string.IsNullOrEmpty(ReturnSceneOverride)) { SceneManager.LoadScene(ReturnSceneOverride); return; }
             SceneManager.LoadScene(gameObject.scene.name);
         }
+
+        // Set by a tutorial: leaving or finishing loads this scene instead of the setup screen.
+        public string ReturnSceneOverride { get; set; }
 
         // Set by an online room: after a finished match, return to that same room instead of setup.
         public System.Action OnlineReturnToRoom { get; set; }

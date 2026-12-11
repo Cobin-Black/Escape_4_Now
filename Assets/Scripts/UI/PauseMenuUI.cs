@@ -25,6 +25,8 @@ namespace Escape4Now.UI
             // Display options now live on the lobby's OPTIONS page in every mode, so the pause menu only
             // keeps Resume and Leave.
             if (displayOptions != null) displayOptions.SetActive(false);
+            // A controller needs a selected button to move from, and the player-color outline shows which one it is.
+            if (panel.activeSelf) UiSelection.EnsureInside(panel);
         }
 
         public void Pause() { context.Session?.PauseGame(); }

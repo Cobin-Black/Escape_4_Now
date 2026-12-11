@@ -52,7 +52,7 @@ namespace Escape4Now.TurnSystem
         private void Update()
         {
             if (Escape4Now.Multiplayer.LanMultiplayerSession.IsClient) return;
-            if (!timerRunning || Escape4Now.Multiplayer.LocalMultiplayerSession.GameplayPaused)
+            if (!timerRunning || Escape4Now.Multiplayer.LocalMultiplayerSession.GameplayPaused || Frozen)
             {
                 return;
             }
@@ -71,6 +71,15 @@ namespace Escape4Now.TurnSystem
 
         //Guests display the host's clock instead of starting their own countdown.
         // A client displays the host's remaining time instead of deciding its own match expiry.
+        // Tutorials stop the clock completely so it never interrupts a lesson.
+        public bool Frozen { get; set; }
+
+        // Tutorials: put the clock back to this many seconds so a lesson never runs out of time.
+        public void Refill(float seconds)
+        {
+            if (timeRemaining < seconds) timeRemaining = seconds;
+        }
+
         public void ApplyNetworkTime(float seconds)
         {
             if (!Escape4Now.Multiplayer.LanMultiplayerSession.IsClient) return;
