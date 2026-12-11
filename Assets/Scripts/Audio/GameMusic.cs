@@ -1,5 +1,8 @@
 // Plays looping background music for the menus and each game mode, at the volume of the Music setting.
 
+using Escape4Now.Arena;
+using Escape4Now.GameModes;
+using Escape4Now.Multiplayer;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -13,8 +16,12 @@ namespace Escape4Now.Audio
         //The Settings menu saves the Music slider (0 to 8) under this key. Its default is 5.
         private const string MusicKey = "E4N_Music";
         private const int DefaultMusic = 5;
-        //Checks the Music setting this often, in seconds, so moving the slider is heard right away.
+        //Checks the Music setting and the pause menu this often, in seconds, so changes are heard right away.
         private const float VolumeCheckInterval = 0.25f;
+        //How loud the music stays while the game is paused, compared with normal.
+        private const float PausedLevel = 0.4f;
+        //How fast the music fades down or back up, in full volume changes per second.
+        private const float FadeSpeed = 3f;
 
         private static GameMusic instance;
         private AudioSource source;
@@ -22,6 +29,11 @@ namespace Escape4Now.Audio
         //How much the playing track is turned down so every track sounds about as loud as the others.
         private float trackLevel = 1f;
         private float nextVolumeCheck;
+        //The Music slider's volume, read every VolumeCheckInterval.
+        private float sliderLevel;
+        //Fades toward PausedLevel while paused and back to 1 when play continues.
+        private float pauseLevel = 1f;
+        private bool paused;
 
         //Creates the music player once, before the first scene finishes loading.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -73,16 +85,30 @@ namespace Escape4Now.Audio
             if (instance == this) instance = null;
         }
 
-        //Follows the Music slider while the game runs.
+        //Follows the Music slider and the pause menu while the game runs.
         private void Update()
         {
-            if (Time.unscaledTime < nextVolumeCheck) return;
-            nextVolumeCheck = Time.unscaledTime + VolumeCheckInterval;
+            if (Time.unscaledTime >= nextVolumeCheck)
+            {
+                nextVolumeCheck = Time.unscaledTime + VolumeCheckInterval;
+                sliderLevel = GameVolume.FromSlider(PlayerPrefs.GetInt(MusicKey, DefaultMusic));
+                paused = GamePaused();
+            }
+            //Real time, since a paused game stops the normal clock.
+            pauseLevel = Mathf.MoveTowards(pauseLevel, paused ? PausedLevel : 1f, FadeSpeed * Time.unscaledDeltaTime);
             ApplyVolume();
         }
 
-        //The track's own level times the Music slider.
-        private void ApplyVolume() => source.volume = trackLevel * GameVolume.FromSlider(PlayerPrefs.GetInt(MusicKey, DefaultMusic));
+        //True while a pause menu is open: Race and Survival use the session's pause menu,
+        //King of the Hill and Hot Potato use the arena match's.
+        private static bool GamePaused()
+        {
+            if (LocalMultiplayerSession.GameplayPaused) return true;
+            return GameMode.Current is ArenaMatch arena && arena.Playing && arena.Paused;
+        }
+
+        //The track's own level times the Music slider, lowered while paused.
+        private void ApplyVolume() => source.volume = trackLevel * sliderLevel * pauseLevel;
 
         //Switches track when the new scene needs a different one. The same track keeps playing
         //across scenes that share it, such as the start screen and main menu, or a match restart.
@@ -93,6 +119,10 @@ namespace Escape4Now.Audio
             playing = track;
             source.Stop();
             trackLevel = LevelOf(track);
+            sliderLevel = GameVolume.FromSlider(PlayerPrefs.GetInt(MusicKey, DefaultMusic));
+            //A new screen starts at full volume rather than fading up from a pause.
+            paused = false;
+            pauseLevel = 1f;
             ApplyVolume();
             AudioClip clip = track != null ? Resources.Load<AudioClip>("Music/" + track) : null;
             source.clip = clip;
