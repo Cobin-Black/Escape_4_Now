@@ -4067,6 +4067,8 @@ MonoBehaviour:
   isLastTutorialScene: 0
   showAllEventTypes: 0
   lessonLockerPrefab: {fileID: 11400000, guid: e7c06474f71b480a943700000000000c, type: 3}
+  lessonLockerModel: {fileID: 8008263496219192108, guid: d0329ec4a35ffd94f8f7d200ad63eb7c, type: 3}
+  lessonLockerFacing: 0
 --- !u!1 &1700000020
 GameObject:
   m_ObjectHideFlags: 0
