@@ -209,7 +209,8 @@ namespace Escape4Now.Menus
             return false;
         }
 
-        private void ShowToast(string text)
+        // Public so the secret code can show its message here too.
+        public void ShowToast(string text)
         {
             toast = text;
             toastUntil = Time.unscaledTime + 3.5f;
