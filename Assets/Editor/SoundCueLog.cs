@@ -4,6 +4,7 @@ using Escape4Now.Audio;
 using UnityEditor;
 using UnityEngine;
 
+// Starts listening as soon as the editor loads the scripts.
 [InitializeOnLoad]
 public static class SoundCueLog
 {

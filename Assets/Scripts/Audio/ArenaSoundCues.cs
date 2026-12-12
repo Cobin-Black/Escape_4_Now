@@ -23,16 +23,22 @@ namespace Escape4Now.Audio
         //What was last seen for one player, to notice changes.
         private sealed class Seen
         {
+            //What a player had last frame, to tell what changed.
             public int health, shields, item;
             public bool alive;
         }
 
+        //The one copy kept between scenes.
         private static ArenaSoundCues instance;
+        //Last frame's state for each player in the match.
         private readonly Dictionary<ArenaParticipant, Seen> seen = new Dictionary<ArenaParticipant, Seen>();
+        //The match being watched, and the time before which nothing plays while it sets up.
         private ArenaMatch match;
         private float quietUntil;
+        //Whether the round was running last frame, and who held the potato.
         private bool playing;
         private ArenaParticipant holder;
+        //When to play the win or lose jingle, or -1 when none is waiting.
         private float resultAt = -1f;
 
         //Created once when the game starts and kept between scenes.
@@ -45,8 +51,10 @@ namespace Escape4Now.Audio
             instance = watcher.AddComponent<ArenaSoundCues>();
         }
 
+        //Starts over in every new scene.
         private void Awake() => SceneManager.sceneLoaded += OnSceneLoaded;
 
+        //Stops listening for scenes once this is gone.
         private void OnDestroy()
         {
             SceneManager.sceneLoaded -= OnSceneLoaded;
@@ -64,6 +72,7 @@ namespace Escape4Now.Audio
             quietUntil = Time.unscaledTime + QuietStart;
         }
 
+        //Each frame, compares the match with last frame and plays a sound for each change.
         private void LateUpdate()
         {
             if (match == null)

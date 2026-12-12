@@ -127,6 +127,7 @@ namespace Escape4Now.UI
                 if (item != null && !previous.Contains(item))
                 {
                     ShowPopup(string.Format(pickupFormat, player.name, item.ItemName));
+                    // A coin for an item, a fanfare for the key.
                     Escape4Now.Audio.MatchSoundCues.ItemPicked(item);
                 }
             foreach (var item in previous)

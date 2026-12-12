@@ -18,11 +18,14 @@ namespace Escape4Now.Audio
         //This stops double sounds when two scripts notice the same moment.
         private const float RepeatGap = 0.12f;
 
+        //The one copy kept between scenes.
         private static GameSfx instance;
+        //Several players so sounds can overlap; each new sound takes the next one in turn.
         private readonly AudioSource[] voices = new AudioSource[Voices];
+        private int nextVoice;
+        //Clips already loaded by name, and when each name last played.
         private readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
         private readonly Dictionary<string, float> lastPlayed = new Dictionary<string, float>();
-        private int nextVoice;
 
         //Raised with each sound's name as it plays, so the editor checks can see which sounds a match made.
         public static event System.Action<string> Played;
@@ -44,6 +47,7 @@ namespace Escape4Now.Audio
             instance = player.AddComponent<GameSfx>();
         }
 
+        //Sets up the players once.
         private void Awake()
         {
             for (int i = 0; i < Voices; i++)
@@ -56,11 +60,13 @@ namespace Escape4Now.Audio
             }
         }
 
+        //Lets a new copy be made if this one is ever destroyed.
         private void OnDestroy()
         {
             if (instance == this) instance = null;
         }
 
+        //Plays the named clip on the next free player, skipping repeats that come too close together.
         private void PlayClip(string name, float volume, float delay, float pitchVariety)
         {
             //Real time, so paused games and slowed time do not change the gap.

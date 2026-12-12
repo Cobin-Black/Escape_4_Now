@@ -29,7 +29,9 @@ namespace Escape4Now.Audio
         private const string MonsterTrack = "Monster";
         private const float MonsterLevel = 0.7f;
 
+        //The one copy kept between scenes.
         private static GameMusic instance;
+        //Plays the mode's track, and the name of that track.
         private AudioSource source;
         private string playing;
         //How much the playing track is turned down so every track sounds about as loud as the others.
@@ -81,6 +83,7 @@ namespace Escape4Now.Audio
             _ => null
         };
 
+        //Sets up both music players and starts the track for the scene that is open.
         private void Awake()
         {
             source = gameObject.AddComponent<AudioSource>();
@@ -96,6 +99,7 @@ namespace Escape4Now.Audio
             OnSceneChanged(default, SceneManager.GetActiveScene());
         }
 
+        //Stops listening for scenes once this is gone.
         private void OnDestroy()
         {
             SceneManager.activeSceneChanged -= OnSceneChanged;

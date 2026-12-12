@@ -157,5 +157,6 @@ public static class MainIntegrationChecks
     private static string Argument(string key, string fallback)
     { var args = Environment.GetCommandLineArgs(); int index = Array.IndexOf(args, key); return index >= 0 && index + 1 < args.Length ? args[index + 1] : fallback; }
     private static void Watchdog() { if (EditorApplication.timeSinceStartup > deadline) { Debug.LogError("FAIL: Integration check timeout"); Finish(1); } }
+    // Puts the saved custom rules back before closing, so a check run never changes this computer's settings.
     private static void Finish(int code) { CustomRulesForChecks.PutBack(); SessionState.SetBool(Running, false); EditorApplication.update -= Watchdog; EditorApplication.Exit(code); }
 }

@@ -7,6 +7,7 @@ using Escape4Now.Audio;
 using UnityEngine;
 using UnityEngine.UI;
 
+// Checks the volume rows in every pause menu: they fit the menu, change the setting and save it.
 public static class PauseVolumeChecks
 {
     // Presses the real buttons with the check's own click, then puts this computer's saved volumes back.
@@ -44,6 +45,7 @@ public static class PauseVolumeChecks
         }
     }
 
+    // Where the UI object sits on screen, to check it stays inside the menu.
     private static Rect ScreenRect(RectTransform rect)
     {
         var corners = new Vector3[4];
@@ -51,6 +53,7 @@ public static class PauseVolumeChecks
         return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
     }
 
+    // Stops the check with FAIL when condition is false, otherwise logs PASS.
     private static void Require(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException("FAIL: " + message);

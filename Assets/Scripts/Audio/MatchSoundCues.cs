@@ -28,16 +28,21 @@ namespace Escape4Now.Audio
         //What was last seen for one player, to notice changes.
         private sealed class Seen
         {
+            //What a player had last frame, to tell what changed.
             public bool rolling, hasKey, escaped, dead;
             public int health;
             //Sixes in a row for the jackpot.
             public int sixes;
         }
 
+        //The one copy kept between scenes.
         private static MatchSoundCues instance;
+        //Last frame's state for each player in the match.
         private readonly Dictionary<PlayerCharacter, Seen> seen = new Dictionary<PlayerCharacter, Seen>();
+        //The match being watched and when its scene loaded.
         private MatchUIContext context;
         private float sceneStart;
+        //Last frame's match-wide state: over, the Monster's turn, exits open, tasks done and the event message.
         private bool finished, monsterTurn, exitsOpen;
         private int puzzles = -1;
         private string message;
@@ -52,8 +57,10 @@ namespace Escape4Now.Audio
             instance = watcher.AddComponent<MatchSoundCues>();
         }
 
+        //Starts over in every new scene.
         private void Awake() => SceneManager.sceneLoaded += OnSceneLoaded;
 
+        //Stops listening for scenes once this is gone.
         private void OnDestroy()
         {
             SceneManager.sceneLoaded -= OnSceneLoaded;
@@ -71,6 +78,7 @@ namespace Escape4Now.Audio
             message = null;
         }
 
+        //Each frame, compares the match with last frame and plays a sound for each change.
         private void LateUpdate()
         {
             if (context == null)

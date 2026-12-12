@@ -12,12 +12,15 @@ namespace Escape4Now.Menus
     //It changes nothing in the game; it only plays the sound and shows the message.
     public sealed class SecretCode : MonoBehaviour
     {
+        //The presses the code is made of.
         private enum Press { None, Up, Down, Left, Right, B, A }
 
+        //The code in order, and the message shown when it is entered.
         private static readonly Press[] Code =
             { Press.Up, Press.Up, Press.Down, Press.Down, Press.Left, Press.Right, Press.Left, Press.Right, Press.B, Press.A };
         private const string Message = "SECRET FOUND! +30 LIVES... just kidding.";
 
+        //The one copy kept between scenes.
         private static SecretCode instance;
         //How many presses of the code are right so far.
         private int matched;
@@ -32,6 +35,7 @@ namespace Escape4Now.Menus
             instance = listener.AddComponent<SecretCode>();
         }
 
+        //Checks each press on the menus and fires the surprise when the whole code is entered.
         private void Update()
         {
             string scene = SceneManager.GetActiveScene().name;

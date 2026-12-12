@@ -15,10 +15,14 @@ namespace Escape4Now.Audio
         private const int SortingOrder = 2000;
         private static readonly Color Red = new Color(0.95f, 0.18f, 0.2f);
 
+        //What the mark floats over and the camera it turns to face.
         private Transform target;
         private Camera view;
+        //The red mark and its black outline.
         private TextMesh mark, shadow;
+        //Seconds since it appeared, for the pop and the fade.
         private float age;
+        //How far above the target's feet it sits.
         private float lift;
 
         //Shows the mark over target, turned to face the camera that draws the map.
@@ -59,6 +63,7 @@ namespace Escape4Now.Audio
             return text;
         }
 
+        //Follows the target after it moves this frame, then pops in, waits and fades out.
         private void LateUpdate()
         {
             if (target == null)

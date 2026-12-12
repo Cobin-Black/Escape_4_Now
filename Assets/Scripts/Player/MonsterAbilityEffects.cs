@@ -114,6 +114,7 @@ namespace Escape4Now.Player
         {
             if (isActiveAndEnabled && cells.Count > 0)
                 StartCoroutine(StompRoutine(map, gridCenter, cells));
+            // A heavy thud with the shockwave, on the host and on guests.
             Escape4Now.Audio.GameSfx.Play("Monster Stomp");
         }
 
