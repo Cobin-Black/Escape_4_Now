@@ -94,6 +94,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
             public Vector3 swingPosition;
             public Vector2 swingDirection;
             public bool alive;
+            //How many times this player has dashed in Hot Potato; a rise means a new dash.
+            public int dashes;
         }
 
         [Serializable]
@@ -226,7 +228,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 position = player.Position, velocity = player.ScreenVelocity, health = player.Character.Health, alive = player.Alive,
                 motorVelocity = movement.motorVelocity, eventVelocity = movement.eventVelocity,
                 inputSequence = appliedInput[player.Slot], inputAge = inputAge[player.Slot], movementRevision = player.MovementRevision,
-                speedMultiplier = player.SpeedMultiplier, invincibility = player.InvincibilityRemaining
+                speedMultiplier = player.SpeedMultiplier, invincibility = player.InvincibilityRemaining,
+                dashes = player.DashCount
             };
             CapturePlayer(player, actor);
             return actor;
@@ -263,6 +266,7 @@ namespace Escape4Now.Multiplayer.RelayTesting
                 var player = arena.Players[i];
                 player.ApplyOnlineState(actor.position, actor.velocity, actor.health, actor.alive);
                 player.ApplyOnlineInvincibility(actor.invincibility);
+                player.ApplyOnlineDashCount(actor.dashes);
                 player.SpeedMultiplier = actor.speedMultiplier;
                 ApplyPlayer(player, actor);
             }

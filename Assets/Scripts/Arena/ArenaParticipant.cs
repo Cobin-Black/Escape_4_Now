@@ -71,6 +71,9 @@ namespace Escape4Now.Arena
             ? (facingRight ? Vector2.right : Vector2.up)
             : (facingRight ? Vector2.down : Vector2.left);
 
+        // Guests copy the host's dash count, so the dash sound plays on every screen.
+        public void ApplyOnlineDashCount(int count) => DashCount = Mathf.Max(0, count);
+
         // The host owns protection; guests only copy its timer and show the same blinking.
         public void ApplyOnlineInvincibility(float seconds)
         {
