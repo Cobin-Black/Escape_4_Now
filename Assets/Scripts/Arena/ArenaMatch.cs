@@ -83,6 +83,11 @@ namespace Escape4Now.Arena
         public string ReturnSceneOverride { get; set; }
         //Lobby slot of the last match's winner, or -1 when nobody won. Online guests get it from the host.
         public int WinnerSlot { get; private set; } = -1;
+        //Each player's finishing place (1 is first), in the same order as Players, or empty before a match ends.
+        //Online guests get it from the host.
+        public int[] Places { get; private set; } = Array.Empty<int>();
+        //When each player was knocked out for good, to rank them: the last one out comes second.
+        private readonly Dictionary<ArenaParticipant, float> knockedOutAt = new Dictionary<ArenaParticipant, float>();
         //The leaderboard this mode's results are saved to.
         public string StatMode => Type == GameModeType.HotPotato ? AccountStats.HotPotato : AccountStats.FreeForAll;
         public string Error { get; private set; } = "";
@@ -236,6 +241,8 @@ namespace Escape4Now.Arena
                 // Only the game that runs the rules (local play or the online host) drives bots.
                 if (bot && !Replica)
                     player.gameObject.AddComponent<ArenaBotController>().Configure(botSettings);
+                //Noted before the mode's own rules, which may end the match on this knockout.
+                player.Eliminated += RecordKnockout;
                 player.Eliminated += ParticipantEliminated;
                 Players.Add(player);
                 if (skins != null && skinIndices[i] >= 0)
@@ -251,6 +258,9 @@ namespace Escape4Now.Arena
             Paused = false;
             Result = "";
             WinnerSlot = -1;
+            //A new match starts with no places and nobody knocked out.
+            Places = Array.Empty<int>();
+            knockedOutAt.Clear();
             Notice = "";
             events?.Begin(this);
             if (!Replica) BeginRules();
@@ -339,6 +349,8 @@ namespace Escape4Now.Arena
 
             Result = result;
             WinnerSlot = winner != null ? winner.Slot : -1;
+            //Everyone's place for the result screen, worked out once as the match ends.
+            Places = RankPlayers(winner);
             //Online, each player's own game saves their result through the room instead.
             if (!Online) ReportStats(winner);
             Playing = false;
@@ -346,6 +358,50 @@ namespace Escape4Now.Arena
             events?.Stop();
             onMatchEnded?.Invoke();
         }
+
+        //Remembers when a player was knocked out, for the final places.
+        private void RecordKnockout(ArenaParticipant player) => knockedOutAt[player] = Time.time;
+
+        //How well a player did, higher is better, for places after the winner.
+        //By default the players still standing come first, then the last ones knocked out.
+        //Modes with points, like King of the Hill, use the points instead.
+        protected virtual float StandingScore(ArenaParticipant player)
+        {
+            if (player.Alive) return float.MaxValue;
+            return knockedOutAt.TryGetValue(player, out float time) ? time : 0f;
+        }
+
+        //Extra words shown after a player's name in the final places, such as their points.
+        public virtual string StandingDetail(ArenaParticipant player) => "";
+
+        //Gives every player a place. The winner is always first; players who did equally well share a place,
+        //and the next place skips ahead, so two players in 2nd are followed by 4th.
+        private int[] RankPlayers(ArenaParticipant winner)
+        {
+            var places = new int[Players.Count];
+            for (int i = 0; i < Players.Count; i++)
+            {
+                var player = Players[i];
+                if (player == winner)
+                {
+                    places[i] = 1;
+                    continue;
+                }
+                float score = StandingScore(player);
+                int ahead = winner != null ? 1 : 0;
+                foreach (var other in Players)
+                    if (other != player && other != winner && StandingScore(other) > score)
+                        ahead++;
+                places[i] = ahead + 1;
+            }
+            return places;
+        }
+
+        //The place's name: 1st, 2nd, 3rd or 4th.
+        public static string PlaceName(int place) => place + (place == 1 ? "st" : place == 2 ? "nd" : place == 3 ? "rd" : "th");
+
+        //Guests don't run the rules, so the host sends everyone's place.
+        public void ApplyOnlinePlaces(int[] places) => Places = places ?? Array.Empty<int>();
 
         private void ReportStats(ArenaParticipant winner)
         {
@@ -392,6 +448,8 @@ namespace Escape4Now.Arena
             Paused = false;
             Result = "";
             WinnerSlot = -1;
+            //The old places go with the old match.
+            Places = Array.Empty<int>();
             events?.Stop();
             ClearPlayers();
         }
@@ -402,6 +460,8 @@ namespace Escape4Now.Arena
             foreach (var p in Players)
                 if (p != null)
                 {
+                    //Both knockout listeners added in StartMatch.
+                    p.Eliminated -= RecordKnockout;
                     p.Eliminated -= ParticipantEliminated;
                     Destroy(p.gameObject);
                 }

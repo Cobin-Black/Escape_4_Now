@@ -146,6 +146,16 @@ namespace Escape4Now.Arena
             return scores.TryGetValue(player, out int score) ? score : 0;
         }
 
+        // Places after the winner go by points, since knocked-out players come back here.
+        protected override float StandingScore(ArenaParticipant player) => GetScore(player);
+
+        // Each player's points next to their place on the result screen.
+        public override string StandingDetail(ArenaParticipant player)
+        {
+            int score = GetScore(player);
+            return score + (score == 1 ? " point" : " points");
+        }
+
         // Get the remaining respawn time for a player.
         public int GetRespawnSeconds(ArenaParticipant player)
         {
