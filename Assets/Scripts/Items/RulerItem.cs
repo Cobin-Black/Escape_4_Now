@@ -71,6 +71,8 @@ namespace Escape4Now.Items
         public void ShowSwing(Vector3 position, Vector2 direction)
         {
             // The host and guests share this effect prefab; guests never repeat the hit check.
+            // The swish plays with the swing on the host and on guests.
+            Escape4Now.Audio.GameSfx.Play("Ruler Swing", pitchVariety: 0.08f);
             if (swingEffectPrefab == null) return;
             var effect = Instantiate(swingEffectPrefab, position, Quaternion.identity);
             effect.GetComponent<RulerSwingEffect>()?.Initialize(direction.normalized, attackRange, swingAngle);

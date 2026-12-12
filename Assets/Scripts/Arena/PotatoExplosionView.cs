@@ -30,6 +30,8 @@ namespace Escape4Now.Arena
 
         private void Explode(Vector3 position)
         {
+            // A big 8-bit boom on top of the burst's own sound.
+            Escape4Now.Audio.GameSfx.Play("Explosion");
             if (explosionPrefab == null)
                 return;
             var burst = Instantiate(explosionPrefab, position + offset, Quaternion.identity, transform);
