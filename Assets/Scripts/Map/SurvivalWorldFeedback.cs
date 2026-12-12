@@ -24,6 +24,23 @@ namespace Escape4Now.Map
                     effect.Follow(player.transform);
                     return;
                 }
+            // Events without a cue of their own get a sound that says whether they help or hurt.
+            Escape4Now.Audio.GameSfx.Play(EventSound(type));
         }
+
+        // The shared sound for an event, or null for events whose sound plays elsewhere:
+        // rain, the school bell, the car alarm and the falling branch have their own.
+        private static string EventSound(SurvivalEventType type) => type switch
+        {
+            SurvivalEventType.LuckyRoll or SurvivalEventType.AdrenalineRush or SurvivalEventType.SecondChance
+                or SurvivalEventType.OpenGate or SurvivalEventType.RandomEvent or SurvivalEventType.EnergyDrink
+                or SurvivalEventType.TrackBoost => "Event Good",
+            SurvivalEventType.Trip or SurvivalEventType.Exhausted or SurvivalEventType.BadRoll
+                or SurvivalEventType.Freeze or SurvivalEventType.Mud or SurvivalEventType.PoolsideSlip => "Event Bad",
+            SurvivalEventType.Warp or SurvivalEventType.AreaSwitch or SurvivalEventType.LocationSwitch
+                or SurvivalEventType.LocationShuffle => "Event Teleport",
+            SurvivalEventType.Blackout => "Event Blackout",
+            _ => null
+        };
     }
 }
