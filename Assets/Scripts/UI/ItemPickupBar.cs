@@ -85,8 +85,13 @@ namespace Escape4Now.UI
                 if (previous == current) continue;
                 var itemPrefab = networkSpawner.GetNetworkPrefab(current > 0 ? current : previous);
                 if (itemPrefab != null)
+                {
                     ShowPopup(string.Format(current > 0 ? pickupFormat : usedFormat,
                         context.Session.GetPlayerName(slot), itemPrefab.ItemName));
+                    // The same pickup and use sounds as local play, from the host's inventory data.
+                    if (current > 0) Escape4Now.Audio.MatchSoundCues.ItemPicked(itemPrefab);
+                    else Escape4Now.Audio.MatchSoundCues.ItemUsed(itemPrefab);
+                }
                 lastNetworkItems[slot] = current;
             }
             popup.gameObject.SetActive(Time.unscaledTime < popupUntil);
@@ -119,12 +124,21 @@ namespace Escape4Now.UI
             }
             var items = player.Inventory.Items;
             foreach (var item in items)
-                if (item != null && !previous.Contains(item)) ShowPopup(string.Format(pickupFormat, player.name, item.ItemName));
+                if (item != null && !previous.Contains(item))
+                {
+                    ShowPopup(string.Format(pickupFormat, player.name, item.ItemName));
+                    Escape4Now.Audio.MatchSoundCues.ItemPicked(item);
+                }
             foreach (var item in previous)
             {
                 bool exists = false;
                 foreach (var current in items) if (current == item) { exists = true; break; }
-                if (item != null && !exists) ShowPopup(string.Format(usedFormat, player.name, item.ItemName));
+                if (item != null && !exists)
+                {
+                    ShowPopup(string.Format(usedFormat, player.name, item.ItemName));
+                    // Each item has its own sound when it is used.
+                    Escape4Now.Audio.MatchSoundCues.ItemUsed(item);
+                }
             }
             previous.Clear();
             foreach (var item in items) previous.Add(item);
