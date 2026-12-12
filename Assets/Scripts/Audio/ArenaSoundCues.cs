@@ -26,6 +26,8 @@ namespace Escape4Now.Audio
             //What a player had last frame, to tell what changed.
             public int health, shields, item;
             public bool alive;
+            //Dashes so far, to hear each new one.
+            public int dashes;
         }
 
         //The one copy kept between scenes.
@@ -104,7 +106,7 @@ namespace Escape4Now.Audio
             }
         }
 
-        //Hits, blocked hits, knockouts, shields and pickups for one player.
+        //Hits, blocked hits, knockouts, shields, pickups and dashes for one player.
         private void WatchPlayer(ArenaParticipant player, bool quiet)
         {
             if (player == null || player.Character == null) return;
@@ -118,6 +120,7 @@ namespace Escape4Now.Audio
             int shields = player.EraserBlocksRemaining;
             int item = ItemType(player);
             bool alive = player.Alive;
+            int dashes = player.DashCount;
 
             if (!first && !quiet)
             {
@@ -126,11 +129,14 @@ namespace Escape4Now.Audio
                 if (!alive && was.alive) GameSfx.Play("Knocked Out");
                 if (shields > was.shields) GameSfx.Play("Eraser Shield");
                 if (item >= 0 && item != was.item) GameSfx.Play("Item Found");
+                //A whoosh for each Hot Potato dash. It only counts dashes that happen, not presses during the cooldown.
+                if (dashes > was.dashes) GameSfx.Play("Dash", pitchVariety: 0.08f);
             }
             was.health = health;
             was.shields = shields;
             was.item = item;
             was.alive = alive;
+            was.dashes = dashes;
         }
 
         //The King of the Hill item a player carries, the same way the health rows read it, or -1.
