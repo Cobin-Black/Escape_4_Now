@@ -46,6 +46,8 @@ namespace Escape4Now.UI
         private Die challengerDie, opponentDie;
         private int shownBattle = -1;
         private bool animating;
+        //Whether this battle's dice have landed yet, so the clack plays once.
+        private bool landed;
         private float startTime;
         private PlayerCharacter challenger, opponent;
         private int challengerRoll, opponentRoll;
@@ -76,6 +78,9 @@ namespace Escape4Now.UI
                     opponentRoll = rollB;
                     startTime = Time.time;
                     animating = true;
+                    //Rattle while both dice tumble; the clack comes when they land below.
+                    landed = false;
+                    Escape4Now.Audio.MatchSoundCues.DiceStart();
                 }
             }
             else
@@ -85,6 +90,12 @@ namespace Escape4Now.UI
             }
 
             float t = Time.time - startTime;
+            //The clack on the frame the dice stop tumbling and show their numbers.
+            if (animating && !landed && t >= RollSeconds)
+            {
+                landed = true;
+                Escape4Now.Audio.MatchSoundCues.DiceLand();
+            }
             if (animating && (challenger == null || opponent == null || t >= RollSeconds + HoldSeconds))
                 animating = false;
             Rolling = animating;

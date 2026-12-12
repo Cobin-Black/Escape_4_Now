@@ -39,6 +39,15 @@ namespace Escape4Now.Audio
             instance.PlayClip(name, volume, delay, pitchVariety);
         }
 
+        //Cuts off a sound that is still playing, such as the dice rattle when the die lands.
+        public static void Stop(string name)
+        {
+            if (instance == null || string.IsNullOrEmpty(name)) return;
+            if (!instance.clips.TryGetValue(name, out var clip) || clip == null) return;
+            foreach (var voice in instance.voices)
+                if (voice.clip == clip && voice.isPlaying) voice.Stop();
+        }
+
         //Made the first time a sound is played and kept between scenes.
         private static void Create()
         {

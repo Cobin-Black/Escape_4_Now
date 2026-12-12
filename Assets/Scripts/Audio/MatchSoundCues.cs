@@ -44,6 +44,8 @@ namespace Escape4Now.Audio
         private float sceneStart;
         //Last frame's match-wide state: over, the Monster's turn, exits open, tasks done and the event message.
         private bool finished, monsterTurn, exitsOpen;
+        //Whether the Monster's die was spinning last frame.
+        private bool monsterRolling;
         private int puzzles = -1;
         private string message;
 
@@ -73,7 +75,7 @@ namespace Escape4Now.Audio
             context = null;
             seen.Clear();
             sceneStart = Time.unscaledTime;
-            finished = monsterTurn = exitsOpen = false;
+            finished = monsterTurn = exitsOpen = monsterRolling = false;
             puzzles = -1;
             message = null;
         }
@@ -123,8 +125,13 @@ namespace Escape4Now.Audio
 
             if (!first && !quiet)
             {
-                if (rolling && !was.rolling) GameSfx.Play("Dice Roll", pitchVariety: 0.05f);
-                if (!rolling && was.rolling) CheckJackpot(player, was);
+                //The rattle plays while the die spins on the HUD and the clack on the frame it shows the number.
+                if (rolling && !was.rolling) DiceStart();
+                if (!rolling && was.rolling)
+                {
+                    DiceLand();
+                    CheckJackpot(player, was);
+                }
                 //The key has its own pickup sound from the item bar; this covers a key handed over online.
                 if (hasKey && !was.hasKey) GameSfx.Play("Key Found");
                 if (health < was.health && health > 0) GameSfx.Play("Hurt", pitchVariety: 0.06f);
@@ -136,6 +143,16 @@ namespace Escape4Now.Audio
             was.health = health;
             was.escaped = escaped;
             was.dead = dead;
+        }
+
+        //The rattle while a die spins, for players, the Monster and the key battle.
+        public static void DiceStart() => GameSfx.Play("Dice Shake", pitchVariety: 0.05f);
+
+        //Stops the rattle and plays the clack as the die shows its number.
+        public static void DiceLand()
+        {
+            GameSfx.Stop("Dice Shake");
+            GameSfx.Play("Dice Land", pitchVariety: 0.05f);
         }
 
         //Easter egg: a double six on the Double Dice, or three sixes in a row, pays out like a slot machine.
@@ -196,6 +213,12 @@ namespace Escape4Now.Audio
                 AlertIfSurvivorNear(monster);
             }
             monsterTurn = monsterNow;
+
+            //The Monster's own die, the same way as the players'.
+            bool rolling = monster != null && monster.IsRolling;
+            if (rolling && !monsterRolling && !quiet) DiceStart();
+            if (!rolling && monsterRolling && !quiet) DiceLand();
+            monsterRolling = rolling;
 
             int done = survival.CompletedPuzzles;
             //The player who solved it hears the puzzle's own sound first, so this comes just after.
