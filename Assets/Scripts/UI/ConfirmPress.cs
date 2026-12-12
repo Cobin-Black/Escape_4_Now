@@ -12,9 +12,11 @@ namespace Escape4Now.UI
         //Seconds the button waits for the second press.
         private const float Window = 3f;
 
+        //The button's label, its normal words and the question shown after the first press.
         private Text label;
         private string normalText;
         private string askText;
+        //Real time when the question runs out, or -1 when the button is not waiting.
         private float armedUntil = -1f;
 
         //Returns true when this press should go ahead: the second press within the window.
@@ -27,6 +29,7 @@ namespace Escape4Now.UI
             return confirm.Press(askText);
         }
 
+        //Handles one press: the first asks, a second one in time says yes.
         private bool Press(string ask)
         {
             if (label == null)
@@ -48,6 +51,7 @@ namespace Escape4Now.UI
         //Real time, since the game is paused while the pause menu is open.
         private bool Armed => armedUntil >= 0f && Time.unscaledTime <= armedUntil;
 
+        //Puts the label back once the time to answer runs out.
         private void Update()
         {
             if (armedUntil >= 0f && !Armed) Disarm();
@@ -56,6 +60,7 @@ namespace Escape4Now.UI
         //Closing the menu cancels the question, so it never reopens still asking.
         private void OnDisable() => Disarm();
 
+        //Stops waiting and puts the button's normal words back.
         private void Disarm()
         {
             armedUntil = -1f;

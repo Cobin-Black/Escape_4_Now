@@ -22,6 +22,9 @@ namespace Escape4Now.Items
         private Vector2 direction;
         private float distanceTraveled;
 
+        // The spit sound plays as each spitball appears, which happens on the host and on guests.
+        private void Start() => Escape4Now.Audio.GameSfx.Play("Spitball", pitchVariety: 0.1f);
+
         // Set up the projectile when it is fired.
         public void Initialize(ArenaParticipant shooter)
         {

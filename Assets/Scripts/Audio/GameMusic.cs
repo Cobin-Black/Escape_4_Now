@@ -24,8 +24,14 @@ namespace Escape4Now.Audio
         private const float SpeakingLevel = 0.35f;
         //How fast the music fades down or back up, in full volume changes per second.
         private const float FadeSpeed = 3f;
+        //The Monster's own track, played over Survival during the Monster's turn, and how loud it plays
+        //so it matches the Survival track (it is about 4 dB louder).
+        private const string MonsterTrack = "Monster";
+        private const float MonsterLevel = 0.7f;
 
+        //The one copy kept between scenes.
         private static GameMusic instance;
+        //Plays the mode's track, and the name of that track.
         private AudioSource source;
         private string playing;
         //How much the playing track is turned down so every track sounds about as loud as the others.
@@ -38,6 +44,11 @@ namespace Escape4Now.Audio
         private bool paused;
         //Fades toward SpeakingLevel while an announcement plays and back to 1 after it.
         private float voiceLevel = 1f;
+        //Plays the Monster's track. It pauses between Monster turns, so each turn picks up where the last left off.
+        private AudioSource monsterSource;
+        //0 plays only the Survival track, 1 only the Monster's; it fades between them.
+        private float monsterMix;
+        private bool monsterTurn;
 
         //Creates the music player once, before the first scene finishes loading.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -72,6 +83,7 @@ namespace Escape4Now.Audio
             _ => null
         };
 
+        //Sets up both music players and starts the track for the scene that is open.
         private void Awake()
         {
             source = gameObject.AddComponent<AudioSource>();
@@ -79,10 +91,15 @@ namespace Escape4Now.Audio
             source.playOnAwake = false;
             //Music uses its own slider, so the Sound effects setting (the listener volume) must not lower it too.
             source.ignoreListenerVolume = true;
+            monsterSource = gameObject.AddComponent<AudioSource>();
+            monsterSource.loop = true;
+            monsterSource.playOnAwake = false;
+            monsterSource.ignoreListenerVolume = true;
             SceneManager.activeSceneChanged += OnSceneChanged;
             OnSceneChanged(default, SceneManager.GetActiveScene());
         }
 
+        //Stops listening for scenes once this is gone.
         private void OnDestroy()
         {
             SceneManager.activeSceneChanged -= OnSceneChanged;
@@ -97,7 +114,10 @@ namespace Escape4Now.Audio
                 nextVolumeCheck = Time.unscaledTime + VolumeCheckInterval;
                 sliderLevel = GameVolume.FromSlider(PlayerPrefs.GetInt(MusicKey, DefaultMusic));
                 paused = GamePaused();
+                monsterTurn = playing == "Survival" && MonsterTurn();
             }
+            monsterMix = Mathf.MoveTowards(monsterMix, monsterTurn ? 1f : 0f, FadeSpeed * Time.unscaledDeltaTime);
+            UpdateMonsterTrack();
             //Real time, since a paused game stops the normal clock.
             pauseLevel = Mathf.MoveTowards(pauseLevel, paused ? PausedLevel : 1f, FadeSpeed * Time.unscaledDeltaTime);
             //Checked every frame so the dip starts with the voice, not up to a quarter second late.
@@ -113,8 +133,37 @@ namespace Escape4Now.Audio
             return GameMode.Current is ArenaMatch arena && arena.Playing && arena.Paused;
         }
 
+        //True during the Monster's turn in a Survival match, online or local.
+        private static bool MonsterTurn()
+        {
+            return GameMode.Current is SurvivalModeController survival && survival.Monster != null && survival.Turns != null
+                && survival.Turns.CurrentTurnOwner == Escape4Now.TurnSystem.TurnOwner.Enemy && !LocalMultiplayerSession.MatchHasEnded;
+        }
+
+        //Starts the Monster's track when its turn begins and pauses it once the Survival track has faded back in.
+        private void UpdateMonsterTrack()
+        {
+            if (monsterMix > 0f && !monsterSource.isPlaying)
+            {
+                if (monsterSource.clip == null) monsterSource.clip = Resources.Load<AudioClip>("Music/" + MonsterTrack);
+                if (monsterSource.clip != null)
+                {
+                    //Stop() rewinds, so after a scene change this starts from the beginning.
+                    if (monsterSource.time > 0f) monsterSource.UnPause();
+                    else monsterSource.Play();
+                }
+            }
+            else if (monsterMix <= 0f && monsterSource.isPlaying) monsterSource.Pause();
+        }
+
         //The track's own level times the Music slider, lowered while paused or under an announcement.
-        private void ApplyVolume() => source.volume = trackLevel * sliderLevel * pauseLevel * voiceLevel;
+        //During the Monster's turn the Survival track fades out as the Monster's fades in.
+        private void ApplyVolume()
+        {
+            float shared = sliderLevel * pauseLevel * voiceLevel;
+            source.volume = trackLevel * shared * (1f - monsterMix);
+            if (monsterSource != null) monsterSource.volume = MonsterLevel * shared * monsterMix;
+        }
 
         //Switches track when the new scene needs a different one. The same track keeps playing
         //across scenes that share it, such as the start screen and main menu, or a match restart.
@@ -124,6 +173,10 @@ namespace Escape4Now.Audio
             if (track == playing) return;
             playing = track;
             source.Stop();
+            //Each match starts with the survivors' track.
+            monsterSource.Stop();
+            monsterMix = 0f;
+            monsterTurn = false;
             trackLevel = LevelOf(track);
             sliderLevel = GameVolume.FromSlider(PlayerPrefs.GetInt(MusicKey, DefaultMusic));
             //A new screen starts at full volume rather than fading up from a pause.

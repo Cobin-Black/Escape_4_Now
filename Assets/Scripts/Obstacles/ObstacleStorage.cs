@@ -215,6 +215,9 @@ namespace Escape4Now.Obstacles
             lastMenuChangeFrame = Time.frameCount;
             viewingPlayer = player;
             viewingPlayer.SetInMenu(true);
+            // Rummaging sound for this kind of furniture, then a click when there is nothing inside.
+            Escape4Now.Audio.GameSfx.Play(Escape4Now.Audio.MatchSoundCues.SearchSound(name), pitchVariety: 0.05f);
+            if (!HasItem) Escape4Now.Audio.GameSfx.Play("Search Empty", delay: 0.5f);
         }
 
         //Hides the menu and gives the player their controls back.

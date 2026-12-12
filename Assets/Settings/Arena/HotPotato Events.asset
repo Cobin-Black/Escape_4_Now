@@ -45,8 +45,8 @@ MonoBehaviour:
     travelDistance: 8
     waveSeconds: 1.2
     obstaclePrefab: {fileID: 0}
-    warningSound: {fileID: 8300000, guid: c33091e5452fb9f428189ce9a49c9145, type: 3}
-    activationSound: {fileID: 8300000, guid: f8dc360c85611504faab15ae4d70d0b1, type: 3}
+    warningSound: {fileID: 8300000, guid: 1c992587e8064fae9447b44d0c08e382, type: 3}
+    activationSound: {fileID: 8300000, guid: b01bb6236b334529acb4f9cbbc4cfa69, type: 3}
     color: {r: 1, g: 0.85, b: 0.35, a: 0.75}
   - enabled: 1
     kind: 18
@@ -70,8 +70,8 @@ MonoBehaviour:
     travelDistance: 8
     waveSeconds: 1.2
     obstaclePrefab: {fileID: 6420411732983203906, guid: a865abebb60d89047a41be36757c7d3b, type: 3}
-    warningSound: {fileID: 8300000, guid: c33091e5452fb9f428189ce9a49c9145, type: 3}
-    activationSound: {fileID: 8300000, guid: f8dc360c85611504faab15ae4d70d0b1, type: 3}
+    warningSound: {fileID: 8300000, guid: 1c992587e8064fae9447b44d0c08e382, type: 3}
+    activationSound: {fileID: 8300000, guid: b09f559488774bf7b747bbff498310e7, type: 3}
     color: {r: 0.2, g: 0.85, b: 1, a: 0.5}
   - enabled: 1
     kind: 19
@@ -95,8 +95,8 @@ MonoBehaviour:
     travelDistance: 8
     waveSeconds: 1.2
     obstaclePrefab: {fileID: 0}
-    warningSound: {fileID: 8300000, guid: c33091e5452fb9f428189ce9a49c9145, type: 3}
-    activationSound: {fileID: 8300000, guid: f8dc360c85611504faab15ae4d70d0b1, type: 3}
+    warningSound: {fileID: 8300000, guid: 1c992587e8064fae9447b44d0c08e382, type: 3}
+    activationSound: {fileID: 8300000, guid: 1a05e60f4894462bbdd348ea08292e86, type: 3}
     color: {r: 0.55, g: 0.4, b: 1, a: 0.8}
   - enabled: 0
     kind: 20
@@ -120,8 +120,8 @@ MonoBehaviour:
     travelDistance: 8
     waveSeconds: 1.2
     obstaclePrefab: {fileID: 0}
-    warningSound: {fileID: 8300000, guid: c33091e5452fb9f428189ce9a49c9145, type: 3}
-    activationSound: {fileID: 8300000, guid: f8dc360c85611504faab15ae4d70d0b1, type: 3}
+    warningSound: {fileID: 8300000, guid: 1c992587e8064fae9447b44d0c08e382, type: 3}
+    activationSound: {fileID: 8300000, guid: 9a8215e03662432da90713300207dc76, type: 3}
     color: {r: 0.2, g: 0.85, b: 1, a: 0.5}
   - enabled: 1
     kind: 21
@@ -145,7 +145,7 @@ MonoBehaviour:
     travelDistance: 8
     waveSeconds: 1.2
     obstaclePrefab: {fileID: 1700869065337525112, guid: 5d73dca4aa58b7c48b2ba1c749c83bd0, type: 3}
-    warningSound: {fileID: 8300000, guid: c33091e5452fb9f428189ce9a49c9145, type: 3}
+    warningSound: {fileID: 8300000, guid: 1c992587e8064fae9447b44d0c08e382, type: 3}
     activationSound: {fileID: 8300000, guid: f8dc360c85611504faab15ae4d70d0b1, type: 3}
     color: {r: 0.2, g: 0.85, b: 1, a: 0.5}
   - enabled: 1
@@ -170,7 +170,7 @@ MonoBehaviour:
     travelDistance: 8
     waveSeconds: 1.2
     obstaclePrefab: {fileID: 0}
-    warningSound: {fileID: 8300000, guid: c33091e5452fb9f428189ce9a49c9145, type: 3}
+    warningSound: {fileID: 8300000, guid: 1c992587e8064fae9447b44d0c08e382, type: 3}
     activationSound: {fileID: 8300000, guid: 98478b783a3d35a4fa567a9c095e2dfd, type: 3}
     color: {r: 0.4, g: 0.7, b: 1, a: 0.9}
   - enabled: 1
@@ -195,8 +195,8 @@ MonoBehaviour:
     travelDistance: 8
     waveSeconds: 1.2
     obstaclePrefab: {fileID: 0}
-    warningSound: {fileID: 8300000, guid: c33091e5452fb9f428189ce9a49c9145, type: 3}
-    activationSound: {fileID: 8300000, guid: f8dc360c85611504faab15ae4d70d0b1, type: 3}
+    warningSound: {fileID: 8300000, guid: 1c992587e8064fae9447b44d0c08e382, type: 3}
+    activationSound: {fileID: 8300000, guid: e549239b05e44f8891afe060ffc26742, type: 3}
     color: {r: 0.85, g: 0.4, b: 1, a: 0.9}
   - enabled: 1
     kind: 5
@@ -220,8 +220,8 @@ MonoBehaviour:
     travelDistance: 8
     waveSeconds: 1.2
     obstaclePrefab: {fileID: 0}
-    warningSound: {fileID: 8300000, guid: c33091e5452fb9f428189ce9a49c9145, type: 3}
-    activationSound: {fileID: 8300000, guid: f8dc360c85611504faab15ae4d70d0b1, type: 3}
+    warningSound: {fileID: 8300000, guid: 1c992587e8064fae9447b44d0c08e382, type: 3}
+    activationSound: {fileID: 8300000, guid: e549239b05e44f8891afe060ffc26742, type: 3}
     color: {r: 0.85, g: 0.4, b: 1, a: 0.9}
   - enabled: 1
     kind: 6
@@ -245,8 +245,8 @@ MonoBehaviour:
     travelDistance: 8
     waveSeconds: 1.2
     obstaclePrefab: {fileID: 0}
-    warningSound: {fileID: 8300000, guid: c33091e5452fb9f428189ce9a49c9145, type: 3}
-    activationSound: {fileID: 8300000, guid: f8dc360c85611504faab15ae4d70d0b1, type: 3}
+    warningSound: {fileID: 8300000, guid: 1c992587e8064fae9447b44d0c08e382, type: 3}
+    activationSound: {fileID: 8300000, guid: 1c75cda902df46fcbe58e312c86fd2b3, type: 3}
     color: {r: 0.3, g: 1, b: 0.6, a: 0.9}
   - enabled: 1
     kind: 7
@@ -270,8 +270,8 @@ MonoBehaviour:
     travelDistance: 8
     waveSeconds: 1.2
     obstaclePrefab: {fileID: 0}
-    warningSound: {fileID: 8300000, guid: c33091e5452fb9f428189ce9a49c9145, type: 3}
-    activationSound: {fileID: 8300000, guid: f8dc360c85611504faab15ae4d70d0b1, type: 3}
+    warningSound: {fileID: 8300000, guid: 1c992587e8064fae9447b44d0c08e382, type: 3}
+    activationSound: {fileID: 8300000, guid: 7f59eda0d0a54dc09d31de44556ef693, type: 3}
     color: {r: 1, g: 0.25, b: 0.2, a: 0.9}
   - enabled: 1
     kind: 23
@@ -295,8 +295,8 @@ MonoBehaviour:
     travelDistance: 8
     waveSeconds: 1.2
     obstaclePrefab: {fileID: 3473197150199910601, guid: 949060f99af0e0a4a949ca7cfea763f5, type: 3}
-    warningSound: {fileID: 8300000, guid: c33091e5452fb9f428189ce9a49c9145, type: 3}
-    activationSound: {fileID: 8300000, guid: f8dc360c85611504faab15ae4d70d0b1, type: 3}
+    warningSound: {fileID: 8300000, guid: 1c992587e8064fae9447b44d0c08e382, type: 3}
+    activationSound: {fileID: 8300000, guid: b09f559488774bf7b747bbff498310e7, type: 3}
     color: {r: 0.2, g: 0.85, b: 1, a: 0.5}
   - enabled: 1
     kind: 24
@@ -320,8 +320,8 @@ MonoBehaviour:
     travelDistance: 8
     waveSeconds: 1.2
     obstaclePrefab: {fileID: 0}
-    warningSound: {fileID: 8300000, guid: c33091e5452fb9f428189ce9a49c9145, type: 3}
+    warningSound: {fileID: 8300000, guid: 1c992587e8064fae9447b44d0c08e382, type: 3}
     activationSound: {fileID: 8300000, guid: f8dc360c85611504faab15ae4d70d0b1, type: 3}
     color: {r: 1, g: 0.85, b: 0.35, a: 0.75}
   visuals: {fileID: 11400000, guid: a17989e8547832345989049bc6e2659b, type: 2}
-  volume: 0.15
+  volume: 0.35

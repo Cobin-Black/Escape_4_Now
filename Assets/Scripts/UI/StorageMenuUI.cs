@@ -22,6 +22,8 @@ namespace Escape4Now.UI
         [SerializeField, TextArea] private string contentsFormat = "Inside: {0}\n{1}";
         [SerializeField, TextArea] private string fullText = "You can only carry one item.";
         private ItemSpawner networkItems;
+        // Whether the menu was showing last frame, so a guest hears the search once when it opens.
+        private bool wasOpen;
 
         // Refresh the open storage display and route its controls through the current match authority.
         private void LateUpdate()
@@ -31,12 +33,20 @@ namespace Escape4Now.UI
             bool online = network?.UsesRaceMatchUI == true;
             panel.SetActive(context.Playing && !context.Finished && !LocalMultiplayerSession.GameplayPaused
                 && (online ? network.ShowingRaceStorage : storage != null));
+            bool opened = panel.activeSelf && !wasOpen;
+            wasOpen = panel.activeSelf;
             if (!panel.activeSelf) return;
             if (online)
             {
                 var snapshot = network.LatestState;
                 networkItems ??= (context.Session.Mode.GridMap as IsometricMapTemplate)?.GetComponent<ItemSpawner>();
                 var contents = networkItems?.GetNetworkPrefab(snapshot.storageItem);
+                // The host's obstacle plays the search sound there; a guest plays it here when the menu opens.
+                if (opened && LanMultiplayerSession.IsClient)
+                {
+                    Escape4Now.Audio.GameSfx.Play(Escape4Now.Audio.MatchSoundCues.SearchSound(snapshot.storageName), pitchVariety: 0.05f);
+                    if (contents == null) Escape4Now.Audio.GameSfx.Play("Search Empty", delay: 0.5f);
+                }
                 var player = snapshot.players[network.LocalPlayerIndex];
                 Present(snapshot.storageName, contents, contents is KeyItem ? !player.hasKey : player.item == 0);
                 return;

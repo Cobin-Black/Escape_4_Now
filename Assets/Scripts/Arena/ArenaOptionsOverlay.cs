@@ -83,6 +83,7 @@ namespace Escape4Now.Arena
             }
         }
 
+        // Turns back on the panels this overlay hid while it was open.
         private void ShowPanels()
         {
             foreach (GameObject panel in hiddenPanels)

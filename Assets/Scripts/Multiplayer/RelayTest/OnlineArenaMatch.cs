@@ -106,6 +106,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
             public string notice, result;
             //Lobby slot of the winner, so each guest can save their own win or loss.
             public int winner = -1;
+            //Everyone's finishing place, in player order, for the result screen and sounds.
+            public int[] places;
             public string[] names;
             public int[] skins;
             // Guests keep the same bot identities, but only the host runs their decisions.
@@ -207,6 +209,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
             state.paused = arena.Paused;
             state.result = arena.Result;
             state.winner = arena.WinnerSlot;
+            //Places are sent with the winner so guests can show the same list.
+            state.places = arena.Places;
             state.notice = arena.Notice;
             state.actors = arena.Players.Select(CaptureActor).ToArray();
             state.events = arena.Events.CaptureOnlineEvents();
@@ -280,6 +284,8 @@ namespace Escape4Now.Multiplayer.RelayTesting
             }
             arena.ApplyOnlineState(state.playing, state.paused, state.result, state.notice);
             arena.ApplyOnlineWinner(state.winner >= 0 && state.winner < count ? state.winner : -1);
+            //Only a full list fits the players on this screen.
+            arena.ApplyOnlinePlaces(state.places != null && state.places.Length == count ? state.places : null);
             if (presentation != null)
                 for (int i = 0; i < count; i++)
                 {

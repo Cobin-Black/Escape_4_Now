@@ -12,6 +12,7 @@ namespace Escape4Now.UI
     //Changes are saved straight away and match the Settings page on the main menu.
     public sealed class PauseVolumeControls : MonoBehaviour
     {
+        //Sizes of each row and its parts.
         private const float RowHeight = 34f;
         private const float RowGap = 6f;
         private const float StepButtonWidth = 40f;
@@ -20,6 +21,7 @@ namespace Escape4Now.UI
         //The height both rows need together.
         public const float Height = RowHeight * 2f + RowGap;
 
+        //The "5 / 8" numbers next to each row.
         private Text musicValue, sfxValue;
 
         //Adds the rows to a pause menu that stacks its children with a layout group, just before the child
@@ -102,12 +104,14 @@ namespace Escape4Now.UI
         //Keeps the numbers right if the setting changes elsewhere while the menu is open.
         private void OnEnable() => Refresh();
 
+        //Shows the saved Music and Sound effects levels.
         private void Refresh()
         {
             if (musicValue != null) musicValue.text = PlayerPrefs.GetInt(GameVolume.MusicKey, GameVolume.DefaultMusic) + " / " + GameVolume.Steps;
             if (sfxValue != null) sfxValue.text = PlayerPrefs.GetInt(GameVolume.SfxKey, GameVolume.DefaultSfx) + " / " + GameVolume.Steps;
         }
 
+        //Makes an empty UI object under parent.
         private static RectTransform Child(Transform parent, string name)
         {
             var go = new GameObject(name, typeof(RectTransform));

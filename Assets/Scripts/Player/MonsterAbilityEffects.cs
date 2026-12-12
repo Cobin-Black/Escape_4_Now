@@ -51,6 +51,8 @@ namespace Escape4Now.Player
         {
             if (isActiveAndEnabled)
                 StartCoroutine(RoarRoutine(map, gridCenter, startRadius, endRadius));
+            // Heard on every screen, since guests play the same effect when the host's Roar arrives.
+            Escape4Now.Audio.GameSfx.Play("Monster Roar");
         }
 
         private IEnumerator RoarRoutine(SurvivalMap map, Vector2 center, float startRadius, float endRadius)
@@ -112,6 +114,8 @@ namespace Escape4Now.Player
         {
             if (isActiveAndEnabled && cells.Count > 0)
                 StartCoroutine(StompRoutine(map, gridCenter, cells));
+            // A heavy thud with the shockwave, on the host and on guests.
+            Escape4Now.Audio.GameSfx.Play("Monster Stomp");
         }
 
         private IEnumerator StompRoutine(SurvivalMap map, Vector2 center, IReadOnlyList<Vector2Int> cells)
@@ -179,6 +183,8 @@ namespace Escape4Now.Player
         // Starts the short black speed lines that stream behind the Monster while it charges.
         public void StartDash()
         {
+            // A rising growl as the Charge starts; guests reach here through DashFor.
+            Escape4Now.Audio.GameSfx.Play("Monster Charge");
             EnsureDashLines();
             if (dashTimer != null)
             {

@@ -209,7 +209,8 @@ namespace Escape4Now.Menus
             return false;
         }
 
-        private void ShowToast(string text)
+        // Public so the secret code can show its message here too.
+        public void ShowToast(string text)
         {
             toast = text;
             toastUntil = Time.unscaledTime + 3.5f;
@@ -600,6 +601,7 @@ namespace Escape4Now.Menus
         // Button names for the Settings hint: the keyboard keys, or the controller's A / Cross and B / Circle.
         private static string SubmitLabel() => PadButtonLabel("buttonSouth", "ENTER");
         private static string CancelLabel() => PadButtonLabel("buttonEast", "ESC");
+        // The connected controller's name for that button, or the keyboard key when no controller is connected.
         private static string PadButtonLabel(string control, string key)
         {
             Gamepad pad = Gamepad.current;

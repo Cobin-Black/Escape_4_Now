@@ -199,10 +199,16 @@ public static class ArenaEventAuthoring
                 rule.color = new Color(1, .85f, .35f, .75f);
             if (rule.IsBlock && kind != ArenaEventKind.BleachersMove)
                 rule.obstaclePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Folder + (kind == ArenaEventKind.CurtainDrop ? "Falling Curtain" : kind == ArenaEventKind.SeatBlock ? "Seat Barrier" : "Falling Equipment") + ".prefab");
+            // The game's 8-bit sounds: a warning blip, then one that fits what the event does.
+            // Events without their own keep the sound chosen above.
+            rule.warningSound = Sfx("Event Warning") ?? rule.warningSound;
+            rule.activationSound = Sfx(ActivationSound(kind)) ?? rule.activationSound;
             entries.Add(rule);
         }
 
         pool.entries = entries.ToArray();
+        // The same loudness as the other sound effects.
+        pool.volume = .35f;
         EditorUtility.SetDirty(pool);
         return pool;
     }
@@ -215,6 +221,23 @@ public static class ArenaEventAuthoring
     }
 
     private static AudioClip Clip(string name) => AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SurvivalInteraction/" + name + ".wav");
+
+    // One of the game's sound effects from Assets/Resources/Sfx, or null when name is null.
+    private static AudioClip Sfx(string name) => name == null ? null : AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Resources/Sfx/" + name + ".ogg");
+
+    // The sound each event plays when it starts, or null to keep the default.
+    private static string ActivationSound(ArenaEventKind kind) => kind switch
+    {
+        ArenaEventKind.SlipperyFloor or ArenaEventKind.TimeCut => "Event Bad",
+        ArenaEventKind.BallBarrage or ArenaEventKind.FallingEquipment or ArenaEventKind.CurtainDrop or ArenaEventKind.FallingProp => "Monster Stomp",
+        ArenaEventKind.LightsOut or ArenaEventKind.Blackout => "Event Blackout",
+        ArenaEventKind.HazardZone => "Event Alarm",
+        ArenaEventKind.PlayerSwap or ArenaEventKind.CourtShuffle or ArenaEventKind.PotatoShuffle => "Event Teleport",
+        ArenaEventKind.LockerRoomOpens or ArenaEventKind.StageDoorOpens => "Escape",
+        ArenaEventKind.Spotlight => "Alert",
+        ArenaEventKind.ExtraTime => "Event Good",
+        _ => null
+    };
     // Reuse the existing settings asset when present so its saved project reference stays stable.
     private static T LoadOrCreate<T>(string path)
         where T : ScriptableObject
