@@ -1,12 +1,21 @@
 <h1 align="center">Escape 4 Now</h1>
 
 <p align="center">
-  <img src="Docs/Images/screens/start-screen.jpg" width="760" alt="Escape 4 Now start screen">
+  <b>Roll, run and get out before the bell.</b><br>
+  A party game for 1 to 4 players, made in Unity as our senior project.
 </p>
 
 <p align="center">
-  <b>Roll, run and get out before the bell.</b><br>
-  A party game for 1 to 4 players, made in Unity as our senior project.
+  <img src="https://img.shields.io/badge/Unity-6000.3.25f1-111111?style=flat-square&logo=unity&logoColor=white" alt="Unity 6000.3.25f1">
+  <img src="https://img.shields.io/badge/Language-C%23-3EE6C1?style=flat-square" alt="C#">
+  <img src="https://img.shields.io/badge/Platform-Windows-1E3A6E?style=flat-square" alt="Windows">
+  <img src="https://img.shields.io/badge/Players-1%20to%204-E5484D?style=flat-square" alt="1 to 4 players">
+  <img src="https://img.shields.io/badge/Online-Unity%20Relay-111111?style=flat-square" alt="Online with Unity Relay">
+</p>
+
+<p align="center">
+  <a href="Docs/Videos/trailer.mp4"><img src="Docs/Images/trailer.gif" width="800" alt="Escape 4 Now gameplay trailer"></a><br>
+  <sub>Click the trailer to watch it with the game's music and sound effects.</sub>
 </p>
 
 <p align="center">
@@ -39,12 +48,32 @@
 
 Escape 4 Now is a multiplayer party game set in a school. Every mode shares the same characters, controls and look, but each one plays differently.
 
-| Mode | Style | Goal |
-| --- | --- | --- |
-| **Race** | Turn-based, dice rolls | Find the key hidden in a locker and carry it through the exit before anyone else. |
-| **Survival** | Turn-based, dice rolls | Survivors solve puzzles to unlock the exits and escape before time runs out. One player (or the computer) is the Monster trying to catch them. |
-| **King of the Hill** | Real-time arena (gym) | Stand on the moving hill to earn points. First to the target wins, or the leader when a Custom timer runs out. |
-| **Hot Potato** | Real-time arena (auditorium) | Pass the potato before it explodes. The holder is knocked out each round and the last player standing wins. |
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="Docs/Images/screens/race-gameplay.jpg" alt="Race gameplay"><br>
+      <b>Race</b> · <i>turn-based, dice rolls</i><br>
+      Find the key hidden in a locker and carry it through the exit before anyone else.
+    </td>
+    <td width="50%" valign="top">
+      <img src="Docs/Images/screens/survival-gameplay.jpg" alt="Survival gameplay"><br>
+      <b>Survival</b> · <i>turn-based, dice rolls</i><br>
+      Survivors solve puzzles to unlock the exits and escape before time runs out. One player (or the computer) is the Monster trying to catch them.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="Docs/Images/screens/king-of-the-hill-gameplay.jpg" alt="King of the Hill gameplay"><br>
+      <b>King of the Hill</b> · <i>real-time arena (gym)</i><br>
+      Stand on the moving hill to earn points. First to the target wins, or the leader when a Custom timer runs out.
+    </td>
+    <td width="50%" valign="top">
+      <img src="Docs/Images/screens/hot-potato-gameplay.jpg" alt="Hot Potato gameplay"><br>
+      <b>Hot Potato</b> · <i>real-time arena (auditorium)</i><br>
+      Pass the potato before it explodes. The holder is knocked out each round and the last player standing wins.
+    </td>
+  </tr>
+</table>
 
 **Race** takes place in a generated school. Players roll dice to move, search lockers and other furniture for items, and race to find the key. Items such as Double Dice, Custom Dice and Key Stealer can help you or slow someone else down. Event tiles add risks and rewards like extra steps, bad rolls, teleports and position swaps. If two players end up on the same tile, they can battle for the key with a dice roll.
 
@@ -75,7 +104,8 @@ To play the game on Windows:
 2. Extract **all** of the files. Keep them together in one folder, since the game needs its data folder next to the .exe.
 3. Open **Escape_4_Now.exe**.
 
-You can play same-computer matches as a guest. Online rooms, saved stats and leaderboards need an internet connection and an account.
+> [!NOTE]
+> You can play same-computer matches as a guest. Online rooms, saved stats and leaderboards need an internet connection and an account.
 
 ## Setup
 
@@ -90,7 +120,8 @@ To open and run the project in Unity:
 4. Open `Assets/Scenes/StartScreen.unity` and press **Play**.
 5. To make your own build, open **File > Build Profiles**, choose **Windows**, and select **Build**. The scenes are already listed in the right order, with the Start Screen first.
 
-Accounts, leaderboards and online rooms use the team's Unity Cloud project (**Edit > Project Settings > Services**). To use them in the editor, sign in to Unity Hub with an account in that organization. Everything else works offline.
+> [!IMPORTANT]
+> Accounts, leaderboards and online rooms use the team's Unity Cloud project (**Edit > Project Settings > Services**). To use them in the editor, sign in to Unity Hub with an account in that organization. Everything else works offline.
 
 ## Usage
 
@@ -108,7 +139,8 @@ Accounts, leaderboards and online rooms use the team's Unity Cloud project (**Ed
 2. Select **Host Room** to make a room and share its code, or enter a friend's code and select **Join Room**.
 3. Everyone picks a skin and selects **Ready**. The host starts the match once everyone is ready.
 
-If a network blocks the connection, **Connection Settings** lets you switch between DTLS and WebSocket (WSS).
+> [!TIP]
+> If a network blocks the connection, **Connection Settings** lets you switch between DTLS and WebSocket (WSS).
 
 ### Controls
 
@@ -967,13 +999,13 @@ More detail on how the systems are set up in Unity:
 
 ## Authors
 
-| GitHub | Main work |
-| --- | --- |
-| [Cobin-Black](https://github.com/Cobin-Black) | Accounts and sign-in, saved stats and match history, leaderboards, keyboard and controller support, skins, Monster sprites and ability effects, tutorials for every mode, Hot Potato dash |
-| [sames007](https://github.com/sames007) | Maps and map generation, turn system, same-computer and online multiplayer, Survival Mode and its puzzles, events, arena modes, bot behavior, difficulty and Custom options online, music and sound |
-| [GabeMejia04](https://github.com/GabeMejia04) | Item system and key items, the Monster (player-controlled and computer-controlled), health and damage, bots for every mode, King of the Hill scoring and combat items |
-| [LamarP581](https://github.com/LamarP581) | Dice rolling, timer display, difficulty options and rules pages, setup screen layout |
-| [Atahmez](https://github.com/Atahmez) | Inventory bar, tutorial guide and lessons, player selection screens and player cards, main menu interface |
+| | GitHub | Main work |
+| --- | --- | --- |
+| <img src="https://github.com/Cobin-Black.png?size=80" width="40" alt="Cobin-Black"> | [Cobin-Black](https://github.com/Cobin-Black) | Accounts and sign-in, saved stats and match history, leaderboards, keyboard and controller support, skins, Monster sprites and ability effects, tutorials for every mode, Hot Potato dash |
+| <img src="https://github.com/sames007.png?size=80" width="40" alt="sames007"> | [sames007](https://github.com/sames007) | Maps and map generation, turn system, same-computer and online multiplayer, Survival Mode and its puzzles, events, arena modes, bot behavior, difficulty and Custom options online, music and sound |
+| <img src="https://github.com/GabeMejia04.png?size=80" width="40" alt="GabeMejia04"> | [GabeMejia04](https://github.com/GabeMejia04) | Item system and key items, the Monster (player-controlled and computer-controlled), health and damage, bots for every mode, King of the Hill scoring and combat items |
+| <img src="https://github.com/LamarP581.png?size=80" width="40" alt="LamarP581"> | [LamarP581](https://github.com/LamarP581) | Dice rolling, timer display, difficulty options and rules pages, setup screen layout |
+| <img src="https://github.com/Atahmez.png?size=80" width="40" alt="Atahmez"> | [Atahmez](https://github.com/Atahmez) | Inventory bar, tutorial guide and lessons, player selection screens and player cards, main menu interface |
 
 ## Credits
 
