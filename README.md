@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="Docs/Videos/trailer.mp4"><img src="Docs/Images/trailer.gif" width="800" alt="Escape 4 Now gameplay trailer"></a><br>
+  <a href="Docs/Videos/trailer.mp4"><img src="Docs/Images/trailer.gif" width="100%" alt="Escape 4 Now gameplay trailer"></a><br>
   <sub>Click the trailer to watch it with the game's music and sound effects.</sub>
 </p>
 
