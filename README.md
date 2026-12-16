@@ -14,8 +14,12 @@
 </p>
 
 <p align="center">
-  <a href="Docs/Videos/trailer.mp4"><img src="Docs/Images/trailer.gif" width="800" alt="Escape 4 Now gameplay trailer"></a><br>
+  <a href="Docs/Videos/trailer.mp4"><img src="Docs/Images/trailer.gif" width="100%" alt="Escape 4 Now gameplay trailer"></a><br>
   <sub>Click the trailer to watch it with the game's music and sound effects.</sub>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Cobin-Black/Escape_4_Now/releases/latest"><img src="https://img.shields.io/badge/Download-Windows%20.zip-3EE6C1?style=for-the-badge&labelColor=111111" alt="Download for Windows"></a>
 </p>
 
 <p align="center">
@@ -100,7 +104,7 @@ Escape 4 Now is a multiplayer party game set in a school. Every mode shares the 
 
 To play the game on Windows:
 
-1. Download the Escape 4 Now **.zip** build.
+1. Download **Escape_4_Now_WindowsVersion.zip** from the [latest release](https://github.com/Cobin-Black/Escape_4_Now/releases/latest).
 2. Extract **all** of the files. Keep them together in one folder, since the game needs its data folder next to the .exe.
 3. Open **Escape_4_Now.exe**.
 
@@ -945,6 +949,30 @@ Repeat the relevant gameplay tests for each online mode and record any differenc
 <summary><b>Entity relationship diagram</b></summary>
 
 <img src="Docs/Images/diagrams/entity-relationship.png" width="700" alt="Entity relationship diagram">
+
+</details>
+
+### Interface sketches
+
+Our first plans for the screens, drawn before the menus were built.
+
+<details>
+<summary><b>First rough sketch and second sketch</b></summary>
+
+<table>
+  <tr>
+    <td><img src="Docs/Images/sketches/first-rough-sketch.jpg" alt="First rough sketch of the menus on a whiteboard"></td>
+  </tr>
+  <tr>
+    <td align="center">First rough sketch: the main menu, online join or create, the mode list and account and audio settings</td>
+  </tr>
+  <tr>
+    <td><img src="Docs/Images/sketches/second-sketch.png" alt="Second sketch of every screen and how they connect"></td>
+  </tr>
+  <tr>
+    <td align="center">Second sketch: every screen and how they connect, from the title screen to the lobby, match, stats and leaderboard</td>
+  </tr>
+</table>
 
 </details>
 
